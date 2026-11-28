@@ -13,6 +13,8 @@
     --dk-blue-deep: #12318c;
     --dk-purple-deep: #2a1250;
     --dk-gradient: linear-gradient(135deg, #fd3a40 0%, #b828a0 50%, #2c8aff 100%);
+    --btn-purple: #b9a2f5;      /* button fill (solid light purple) */
+    --btn-purple-text: #160c2c; /* label on the fill (white is hard to read on it) */
 
     --bg: #06070d;
     --surface: rgba(16, 19, 31, 0.78);
@@ -180,8 +182,9 @@ button { font: inherit; }
     justify-content: center;
     border: 1.5px solid var(--border-strong);
     border-radius: 6px;
-    /* Hover fill: a dark red→blue sweep that grows from the left. */
-    background: #0c0f1a linear-gradient(90deg, #6e0d19 0%, #3a1250 45%, #10307f 100%) no-repeat 0 0 / 0% 100%;
+    /* Hover fill: solid light purple that grows from the left. (A one-colour
+       "gradient" layer is used only so its width can animate.) */
+    background: #0c0f1a linear-gradient(var(--btn-purple), var(--btn-purple)) no-repeat 0 0 / 0% 100%;
     color: var(--text);
     text-decoration: none;
     font-family: var(--font-head);
@@ -203,13 +206,13 @@ button { font: inherit; }
     animation-delay: calc(var(--i, 0) * 70ms + 80ms);
 }
 
-/* Dark red→blue hint on the left side of every button. */
+/* A faint purple tint on every button at rest. */
 .slant-btn::before {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, #a3142a 0%, #5a1658 12%, #183c9e 24%, rgba(24, 60, 158, 0.35) 34%, transparent 46%);
+    background: rgba(185, 162, 245, 0.12);
     transition: opacity 0.4s ease;
 }
 /* Shine sweep */
@@ -237,6 +240,7 @@ button { font: inherit; }
 .slant-btn:hover {
     transform: skewX(var(--skew)) translateY(-4px);
     background-size: 100% 100%;
+    color: var(--btn-purple-text);
     border-color: rgba(255, 255, 255, 0.45);
     box-shadow:
         -6px 8px 22px rgba(253, 58, 64, 0.28),
@@ -249,11 +253,11 @@ button { font: inherit; }
     border-color: rgba(255, 255, 255, 0.5);
     box-shadow: inset 0 -3px 0 var(--dk-red), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
-.slant-btn.is-current { background-size: 100% 100%; }
+.slant-btn.is-current { background-size: 100% 100%; color: var(--btn-purple-text); }
 
 /* The mystery button: not a link yet. Wobbles instead of navigating. */
 .slant-btn.is-locked { cursor: not-allowed; color: var(--text-2); }
-.slant-btn.is-locked:hover { transform: skewX(var(--skew)); background-size: 0% 100%; box-shadow: none; border-color: var(--border-strong); }
+.slant-btn.is-locked:hover { transform: skewX(var(--skew)); background-size: 0% 100%; box-shadow: none; border-color: var(--border-strong); color: var(--text-2); }
 .slant-btn.is-locked.wobble { animation: dk-wobble 420ms ease; }
 .slant-btn.is-locked .lock-tip {
     position: absolute;
