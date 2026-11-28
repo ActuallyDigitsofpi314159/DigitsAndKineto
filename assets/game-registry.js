@@ -70,11 +70,35 @@
                 if (typeof entry === 'string') {
                     if (games[entry]) list.push(games[entry]);
                 } else if (entry && entry.placeholder) {
-                    list.push({ placeholder: true, title: entry.title || 'Coming soon', slug: '' });
+                    list.push({ placeholder: true, title: entry.title || 'Coming soon', slug: '',
+                                soon: comingText(entry.release) });
                 }
             });
             return { featured: games[config.featured] || null, list: list };
         });
+    }
+
+    // "Coming ___" for a placeholder's optional `release`:
+    //   '2026-12-20' -> "Coming Dec 20" ("Coming Dec 20, 2027" in another year)
+    //   '2026-12'    -> "Coming December" ("Coming December 2027" in another year)
+    //   any text     -> "Coming " + text, e.g. 'this winter' -> "Coming this winter"
+    // No release, or a date that has passed: "Coming soon".
+    var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+                  'August', 'September', 'October', 'November', 'December'];
+    function comingText(release, now) {
+        now = now || new Date();
+        var text = String(release == null ? '' : release).trim();
+        if (!text) return 'Coming soon';
+        var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(text);
+        if (!m) return 'Coming ' + text;
+        var year = +m[1], month = +m[2] - 1, day = m[3] ? +m[3] : 0;
+        if (month < 0 || month > 11 || (m[3] && (day < 1 || day > 31))) return 'Coming soon';
+        // The release passes at the end of that day (or month) in the visitor's time.
+        var end = day ? new Date(year, month, day + 1) : new Date(year, month + 1, 1);
+        if (now >= end) return 'Coming soon';
+        var thisYear = year === now.getFullYear();
+        if (!day) return 'Coming ' + MONTHS[month] + (thisYear ? '' : ' ' + year);
+        return 'Coming ' + MONTHS[month].slice(0, 3) + ' ' + day + (thisYear ? '' : ', ' + year);
     }
 
     // ---- Per-visitor play counter (localStorage) ----
@@ -96,6 +120,7 @@
     window.DKGames = {
         register: register,
         loadAll: loadAll,
+        comingText: comingText,
         get: function (slug) { return games[slug] || null; },
         current: function () { return lastRegistered; },
         getPlays: getPlays,

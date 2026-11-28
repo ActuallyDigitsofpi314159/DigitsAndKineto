@@ -22,7 +22,10 @@
     animation: about-logo-in 800ms var(--ease-spring) 100ms backwards;
     transition: transform 0.5s var(--ease-spring);
 }
-.about-logo:hover { transform: rotate(-4deg) scale(1.04); }
+/* Not on touch screens, where a tap would leave it tilted */
+@media (hover: hover) {
+    .about-logo:hover { transform: rotate(-4deg) scale(1.04); }
+}
 @keyframes about-logo-in { from { opacity: 0; transform: translateY(20px) scale(0.85) rotate(-8deg); } }
 
 .about-hero .outline-title { margin-top: clamp(20px, 4vw, 36px); }
@@ -149,7 +152,9 @@
     border-left: 3px solid var(--accent, var(--dk-red));
     transition: transform 0.35s var(--ease-out), border-color 0.3s ease;
 }
-.chapter:hover .panel { transform: translateX(4px); }
+@media (hover: hover) {
+    .chapter:hover .panel { transform: translateX(4px); }
+}
 .chapter .panel h3 {
     margin: 0 0 6px;
     font-family: var(--font-head);

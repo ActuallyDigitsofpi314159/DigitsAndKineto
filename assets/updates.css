@@ -36,7 +36,10 @@
     object-fit: cover;
     transition: transform 1s var(--ease-out);
 }
-.post:hover .post-image img { transform: scale(1.015); }
+/* Not on touch screens, where a tap would leave it zoomed */
+@media (hover: hover) {
+    .post:hover .post-image img { transform: scale(1.015); }
+}
 
 .post-body { padding: clamp(18px, 3.2vw, 32px); }
 

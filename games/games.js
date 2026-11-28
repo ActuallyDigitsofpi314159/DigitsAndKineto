@@ -6,6 +6,11 @@
               - A string is a folder inside /games (it must contain game.js).
               - An object with `placeholder: true` shows a "coming soon" card.
                 Replace it with the folder name once that game has a folder.
+                Add `release` to say when, shown as "Coming ___":
+                  release: '2026-12-20'   -> Coming Dec 20
+                  release: '2026-12'      -> Coming December
+                  release: 'this winter'  -> Coming this winter
+                Leave it out (or let the date pass) for "Coming soon".
 
    ADDING A GAME
    1. Copy games/dash-parkour/ to games/<new-folder-name>/

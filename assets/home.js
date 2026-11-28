@@ -42,8 +42,9 @@
 
     function cardHTML(game, i) {
         if (game.placeholder) {
-            return '<div class="game-card is-placeholder" style="--i:' + i + '" aria-label="' + esc(game.title) + ' (coming soon)">' +
-                '<div class="cover"><span class="mark" aria-hidden="true">?</span><span class="soon">Coming soon</span></div>' +
+            var soon = game.soon || 'Coming soon';
+            return '<div class="game-card is-placeholder" style="--i:' + i + '" aria-label="' + esc(game.title) + ' (' + esc(soon.toLowerCase()) + ')">' +
+                '<div class="cover"><span class="mark" aria-hidden="true">?</span><span class="soon" title="' + esc(soon) + '">' + esc(soon) + '</span></div>' +
                 '<span class="title">' + esc(game.title) + '</span></div>';
         }
         return '<a class="game-card" style="--i:' + i + ';--game-color:' + esc(game.color) + '" href="' + esc(game.page) + '">' +

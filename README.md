@@ -47,6 +47,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 4. Add "<new-folder>" to the order list in games/games.js; set `featured` there to change the featured game
 - Play counts are stored per visitor in the browser (localStorage key `dk-plays:<folder>`)
 - A game that doesn't have a folder yet can show as a "Coming soon" card: add `{ placeholder: true, title: 'Name' }` to the order list in games/games.js, then replace it with the folder name once the game is ready
+- Add `release` to the placeholder to say when: `'2026-12-20'` shows "Coming Dec 20", `'2026-12'` shows "Coming December", and any other text shows as written (`'this winter'` shows "Coming this winter"). Without it, or once the date has passed, the card says "Coming soon"
 
 ### Adding an update (blog post)
 1. Put the post's image (if any) in updates/images/
