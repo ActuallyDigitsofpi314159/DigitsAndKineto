@@ -12,7 +12,9 @@
        games: ['dash-parkour'],               // optional — game folder names from /games
        links: [                               // optional — any other links
            { label: 'Play on Khan Academy', url: 'https://www.khanacademy.org/...' }
-       ]
+       ],
+       email: false,                          // optional — don't email this post to subscribers
+       emailSubject: 'Subject line'           // optional — email subject (default: the title)
    },
 
    Tips
@@ -20,6 +22,10 @@
    - `games` turns each folder name into a card with the game's cover, title
      and color that links to its game page.
    - Wrap text containing an apostrophe in double quotes: "We're back!"
+   - Email: each new post is emailed to subscribers about 40 minutes after you
+     push it (found within 10 minutes, then a preview to the Team group with a
+     Cancel link, then sent 30 minutes later). Add `email: false` to skip it.
+     Fixing a typo during those 30 minutes is fine: the newest version is sent.
    ========================================================================== */
 window.DK_UPDATES = [
     {

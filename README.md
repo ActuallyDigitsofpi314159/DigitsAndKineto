@@ -57,6 +57,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 - Each name in `games` becomes a card with that game's cover, title, color and a Play button (taken from its game.js)
 - Links to other websites open in a new tab
 - Each post gets a shareable link: /updates/#post-title
+- New posts are emailed to subscribers automatically (see "Email updates" below). Add `email: false` to a post to keep it off email, or `emailSubject` to change the subject line
 - If text contains an apostrophe, wrap it in double quotes: "We're back!"
 
 ### Editing the About page
@@ -127,6 +128,15 @@ Video and audio conversion use the browser-loaded FFmpeg.wasm core from jsDelivr
 - `/dkconverterstats/` shows benchmark results; `/dkconverterstats/media-smoke.html` runs local media checks in the browser.
 - The `.cjs` scripts in dkconverterstats/ are Node.js tools. Run them from the repository root, e.g. `node dkconverterstats/benchmark.cjs`. The benchmark downloads a competitor's source from GitHub on its first run.
 
+## Email updates
+
+Visitors can subscribe on the Updates page. Each new post is then emailed to them through **Mailrelay** (sender `news@digitsandkineto.com`, replies go to `hello@digitsandkineto.com`).
+
+- **Subscribing:** the box on the Updates page (`assets/subscribe.js`) sends the address to the news service on the Pi (`https://news.digitsandkineto.com`). It adds the address to Mailrelay's **Website Updates** group, and Mailrelay emails a confirmation link. Only confirmed addresses get updates. The box stays hidden while the service is off.
+- **Sending:** the service checks `updates/posts.js` every 10 minutes. A new post is emailed to the **Team** group as a preview with a *Cancel this email* link, and to everyone 30 minutes later. Posts with `email: false`, posts older than 3 days, and posts that already went out are never sent.
+- **Unsubscribing** and the subscriber list are handled by Mailrelay; the Pi stores no addresses.
+- **Code and setup:** `_news-server/` (not published, because of the `_`). See `_news-server/README.md`. On the Pi, `sudo dk-news status` shows what it's doing.
+
 ## Contributing
 - Contributions welcome. Open an issue or submit a pull request.
 
@@ -134,4 +144,4 @@ Video and audio conversion use the browser-loaded FFmpeg.wasm core from jsDelivr
 - Licensed under the MIT License
 
 ## Contact
-- Digitsofpi at actuallydigitsofpi314159@gmail.com
+- hello@digitsandkineto.com

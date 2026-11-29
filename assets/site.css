@@ -13,8 +13,9 @@
     --dk-blue-deep: #12318c;
     --dk-purple-deep: #2a1250;
     --dk-gradient: linear-gradient(135deg, #fd3a40 0%, #b828a0 50%, #2c8aff 100%);
-    --btn-purple: #b9a2f5;      /* button fill (solid light purple) */
-    --btn-purple-text: #160c2c; /* label on the fill (white is hard to read on it) */
+    --btn-purple: #3f2fa6;       /* button fill (solid dark blue-purple) */
+    --btn-purple-text: #ffffff;  /* label on the fill */
+    --btn-purple-light: #a9a2f7; /* the same hue, light enough for text on the dark page */
 
     --bg: #06070d;
     --surface: rgba(16, 19, 31, 0.78);
@@ -28,7 +29,7 @@
     --text-3: #6f7891;
 
     --font-display: 'Luckiest Guy', 'Lilita One', Impact, sans-serif;
-    --font-head: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-head: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -182,7 +183,7 @@ button { font: inherit; }
     justify-content: center;
     border: 1.5px solid var(--border-strong);
     border-radius: 6px;
-    /* Hover fill: solid light purple that grows from the left. (A one-colour
+    /* Hover fill: solid purple that grows from the left. (A one-colour
        "gradient" layer is used only so its width can animate.) */
     background: #0c0f1a linear-gradient(var(--btn-purple), var(--btn-purple)) no-repeat 0 0 / 0% 100%;
     color: var(--text);
@@ -212,7 +213,7 @@ button { font: inherit; }
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: rgba(185, 162, 245, 0.12);
+    background: rgba(63, 47, 166, 0.16);
     transition: opacity 0.4s ease;
 }
 /* Shine sweep */

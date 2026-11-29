@@ -165,3 +165,47 @@
 @media (max-width: 480px) {
     .post-game-sub { display: none; }
 }
+
+/* ---- Email updates box (assets/subscribe.js) ---- */
+.subscribe {
+    margin: 0 0 clamp(28px, 5vw, 44px);
+    padding: clamp(18px, 3.2vw, 28px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--btn-purple, #3f2fa6);
+    border-radius: var(--radius);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    animation: post-in 550ms var(--ease-out) backwards;
+}
+.subscribe[hidden] { display: none; }
+.subscribe-lede { margin: 0 0 14px; font-size: 1.05rem; line-height: 1.6; }
+.subscribe-lede strong { font-family: var(--font-head); letter-spacing: 0.04em; color: var(--btn-purple-light, #a9a2f7); }
+.subscribe-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.subscribe-row input {
+    flex: 1 1 240px;
+    min-width: 0;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-strong);
+    background: rgba(8, 10, 18, 0.75);
+    color: var(--text);
+    font: inherit;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.25s ease;
+}
+.subscribe-row input:focus { border-color: var(--btn-purple-light, #a9a2f7); box-shadow: 0 0 0 3px rgba(63, 47, 166, 0.45); }
+/* iOS zooms the page in on text boxes under 16px */
+@media (pointer: coarse) { .subscribe-row input { font-size: 16px; } }
+.subscribe-row .slant-btn { animation: none; }
+.subscribe-row .slant-btn:disabled { opacity: 0.6; cursor: wait; }
+.subscribe-age { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 0.92rem; color: var(--text-2); cursor: pointer; }
+.subscribe-age input { width: 18px; height: 18px; accent-color: var(--btn-purple, #3f2fa6); }
+.subscribe-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.subscribe-status { min-height: 1.4em; margin: 10px 0 0; font-size: 0.92rem; font-weight: 600; }
+.subscribe-status.is-ok { color: #8ee3a8; }
+.subscribe-status.is-error { color: #ff8a8e; }
+.subscribe-privacy { margin: 8px 0 0; font-size: 0.8rem; line-height: 1.55; color: var(--text-3); }
+.subscribe-privacy a { color: var(--text-2); }
