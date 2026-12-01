@@ -42,7 +42,8 @@ const DEFAULTS = {
     checkMinutes: 10,
     maxPostAgeDays: 3,
     dataDir: process.env.STATE_DIRECTORY || '/var/lib/dk-news',
-    allowedOrigins: ['https://digitsandkineto.com', 'https://www.digitsandkineto.com']
+    // alt.digitsandkineto.com is the Cloudflare Pages copy of the site.
+    allowedOrigins: ['https://digitsandkineto.com', 'https://www.digitsandkineto.com', 'https://alt.digitsandkineto.com']
 };
 
 function loadConfig() {

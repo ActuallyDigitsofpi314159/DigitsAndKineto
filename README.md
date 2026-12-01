@@ -145,3 +145,7 @@ Visitors can subscribe on the Updates page. Each new post is then emailed to the
 
 ## Contact
 - hello@digitsandkineto.com
+
+## alt.digitsandkineto.com
+
+A second copy of the site on Cloudflare Pages. It is a Pages project connected to this repository (production branch `main`, no build command, output folder `/`), so every push updates it within a minute or two, the same as the main site. The email updates server accepts sign-ups from both addresses.
