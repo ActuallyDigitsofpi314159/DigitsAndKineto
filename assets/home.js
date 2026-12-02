@@ -24,13 +24,23 @@
         });
     }
 
+    var LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
+    // An upcoming game (status: 'upcoming' in its game.js) that hasn't come out yet.
+    function soonOf(game) {
+        return window.DKGames.isUpcoming(game) ? window.DKGames.comingText(game.release) : '';
+    }
+
     function renderFeatured(game) {
         if (!game) { featuredEl.hidden = true; return; }
+        var soon = soonOf(game);
         featuredEl.style.setProperty('--game-color', game.color);
+        featuredEl.classList.toggle('is-upcoming', !!soon);
         featuredEl.innerHTML =
-            '<a class="featured-cover" href="' + esc(game.page) + '" aria-label="' + esc(game.title) + ' — open game page">' +
+            '<a class="featured-cover" href="' + esc(game.page) + '" aria-label="' + esc(game.title) + (soon ? ' (' + esc(soon.toLowerCase()) + ')' : '') + ' — open game page">' +
                 '<img src="' + esc(game.cover) + '" alt="" width="800" height="800">' +
-                '<span class="play-chip">' + PLAY_ICON + 'Play</span>' +
+                (soon ? '<span class="soon-ribbon">' + esc(soon) + '</span>' : '') +
+                '<span class="play-chip">' + (soon ? LOCK_ICON + 'See the game' : PLAY_ICON + 'Play') + '</span>' +
             '</a>' +
             '<div class="featured-info">' +
                 '<h2 class="featured-title"><a href="' + esc(game.page) + '">' + esc(game.title) + '</a></h2>' +
@@ -47,8 +57,11 @@
                 '<div class="cover"><span class="mark" aria-hidden="true">?</span><span class="soon" title="' + esc(soon) + '">' + esc(soon) + '</span></div>' +
                 '<span class="title">' + esc(game.title) + '</span></div>';
         }
-        return '<a class="game-card" style="--i:' + i + ';--game-color:' + esc(game.color) + '" href="' + esc(game.page) + '">' +
-            '<div class="cover"><img src="' + esc(game.cover) + '" alt="" loading="lazy" width="800" height="800"></div>' +
+        var upcoming = soonOf(game);
+        return '<a class="game-card' + (upcoming ? ' is-upcoming' : '') + '" style="--i:' + i + ';--game-color:' + esc(game.color) + '" href="' + esc(game.page) + '"' +
+            (upcoming ? ' aria-label="' + esc(game.title) + ' (' + esc(upcoming.toLowerCase()) + ')"' : '') + '>' +
+            '<div class="cover"><img src="' + esc(game.cover) + '" alt="" loading="lazy" width="800" height="800">' +
+                (upcoming ? '<span class="soon-ribbon">' + esc(upcoming) + '</span>' : '') + '</div>' +
             '<span class="title">' + esc(game.title) + '</span></a>';
     }
 

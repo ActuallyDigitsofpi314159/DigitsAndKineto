@@ -57,7 +57,9 @@
                 '<span class="post-game-title">' + esc(g.title) + '</span>' +
                 (g.shortDescription ? '<span class="post-game-sub">' + esc(g.shortDescription) + '</span>' : '') +
             '</span>' +
-            '<span class="post-game-play">' + PLAY_ICON + '<span>Play</span></span>' +
+            (DKGames.isUpcoming(g)
+                ? '<span class="post-game-play is-soon"><span>' + esc(DKGames.comingText(g.release)) + '</span></span>'
+                : '<span class="post-game-play">' + PLAY_ICON + '<span>Play</span></span>') +
         '</a>';
     }
 

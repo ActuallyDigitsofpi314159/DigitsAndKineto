@@ -12,6 +12,11 @@
                   release: 'this winter'  -> Coming this winter
                 Leave it out (or let the date pass) for "Coming soon".
 
+   UPCOMING GAMES (a full page with a countdown, unlocks on release day):
+   make a normal game folder and add to its game.js
+     status: 'upcoming', release: '2026-12-20', play: '...' (optional)
+   then list the folder name here. See "Upcoming games" in README.md.
+
    ADDING A GAME
    1. Copy games/dash-parkour/ to games/<new-folder-name>/
    2. Edit the new game.js (title, descriptions, color, play link)

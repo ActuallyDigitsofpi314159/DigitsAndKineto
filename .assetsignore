@@ -1,0 +1,8 @@
+# Files the alt.digitsandkineto.com Worker must not serve (see wrangler.jsonc).
+.git
+.gitignore
+.assetsignore
+wrangler.jsonc
+_news-server
+_sound-test
+ost-export

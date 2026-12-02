@@ -209,3 +209,5 @@
 .subscribe-status.is-error { color: #ff8a8e; }
 .subscribe-privacy { margin: 8px 0 0; font-size: 0.8rem; line-height: 1.55; color: var(--text-3); }
 .subscribe-privacy a { color: var(--text-2); }
+/* An upcoming game's card: "Coming Dec 20" instead of Play */
+.post-game-play.is-soon { background: transparent; color: var(--text-2); border: 1px solid var(--border-strong); }

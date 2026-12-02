@@ -49,6 +49,40 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 - A game that doesn't have a folder yet can show as a "Coming soon" card: add `{ placeholder: true, title: 'Name' }` to the order list in games/games.js, then replace it with the folder name once the game is ready
 - Add `release` to the placeholder to say when: `'2026-12-20'` shows "Coming Dec 20", `'2026-12'` shows "Coming December", and any other text shows as written (`'this winter'` shows "Coming this winter"). Without it, or once the date has passed, the card says "Coming soon"
 
+### Upcoming games (a full page before release)
+For a game that has art but isn't out yet, make it a normal game folder instead of a placeholder. It gets a real page that unlocks itself on release day.
+
+1. Make the folder like any other game (see "Adding a game" above): copy a game folder, then edit game.js and replace the cover, banner and logo
+2. In its game.js, add these lines:
+   ```js
+   status: 'upcoming',
+   release: '2026-12-20',        // the release day
+   play: '../../my-game/',       // optional: the playable game, like other games' play line
+   ```
+3. Put the folder name in the order list in games/games.js (in place of its placeholder, if it had one). To feature it, set `featured` to the folder name.
+
+What visitors see until release day:
+- **Homepage:** the real cover, dimmed, with a "Coming Dec 20" ribbon. Clicking it opens its game page. As the featured game it has the same ribbon.
+- **Game page:** the normal layout, but the Play button is a locked button showing the date. Under the title is a "Coming Dec 20" label with a live countdown. There's no play count.
+- **Updates page:** its cards in posts say "Coming Dec 20" instead of Play, and emails say "See Funny Physics 3D" instead of "Play".
+
+On release day, at midnight in the visitor's own time, it turns itself on, as long as `play` is filled in. The button becomes Play, the ribbon goes away, and a page someone already has open switches by itself when the countdown ends. Without `play` it stays locked and says "Coming Dec 20", then "Coming soon" once that day is over. So the page can be finished ahead of time, and you only need `play` filled in before the date.
+
+`release` options:
+- `'2026-12-20'`: unlocks at the start of Dec 20
+- `'2026-12-20T18:00'`: unlocks at 6 PM that day (the page still says "Coming Dec 20"; the countdown runs to 6 PM)
+- `'2026-12'` or text like `'this winter'`: shows "Coming December" or "Coming this winter", but never unlocks by itself. Change it to an exact day when you know it, or remove `status`.
+
+Extras, for any game page (upcoming or not). Leave out what you don't have:
+```js
+screenshots: ['shot1.jpg', 'shot2.jpg'],   // pictures in the game folder; click one to see it full-size
+trailer: 'https://www.youtube.com/watch?v=VIDEO_ID',   // or a video file in the folder: 'trailer.mp4'
+updates: true,   // released games only: also list update posts about this game
+```
+- **Update posts** list on an upcoming game's page by themselves: any post in updates/posts.js with the folder name in its `games` list shows up there, newest first, linking to the post. A released game lists them only with `updates: true`.
+- **See it as released early:** add `?preview=released` to the page address, e.g. `/games/funny-physics-3d/?preview=released`. That shows the page as it will look on release day. It only changes what you see.
+- **Going back:** remove the `status` line (or the whole folder from the order list) and the game is a normal released game again (or gone). The old `{ placeholder: true }` cards work exactly as before, so you can keep using them for games with no art yet.
+
 ### Adding an update (blog post)
 1. Put the post's image (if any) in updates/images/
 2. Open updates/posts.js, copy the template at the top of the file, and paste it into the list
@@ -148,4 +182,8 @@ Visitors can subscribe on the Updates page. Each new post is then emailed to the
 
 ## alt.digitsandkineto.com
 
-A second copy of the site on Cloudflare Pages. It is a Pages project connected to this repository (production branch `main`, no build command, output folder `/`), so every push updates it within a minute or two, the same as the main site. The email updates server accepts sign-ups from both addresses.
+A second copy of the site on Cloudflare. It is a Cloudflare **Worker** named `digitsandkineto`, connected to this repository with Workers Builds, so every push to `main` updates it within a minute or two, the same as the main site. The email updates server accepts sign-ups from both addresses.
+
+- `wrangler.jsonc` tells the build what to do: serve this folder as plain files (no code runs). Keep it. Without it, newer versions of Cloudflare's build tool stop with "Missing entry-point to Worker script or to assets directory", which is what broke every deploy from Nov 24 on and put a red X next to each commit on GitHub.
+- `.assetsignore` lists what alt must not serve (the `.git` folder, `_news-server`, `_sound-test`, and the config files).
+- If the red X comes back, open it on GitHub, then **Details** to see Cloudflare's build log. Every file must stay under 25 MB (Cloudflare's limit per file).

@@ -167,8 +167,17 @@ function readGame(source, slug, site) {
         title: meta.title || slug,
         color: meta.color || '#fd3a40',
         cover: meta.cover ? new URL(meta.cover, base).href : '',
-        page: base
+        page: base,
+        // An upcoming game (status: 'upcoming') before its release day: "See" instead of "Play"
+        soon: meta.status === 'upcoming' && !(meta.play && releaseStarted(meta.release))
     };
+}
+
+// The same rule as assets/game-registry.js: a release day ('YYYY-MM-DD', with an
+// optional 'THH:MM') that has started. A month or text release never has.
+function releaseStarted(release, now = new Date()) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{1,2}):(\d{2}))?$/.exec(String(release || '').trim());
+    return !!m && now >= new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0);
 }
 
 function postAgeDays(post, now = new Date()) {
@@ -248,7 +257,7 @@ function buildEmail(post, games, cfg, preview) {
             '<table role="presentation" cellpadding="0" cellspacing="0"><tr>' +
             (game.cover ? '<td style="padding-right:14px;"><a href="' + esc(game.page) + '"><img src="' + esc(game.cover) + '" width="64" height="64" alt="" style="display:block;border-radius:10px;border:0;"></a></td>' : '') +
             '<td style="border-radius:999px;background:' + esc(game.color) + ';">' +
-            '<a href="' + esc(game.page) + '" style="display:inline-block;padding:12px 22px;' + font + 'font-size:15px;font-weight:700;color:' + textColorOn(game.color) + ';text-decoration:none;">&#9654; Play ' + esc(game.title) + '</a>' +
+            '<a href="' + esc(game.page) + '" style="display:inline-block;padding:12px 22px;' + font + 'font-size:15px;font-weight:700;color:' + textColorOn(game.color) + ';text-decoration:none;">' + (game.soon ? 'See ' : '&#9654; Play ') + esc(game.title) + '</a>' +
             '</td></tr></table></td></tr>';
     });
 

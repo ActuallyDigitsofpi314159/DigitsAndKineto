@@ -347,3 +347,136 @@
     .gp-studio { position: static; display: block; padding: 0 var(--gutter) 24px; }
     .gp-main { padding-bottom: 40px; }
 }
+
+/* ==========================================================================
+   UPCOMING GAMES (status: 'upcoming' in game.js) and the extra sections
+   ========================================================================== */
+/* The locked button where Play goes: a lock and the release date. */
+.gp-play.is-locked {
+    cursor: default;
+    gap: 2px;
+    align-content: center;
+    background: radial-gradient(circle at 35% 30%, #3a3f55, #1b1f30 60%, #10131f);
+    color: #fff;
+}
+.gp-play.is-locked svg { width: calc(var(--play-size) * 0.24); height: calc(var(--play-size) * 0.24); filter: none; }
+.gp-play.is-locked .gp-lock-date {
+    max-width: 82%;
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: calc(var(--play-size) * 0.13);
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-align: center;
+    text-transform: uppercase;
+}
+.gp-play.is-locked::before, .gp-play.is-locked::after { animation-duration: 3.6s; } /* slower rings: waiting */
+.gp-play.is-locked:hover { transform: translate(-50%, 50%); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5); }
+.gp-play.is-locked:hover svg { transform: none; }
+
+/* "Coming Dec 20" and the countdown, under the short description. */
+.gp-release {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-top: 16px;
+    animation: gp-rise 600ms var(--ease-out) 300ms backwards;
+}
+.gp-release-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--game-color);
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.gp-release-label svg { width: 16px; height: 16px; }
+.gp-countdown {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    font-family: var(--font-head);
+    font-variant-numeric: tabular-nums;
+}
+.gp-countdown b { font-size: 1.5rem; font-weight: 700; }
+.gp-countdown small { margin-right: 9px; font-size: 0.75rem; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Trailer, screenshots and update posts: cards like "About the game". */
+.gp-extra {
+    width: min(100%, 860px);
+    margin: 22px auto 0;
+    padding: clamp(18px, 3vw, 30px) clamp(18px, 4vw, 40px);
+    border-radius: 18px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    animation: gp-rise 700ms var(--ease-out) 450ms backwards;
+}
+.gp-extra[hidden] { display: none; }
+.gp-extra h2 {
+    margin: 0 0 14px;
+    font-family: var(--font-head);
+    font-size: 0.78rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+.gp-video { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.gp-video iframe, .gp-video video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.gp-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.gp-shot {
+    padding: 0;
+    border: 2px solid var(--border-strong);
+    border-radius: 12px;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    cursor: zoom-in;
+    transition: transform 0.3s var(--ease-spring), border-color 0.2s ease;
+}
+.gp-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gp-shot:hover { transform: translateY(-3px); border-color: var(--game-color); }
+.gp-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 4vmin;
+    background: rgba(3, 4, 8, 0.92);
+}
+.gp-viewer[hidden] { display: none; }
+.gp-viewer img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+.gp-viewer button {
+    position: absolute;
+    width: 52px;
+    height: 52px;
+    border: 2px solid rgba(255, 255, 255, 0.7);
+    border-radius: 14px;
+    background: rgba(6, 7, 13, 0.75);
+    color: #fff;
+    font-size: 2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.gp-viewer-close { top: 16px; right: 16px; }
+.gp-viewer-prev { left: 16px; top: 50%; transform: translateY(-50%); }
+.gp-viewer-next { right: 16px; top: 50%; transform: translateY(-50%); }
+.gp-post-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gp-post-list a {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    padding: 10px 12px;
+    border-radius: 10px;
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+}
+.gp-post-list a:hover { background: rgba(255, 255, 255, 0.06); color: var(--game-color); }
+.gp-post-list time { flex: 0 0 auto; font-size: 0.8rem; color: var(--text-3); font-variant-numeric: tabular-nums; }

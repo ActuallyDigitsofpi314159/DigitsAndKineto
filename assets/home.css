@@ -322,3 +322,29 @@ a.game-card:active .cover { transform: scale(0.97); transition-duration: 0.1s; }
 .featured.is-loading .featured-cover,
 .featured.is-loading .featured-title,
 .featured.is-loading .featured-desc { visibility: hidden; }
+
+/* Upcoming games (status: 'upcoming' in game.js): the real cover, dimmed, with
+   a "Coming Dec 20" ribbon. They open their game page like any other game. */
+.game-card.is-upcoming .cover img,
+.featured.is-upcoming .featured-cover img { filter: brightness(0.55) saturate(0.75); }
+a.game-card.is-upcoming:hover .cover img,
+.featured.is-upcoming .featured-cover:hover img { filter: brightness(0.75) saturate(0.9); }
+.soon-ribbon {
+    position: absolute;
+    top: 16px;
+    right: -38px;
+    width: 160px;
+    padding: 5px 0;
+    transform: rotate(35deg);
+    text-align: center;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #fff;
+    background: var(--game-color, var(--dk-red));
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+}
+.featured-cover .soon-ribbon { top: 26px; right: -46px; width: 210px; padding: 8px 0; font-size: 0.8rem; }

@@ -1,0 +1,13 @@
+// Cloudflare Workers Builds config for alt.digitsandkineto.com.
+// The site is plain static files, so the Worker only serves this folder.
+// Without this file, newer Wrangler versions stop with "Missing entry-point
+// to Worker script or to assets directory" and every deploy fails.
+{
+  "name": "digitsandkineto",
+  "compatibility_date": "2026-11-24",
+  "assets": {
+    "directory": ".",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}

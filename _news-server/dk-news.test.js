@@ -213,3 +213,43 @@ test('Mailrelay client sends double opt-in signups and campaigns as documented',
     assert.ok(seen.every(s => s[3] === 'KEY'));
     assert.throws(() => news.mailrelay({ account: '' }), /account address is not set/);
 });
+
+test('an upcoming game says "See" until its release day, then "Play"', () => {
+    const src = (extra) => "DKGames.register({ title: 'Funny Physics 3D', color: '#2c8aff', cover: 'cover.jpg'" + extra + ' });';
+    const game = (extra) => news.readGame(src(extra), 'funny-physics-3d', 'https://digitsandkineto.com');
+    assert.equal(game('').soon, false);
+    assert.equal(game(", status: 'upcoming', release: '2099-01-01', play: 'x/'").soon, true);
+    assert.equal(game(", status: 'upcoming', release: '2020-01-01', play: 'x/'").soon, false);
+    assert.equal(game(", status: 'upcoming', release: '2020-01-01'").soon, true); // (no play link yet)
+    assert.equal(game(", status: 'upcoming', release: '2020-01', play: 'x/'").soon, true); // (a month never unlocks)
+    const html = news.buildEmail({ title: 'Soon', date: '2026-12-01', description: 'Hi', games: ['fp'] },
+        { fp: game(", status: 'upcoming', release: '2099-01-01'") }, news.DEFAULTS);
+    assert.match(typeof html === 'string' ? html : JSON.stringify(html), /See Funny Physics 3D/);
+});
+
+test('the website registry: upcoming games, release days and the old placeholders', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'assets/game-registry.js'), 'utf8');
+    const win = { location: { href: 'https://digitsandkineto.com/', search: '' }, localStorage: null };
+    const ctx = { window: win, document: { currentScript: null }, URL, Promise, console };
+    vm.runInNewContext(src, ctx);
+    const R = win.DKGames;
+    const now = new Date(2026, 11, 1, 12, 0);
+    // placeholders read exactly as before
+    assert.equal(R.comingText('2026-12-20', now), 'Coming Dec 20');
+    assert.equal(R.comingText('2026-12', now), 'Coming December');
+    assert.equal(R.comingText('this winter', now), 'Coming this winter');
+    assert.equal(R.comingText('', now), 'Coming soon');
+    assert.equal(R.comingText('2026-11-20', now), 'Coming soon');
+    assert.equal(R.comingText('2026-12-20T18:00', now), 'Coming Dec 20');
+    // unlocks at the start of the day, or at the given time
+    const g = (release, play) => ({ status: 'upcoming', release, play });
+    assert.equal(R.isUpcoming(g('2026-12-20', 'p/'), new Date(2026, 11, 19, 23, 59)), true);
+    assert.equal(R.isUpcoming(g('2026-12-20', 'p/'), new Date(2026, 11, 20, 0, 0)), false);
+    assert.equal(R.isUpcoming(g('2026-12-20T18:00', 'p/'), new Date(2026, 11, 20, 17, 59)), true);
+    assert.equal(R.isUpcoming(g('2026-12-20T18:00', 'p/'), new Date(2026, 11, 20, 18, 0)), false);
+    assert.equal(R.isUpcoming(g('2026-12-20', ''), new Date(2027, 0, 1)), true);
+    assert.equal(R.isUpcoming(g('2026-12', 'p/'), new Date(2027, 0, 1)), true);
+    assert.equal(R.isUpcoming({ status: '', play: 'p/' }, now), false);
+    win.location.search = '?preview=released';
+    assert.equal(R.isUpcoming(g('2099-01-01', 'p/'), now), false);
+});

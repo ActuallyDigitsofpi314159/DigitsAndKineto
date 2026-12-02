@@ -34,7 +34,13 @@
             banner: resolve(meta.banner, where.base),
             logo: resolve(meta.logo, where.base),
             play: resolve(meta.play, where.base),
-            page: where.base
+            page: where.base,
+            // Upcoming games (see isUpcoming below)
+            status: meta.status || '',
+            release: meta.release || '',
+            screenshots: (meta.screenshots || []).map(function (s) { return resolve(s, where.base); }),
+            trailer: meta.trailer ? (/^https?:/i.test(meta.trailer) ? meta.trailer : resolve(meta.trailer, where.base)) : '',
+            showUpdates: meta.updates === true
         };
         games[game.slug] = game;
         lastRegistered = game;
@@ -78,8 +84,9 @@
         });
     }
 
-    // "Coming ___" for a placeholder's optional `release`:
+    // "Coming ___" for a placeholder's or upcoming game's optional `release`:
     //   '2026-12-20' -> "Coming Dec 20" ("Coming Dec 20, 2027" in another year)
+    //   '2026-12-20T18:00' -> also "Coming Dec 20" (the time is for the countdown)
     //   '2026-12'    -> "Coming December" ("Coming December 2027" in another year)
     //   any text     -> "Coming " + text, e.g. 'this winter' -> "Coming this winter"
     // No release, or a date that has passed: "Coming soon".
@@ -89,7 +96,7 @@
         now = now || new Date();
         var text = String(release == null ? '' : release).trim();
         if (!text) return 'Coming soon';
-        var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(text);
+        var m = /^(\d{4})-(\d{2})(?:-(\d{2})(?:T\d{1,2}:\d{2})?)?$/.exec(text);
         if (!m) return 'Coming ' + text;
         var year = +m[1], month = +m[2] - 1, day = m[3] ? +m[3] : 0;
         if (month < 0 || month > 11 || (m[3] && (day < 1 || day > 31))) return 'Coming soon';
@@ -99,6 +106,25 @@
         var thisYear = year === now.getFullYear();
         if (!day) return 'Coming ' + MONTHS[month] + (thisYear ? '' : ' ' + year);
         return 'Coming ' + MONTHS[month].slice(0, 3) + ' ' + day + (thisYear ? '' : ', ' + year);
+    }
+
+    // When an upcoming game unlocks: the start of its release day (or the exact
+    // time with 'YYYY-MM-DDTHH:MM'), in the visitor's own time. A month or text
+    // release ('2026-12', 'this winter') has no day, so it never unlocks by itself.
+    function releaseStart(release) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{1,2}):(\d{2}))?$/.exec(String(release || '').trim());
+        if (!m) return null;
+        var d = new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0);
+        return isNaN(d) ? null : d;
+    }
+
+    // An upcoming game stays locked until its release day has started AND it has
+    // a play link. Add ?preview=released to a game page to see it as released.
+    function isUpcoming(game, now) {
+        if (!game || game.status !== 'upcoming') return false;
+        if (/[?&]preview=released\b/.test(window.location.search)) return false;
+        var start = releaseStart(game.release);
+        return !(game.play && start && (now || new Date()) >= start);
     }
 
     // ---- Per-visitor play counter (localStorage) ----
@@ -121,6 +147,8 @@
         register: register,
         loadAll: loadAll,
         comingText: comingText,
+        releaseStart: releaseStart,
+        isUpcoming: isUpcoming,
         get: function (slug) { return games[slug] || null; },
         current: function () { return lastRegistered; },
         getPlays: getPlays,
