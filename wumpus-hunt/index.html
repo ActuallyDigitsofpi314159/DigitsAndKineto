@@ -259,7 +259,9 @@ tBtns.forEach(function (b) { b.x = 0; b.y = 0; b.r = 0; b.held = false; b.press 
 function layout() {
   const w = window.innerWidth, h = window.innerHeight;
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  const key = w + "x" + h + "x" + dpr + "x" + touchMode;
+  // the touch buttons only show in a level: other screens use the whole window
+  const playing = touchMode && scene === "game";
+  const key = w + "x" + h + "x" + dpr + "x" + touchMode + "x" + playing;
   if (key === layoutKey) return;
   layoutKey = key;
   W = w; H = h; DPR = dpr;
@@ -273,19 +275,22 @@ function layout() {
   const m = Math.max(14, b * 0.3);
   const need = 3 * b + 2 * m;
 
-  if (W >= H) {
-    // Landscape: scale by height, extra width = more background left/right
-    S = H / 400;
-    if (touchMode) S = Math.min(S, Math.max(W - 2 * (need + Math.max(safe.l, safe.r)), W * 0.5) / 400);
-    OX = (W - 400 * S) / 2; OY = (H - 400 * S) / 2;
+  // The 400x400 area as big as fits, centred; the rest of the window shows more
+  // background. (It used to make room for the touch buttons on every screen, so in a
+  // small iPad window the menus shrank to about 60% and sat at the top.)
+  const fw = W - safe.l - safe.r, fh = H - safe.t - safe.b;
+  const full = Math.max(1, Math.min(fw, fh)) / 400;
+  if (!playing) {
+    S = full;
+    OX = safe.l + (fw - 400 * S) / 2; OY = safe.t + (fh - 400 * S) / 2;
   } else {
-    // Portrait: scale by width, extra height = more background
-    S = W / 400;
-    if (touchMode) {
-      const avail = H - need - safe.b;
-      S = Math.min(S, Math.max(avail, H * 0.5) / 400);
-      OX = (W - 400 * S) / 2; OY = Math.max(safe.t, (avail - 400 * S) / 2);
-    } else { OX = (W - 400 * S) / 2; OY = (H - 400 * S) / 2; }
+    // In a level: the buttons beside the play area or below it, whichever leaves it
+    // bigger. They may cover its edges a little rather than shrink it a lot.
+    const sSide = Math.min(W - 2 * (need + Math.max(safe.l, safe.r)), fh) / 400;
+    const sBelow = Math.min(fw, fh - need) / 400;
+    S = Math.max(sSide, sBelow, full * 0.8);
+    OX = safe.l + (fw - 400 * S) / 2;
+    OY = sSide >= sBelow ? safe.t + (fh - 400 * S) / 2 : safe.t + Math.max(0, (fh - need - 400 * S) / 2);
   }
   VL = -OX / S; VT = -OY / S; VR = (W - OX) / S; VB = (H - OY) / S; VW = VR - VL; VH = VB - VT;
 
@@ -1399,7 +1404,7 @@ function sceneGameWin() {
   background(255);
 
   pushMatrix();
-  if (deadWumpY <= -272 && shakeFrames <= 30) {
+  if (deadWumpY <= -272 && shakeFrames <= 20) {
     translate(random(-5, 5), random(-5, 5));
     shakeFrames += F;
   }
@@ -1417,8 +1422,9 @@ function sceneGameWin() {
   rectMode(LEFT);
   rect(VL - 50, VT - 50, VW + 100, VH + 100);
 
-  if (shakeFrames > 30 && winFade < 150) winFade = Math.min(150, winFade + 2 * F);
-  if (shakeFrames > 30 && winPlayerY > 0) winPlayerY = Math.max(0, winPlayerY - 3 * F * (winRiseFrom / 400));
+  // (sped up a bit: the shake, the rise and the text fade-in)
+  if (shakeFrames > 20 && winFade < 150) winFade = Math.min(150, winFade + 3 * F);
+  if (shakeFrames > 20 && winPlayerY > 0) winPlayerY = Math.max(0, winPlayerY - 4.5 * F * (winRiseFrom / 400));
 
   fill(0, 200, 0);
   rect(VL - 50, 310 + winPlayerY, VW + 100, Math.max(100, VB - 310 + 50));
@@ -1427,7 +1433,7 @@ function sceneGameWin() {
   bow(140, 220 + winPlayerY + playerJumpY, 100);
 
   if (winPlayerY <= 0) {
-    if (winTxtFade < 955) winTxtFade = Math.min(955, winTxtFade + 5 * F);
+    if (winTxtFade < 955) winTxtFade = Math.min(955, winTxtFade + 8 * F);
 
     textSize(45);
     fill(255, 200, 0, winTxtFade);
@@ -1471,8 +1477,8 @@ function sceneGameWin() {
   }
 
   if (deadWumpY > -272) {
-    deadWumpY = Math.max(-272, deadWumpY - (5 + fallAccel) * F);
-    fallAccel += 0.2 * F;
+    deadWumpY = Math.max(-272, deadWumpY - (7 + fallAccel) * F);
+    fallAccel += 0.3 * F;
   }
 }
 
