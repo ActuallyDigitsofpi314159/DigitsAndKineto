@@ -1422,7 +1422,7 @@ function sceneGameWin() {
   rectMode(LEFT);
   rect(VL - 50, VT - 50, VW + 100, VH + 100);
 
-  // (sped up a bit: the shake, the rise and the text fade-in)
+  // (sped up a bit: the shake, the rise and the text fade-in; the fall is as it was)
   if (shakeFrames > 20 && winFade < 150) winFade = Math.min(150, winFade + 3 * F);
   if (shakeFrames > 20 && winPlayerY > 0) winPlayerY = Math.max(0, winPlayerY - 4.5 * F * (winRiseFrom / 400));
 
@@ -1477,8 +1477,8 @@ function sceneGameWin() {
   }
 
   if (deadWumpY > -272) {
-    deadWumpY = Math.max(-272, deadWumpY - (7 + fallAccel) * F);
-    fallAccel += 0.3 * F;
+    deadWumpY = Math.max(-272, deadWumpY - (5 + fallAccel) * F);
+    fallAccel += 0.2 * F;
   }
 }
 
