@@ -19,8 +19,14 @@
 .hero img {
     width: 100%;
     height: auto;
-    aspect-ratio: 1672 / 740;
+    /* Less tall than the picture (1672 x 740), so the GAMES heading shows below it on
+       a laptop screen: the top and bottom are trimmed, keeping the studio name and
+       "An indie dev studio" in view. */
+    aspect-ratio: 1672 / 600;
+    max-height: min(50vh, 520px);
     object-fit: cover;
+    object-position: 50% 80%;
+    display: block;
 }
 /* The studio banner slides in once, but doesn't react to hover. */
 
