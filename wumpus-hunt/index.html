@@ -471,6 +471,7 @@ const SRV = {
   types: {},          // room colours, as the server shows them
   carry: null, after: "", // where a bat drops you, and what's there
   streak: 0,          // the streak the server counted
+  recorded: false,    // it ended and went on the board (a new best for this name)
   offline: false,     // this streak doesn't count (it began, or went on, without the server)
   note: ""            // why not (the title screen says it)
 };
@@ -502,7 +503,7 @@ function srvApplyStart() {
   SRV.run = j.run;
   if (j.token) SRV.token = j.token;
   SRV.round = j.round; SRV.seq = j.seq; SRV.streak = j.streak;
-  SRV.busy = false; SRV.retry = 0; SRV.carry = null; SRV.after = "";
+  SRV.busy = false; SRV.retry = 0; SRV.carry = null; SRV.after = ""; SRV.recorded = false;
   if (j.streak !== winStreak) winStreak = j.streak; // (the server's count is the one that shows)
   // only what can be seen: the Wumpi stay off the map (until shot), pitfalls and bats unknown
   N = j.n;
@@ -534,6 +535,7 @@ function srvAct(a, d) {
     if (SRV.run !== run || !SRV.on) return;
     DKScores.call("/wumpus/act", body, 6000).then(srvAnswer, function (e) {
       if (SRV.run !== run || !SRV.on) return;
+      if (e && e.code === 409 && e.data && e.data.ended) return srvLost("That streak ended: the game was left alone too long"); // (it went on the board)
       if (e && e.code === 409 && e.data && e.data.pos) return srvAnswer(Object.assign({ did: {} }, e.data), true);
       if (e && (e.code === 404 || e.code === 400)) return srvLost();
       SRV.retry++;                                  // offline, or the server is busy: again
@@ -547,6 +549,7 @@ function srvAnswer(j, resync) {
   SRV.retry = 0;
   SRV.seq = j.seq;
   SRV.streak = j.streak;
+  if (j.recorded !== undefined) SRV.recorded = !!j.recorded;
   const did = j.did || {};
   srvView(j);
   if (SRV.act === "s") {
@@ -572,9 +575,9 @@ function srvOver(o) {
   else if (o === "caught") { inWumpus = true; caughtByPredator = true; }
 }
 // the server lost this game (it restarted, or it was away too long): back to the title
-function srvLost() {
+function srvLost(note) {
   SRV.on = false; SRV.busy = false; SRV.offline = true;
-  SRV.note = "That game stopped counting: the leaderboard server lost it";
+  SRV.note = note || "That game stopped counting: the leaderboard server lost it";
   arrowShot = false; hitIndex = -1;
   if (!transitionIs) { transitionIs = true; tScene = "title"; }
 }
@@ -583,7 +586,9 @@ function srvOpenBox() {
     color: "rgb(203, 121, 26)",
     note: SRV.streak > 0 && !SRV.offline && !DKScores.player ? "Your streak of " + SRV.streak + " goes on the leaderboard once you have a name." : "",
     onDone: function (p) {
-      if (p && SRV.run && SRV.token && !SRV.offline) DKScores.call("/wumpus/claim", { run: SRV.run, token: SRV.token }).catch(function () {});
+      if (p && SRV.run && SRV.token && !SRV.offline) {
+        DKScores.call("/wumpus/claim", { run: SRV.run, token: SRV.token }).then(function (j) { if (j.ended) SRV.recorded = !!j.recorded; }, function () {});
+      }
     }
   });
 }
@@ -1058,16 +1063,24 @@ function srvTitleLine() {
   const p = DKScores.player;
   if (nameLine(320, 52, p ? "Playing as " + p.name : "Leaderboard: set a username", 11, color(30, 90, 200))) srvOpenBox();
 }
-function srvEndLine(y, col) {
+// (the streak goes on the board once it ends: after a death, not after a win)
+function srvEndLine(y, col, ended) {
   if (!srvReady() || SRV.streak <= 0) return;
   textAlign(CENTER, CENTER);
   noStroke();
   if (SRV.offline || !SRV.run) return;
   if (DKScores.player) {
     textSize(13); fill(col);
-    text("Your streak of " + SRV.streak + " is on the leaderboard", 200, y);
-  } else if (nameLine(200, y, "Set a username to put your streak of " + SRV.streak + " on the leaderboard", 12, col)) srvOpenBox();
+    if (!ended) text("Your streak goes on the leaderboard when it ends", 200, y);
+    else if (SRV.recorded) text("Your streak of " + SRV.streak + " is on the leaderboard", 200, y);
+    else text("Streak of " + SRV.streak + ". Your best stays on the leaderboard", 200, y);
+  } else if (nameLine(200, y, ended ? "Set a username to put your streak of " + SRV.streak + " on the leaderboard" : "Set a username to put your streak on the leaderboard", 12, col)) srvOpenBox();
 }
+// closing the page ends the streak, so it goes on the board now (not after a wait)
+window.addEventListener("pagehide", function (e) {
+  if (e.persisted || !srvReady() || !SRV.run || !SRV.token || SRV.offline) return;
+  DKScores.beacon("/wumpus/end", { run: SRV.run, token: SRV.token });
+});
 
 function modeButton(x, y, label, m, hint) {
   selectButton(x, y, label, 160, 35, "MODE_" + m, function () {
@@ -1600,7 +1613,7 @@ function sceneGameOver() {
 
   if (deathAnimationFrames > 140) {
     wantPointer = true;
-    srvEndLine(300, color(41, 230, 224));
+    srvEndLine(300, color(41, 230, 224), true);
     if (click && !transitionIs) { click = null; DKAudio.sfx("click"); transitionIs = true; tScene = "title"; winStreak = 0; SRV.run = ""; SRV.streak = 0; }
   }
 }
@@ -1678,7 +1691,7 @@ function sceneGameWin() {
 
     if (winTxtFade - 700 >= 255) {
       wantPointer = true;
-      srvEndLine(322, color(30, 50, 30)); // (dark on the green ground, like "Click to Continue")
+      srvEndLine(322, color(30, 50, 30), false); // (dark on the green ground, like "Click to Continue")
       if (click && !transitionIs) {
         click = null;
         DKAudio.sfx("click");

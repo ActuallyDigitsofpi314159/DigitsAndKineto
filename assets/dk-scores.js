@@ -16,6 +16,7 @@
      DKScores.call(path, body)    a request to the scores server (Promise of its
                                   answer; rejects with { code, error, data })
      DKScores.board(id, n)        a leaderboard: { rows: [{ r, name, s, at, me }], me }
+     DKScores.beacon(path, body)  a last request as the page closes (no answer)
    (Testing on this computer: localStorage "dk.scores.api" = "http://127.0.0.1:8790/scores")
    ========================================================================== */
 (function () {
@@ -58,6 +59,16 @@
             if (timer) clearTimeout(timer);
             throw { code: 0, error: "Can't reach the scores server (offline?)." };
         });
+    }
+
+    // as the page closes: sendBeacon gets through even then (sent as text, so the
+    // browser needs no CORS check first; the server reads it as JSON all the same)
+    function beacon(path, body) {
+        var data = JSON.stringify(body || {});
+        try {
+            if (navigator.sendBeacon && navigator.sendBeacon(API + '/api' + path, new Blob([data], { type: 'text/plain' }))) return;
+        } catch (e) {}
+        try { fetch(API + '/api' + path, { method: 'POST', body: data, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(function () {}); } catch (e) {}
     }
 
     // the name on the server is the truth (another device may have changed it)
@@ -230,7 +241,8 @@
         openNameBox: openNameBox,
         closeNameBox: close,
         boxOpen: function () { return !!box; },
-        board: function (id, n) { return call('/board/' + encodeURIComponent(id) + (n ? '?n=' + n : '')); }
+        board: function (id, n) { return call('/board/' + encodeURIComponent(id) + (n ? '?n=' + n : '')); },
+        beacon: beacon
     };
     refresh();
 })();
