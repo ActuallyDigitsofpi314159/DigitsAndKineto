@@ -29,7 +29,7 @@
                                   username"
      DKScores.sync(game, h)       keeps a game's progress with the name, the same on every
                                   device signed in to it (see below)
-   (Testing on this computer: localStorage "dk.scores.api" = "http://127.0.0.1:8790/scores")
+   (Testing on this computer: localStorage "dk.scores.api" = "http://127.0.0.1:8792/scores")
    ========================================================================== */
 (function () {
     'use strict';
