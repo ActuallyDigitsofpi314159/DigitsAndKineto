@@ -4,8 +4,7 @@
    The scores come from the scores server through dk-scores.js (load it first).
 
      DKBoards.has(slug)              true if the game (its games/<slug> folder) has boards
-     DKBoards.render(el, slug)       draws the game's boards into el; returns
-                                     { search(text) } (shows only matching names)
+     DKBoards.render(el, slug)       draws the game's boards into el
 
    A board has pages (the small arrows by its title); a page has columns, each
    one board on the server (its id) with its own ranks. Adding a game's boards:
@@ -96,9 +95,11 @@
     });
 
     var ARROW_L = '&lsaquo;', ARROW_R = '&rsaquo;';
+    // (the fade between pages: none for those who'd rather no motion)
+    var FADE_MS = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
 
     function Board(set, host) {
-        var b = this, page = 0, gen = 0, data = null, query = '', per = 0;
+        var b = this, page = 0, gen = 0, data = null, per = 0;
         b.el = document.createElement('div');
         b.el.className = 'lb-board';
         host.appendChild(b.el);
@@ -118,20 +119,30 @@
             me: b.el.querySelector('.lb-me'),
             tables: b.el.querySelector('.lb-tables')
         };
+        // a page turn: the board fades out, the next page fades in
+        var turnTimer = 0;
         b.el.querySelectorAll('[data-step]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var n = set.pages.length;
                 page = (page + Number(btn.getAttribute('data-step')) + n) % n; // (round and round)
-                b.draw();
+                if (E.pname) E.pname.innerHTML = pageName();
+                b.el.classList.add('is-turning');
+                clearTimeout(turnTimer);
+                turnTimer = setTimeout(b.draw, FADE_MS);
             });
         });
+        function pageName() {
+            var pg = set.pages[page];
+            return esc(pg.name || '') + ' <span class="count">' + (page + 1) + ' / ' + set.pages.length + '</span>';
+        }
+        function shown() { b.el.classList.remove('is-turning'); }
 
         b.draw = function () {
             var pg = set.pages[page], my = ++gen;
-            if (E.pname) E.pname.innerHTML = esc(pg.name || '') + ' <span class="count">' + (page + 1) + ' / ' + set.pages.length + '</span>';
+            if (E.pname) E.pname.innerHTML = pageName();
             E.sub.textContent = pg.sub || '';
             E.sub.hidden = !pg.sub;
-            if (!window.DKScores) { E.me.textContent = 'The leaderboards can’t be reached right now.'; return; }
+            if (!window.DKScores) { E.me.textContent = 'The leaderboards can’t be reached right now.'; shown(); return; }
             if (!data) E.tables.innerHTML = '<div class="lb-wait">Loading…</div>';
             Promise.all(pg.cols.map(function (c) { return fetchBoard(c[0]); })).then(function (all) {
                 if (my !== gen) return;
@@ -139,11 +150,13 @@
                 per = 0;
                 b.fit();
                 b.drawMe();
+                shown();
             }, function () {
                 if (my !== gen) return;
                 data = null;
                 E.me.textContent = '';
                 E.tables.innerHTML = '<div class="lb-wait">The leaderboards can’t be reached right now. Try again in a little while.</div>';
+                shown();
             });
         };
 
@@ -158,7 +171,6 @@
             var html = '';
             for (var i = 0; i < n; i += per) html += table(data.pg.cols.slice(i, i + per), data.all.slice(i, i + per));
             E.tables.innerHTML = html;
-            b.search(query);
         };
 
         function table(cs, boards) {
@@ -172,7 +184,7 @@
                 boards.forEach(function (bd) {
                     var row = bd.rows[r];
                     if (!row) { h += '<div class="cell"></div>'; return; }
-                    h += '<div class="cell' + (row.me ? ' is-me' : '') + '" data-n="' + esc(String(row.name).toLowerCase()) + '">' +
+                    h += '<div class="cell' + (row.me ? ' is-me' : '') + '">' +
                         '<span class="nm">' + esc(row.name) + '</span><span class="tm">' + esc(fmt(set.kind, row.s)) + '</span></div>';
                 });
                 h += '</div>';
@@ -204,25 +216,6 @@
             E.me.innerHTML = h + (more.length ? '<span class="lb-more">' + more.join('<br>') + '</span>' : '');
         };
 
-        // only the rows with a matching name (the rest of the row's names dimmed)
-        b.search = function (q) {
-            query = String(q || '').trim().toLowerCase();
-            var none = !!query;
-            E.tables.querySelectorAll('.lb-row').forEach(function (row) {
-                var hit = false;
-                row.querySelectorAll('.cell[data-n]').forEach(function (c) {
-                    var m = !!query && c.getAttribute('data-n').indexOf(query) >= 0;
-                    c.classList.toggle('is-hit', m);
-                    c.classList.toggle('is-dim', !!query && !m);
-                    if (m) hit = true;
-                });
-                row.hidden = !!query && !hit;
-                if (hit) none = false;
-            });
-            E.tables.querySelectorAll('.lb-none').forEach(function (n) { n.remove(); });
-            if (none && data) E.tables.insertAdjacentHTML('beforeend', '<div class="lb-wait lb-none">No one called &ldquo;' + esc(q) + '&rdquo; on ' + (data.pg.cols.length > 1 ? 'these boards' : 'this board') + '.</div>');
-        };
-
         live.push(b);
         b.draw();
     }
@@ -231,11 +224,8 @@
         var sets = SETS[slug] || [];
         el.innerHTML = '';
         el.classList.add('lb-boards');
-        var boards = sets.map(function (s) { return new Board(s, el); });
+        sets.forEach(function (s) { new Board(s, el); });
         live = live.filter(function (b) { return b.el.isConnected; });
-        return {
-            search: function (q) { boards.forEach(function (b) { b.search(q); }); }
-        };
     }
 
     window.DKBoards = {
