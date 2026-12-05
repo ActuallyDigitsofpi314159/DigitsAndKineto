@@ -75,6 +75,29 @@ About [
 
 <!--Get cannon & three for the title screen-->
 <script src="../assets/touch-controls.js"></script>
+<script src="../assets/dk-scores.js"></script>
+<script>
+// D&K leaderboards: the server times every level (assets/dk-scores.js). The ticket is
+// asked for here, on the title screen, and the game (written over this page) uses it.
+window.GP_TM = DKScores.timed('gp');
+GP_TM.start().catch(function () {});
+// a name set anywhere counts what this visit already did
+DKScores.on(function (pl) { if (pl && window.GP_TM && GP_TM.run) GP_TM.claim().then(function (j) { if (window.gpClaimed) gpClaimed(j); }, function () {}); });
+function gpTitleName() {
+    var el = document.getElementById('dk-name');
+    if (!el) return;
+    var p = DKScores.player;
+    el.textContent = p ? 'Playing as ' + p.name : 'Leaderboard: set a username';
+}
+DKScores.on(gpTitleName);
+document.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('dk-name');
+    if (!el) return;
+    gpTitleName();
+    el.addEventListener('click', function () { DKScores.openNameBox({ color: '#22bb33' }); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+});
+</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"></script>
 
@@ -123,7 +146,19 @@ About [
         pointer-events:auto; 
         transition: transform 0.2s, background 0.2s;
     }
-    #play-button:hover { 
+    #dk-name {
+        margin-top:1.2em;
+        font-size:min(1.5vw, 2vh);
+        color:#dfe;
+        text-decoration:underline;
+        text-underline-offset:0.2em;
+        cursor:pointer;
+        pointer-events:auto;
+        text-shadow:0 2px 8px rgba(0,0,0,0.9);
+    }
+    #dk-name:hover { color:#7fe08a; }
+    @media (pointer: coarse) { #dk-name { font-size:max(min(1.5vw, 2vh), 14px); } }
+    #play-button:hover {  
     	background:#33cc44; 
         transform:scale(1.06); 
     }
@@ -430,10 +465,13 @@ button.addEventListener('click', () => {
             background: #333 !important;
             border-color: #666 !important;
         }
-        .small { 
+        .small {
             font-size: 0.6em;
-            margin-top: 0.4em; 
+            margin-top: 0.4em;
         }
+        .gp-lb { color: #cfe; }
+        .gp-link { color: #7fe08a; text-decoration: underline; cursor: pointer; }
+        .gp-link:hover { color: #a8ffb1; }
         .row {
             display:flex; 
             gap: .6em;
@@ -1256,6 +1294,114 @@ goal: { x:0, yOffset:0, z:84 }
 
 var currentLevel = 1;
 
+// ===== D&K leaderboards (assets/dk-scores.js) =====
+// The server times every level itself: this tells it when a level starts ("go"), when
+// the player respawns (the time starts again, as in the game), pauses and resumes, where
+// the player is about once a second, and when the goal is touched. Its answer is the
+// leaderboard time. Offline, the game plays the same; the time just doesn't count.
+var GPS = { loading: false, done: true, cpAt: 0, result: null };
+function gpTm() { return window.GP_TM || null; }
+function gpPos() { return [player.position.x, player.position.y, player.position.z]; }
+function gpEv(e, pos, extra) {
+    var tm = gpTm();
+    if (!tm || tm.off) return null;
+    return tm.ev(e, pos, extra);
+}
+// a level starts (the ticket from the title screen; if the server let it go, a new one)
+function gpGo(level) {
+    var tm = gpTm();
+    if (window.DKScores && (!tm || tm.off)) { tm = window.GP_TM = DKScores.timed('gp'); tm.start().catch(function () {}); }
+    GPS.done = false; GPS.result = null; GPS.cpAt = performance.now();
+    gpEv('go', null, { level: level, paused: !!gamePaused });
+}
+function gpSpawn() {
+    if (!GPS.done) gpEv('spawn');
+}
+function gpPaused(on) {
+    if (GPS.loading || GPS.done) return;
+    gpEv(on ? 'pause' : 'resume', gpPos());
+}
+function gpCheckIn() {
+    if (GPS.done || gamePaused) return;
+    var t = performance.now();
+    if (t - GPS.cpAt < 1000) return;
+    GPS.cpAt = t;
+    gpEv('cp', gpPos());
+}
+function gpGoal() {
+    if (GPS.done) return;
+    GPS.done = true;
+    var lv = currentLevel;
+    var p = gpEv('goal', gpPos(), { level: lv });
+    if (!p) { GPS.result = { state: 'off', level: lv }; return; }
+    GPS.result = { state: 'wait', level: lv };
+    var mine = GPS.result;
+    p.then(function (j) {
+        mine.state = j.denied ? 'denied' : 'ok'; mine.j = j; gpWinLine();
+    }, function (e) {
+        mine.state = 'off'; gpWinLine();
+    });
+}
+// (a name set after the level: what this visit did is now on the board)
+window.gpClaimed = function (j) {
+    if (GPS.result && GPS.result.state === 'ok') { GPS.result.j.counted = true; GPS.result.claimed = true; }
+    gpWinLine();
+};
+function gpOpenBox() {
+    var r = GPS.result;
+    DKScores.openNameBox({
+        color: '#22bb33',
+        note: r && r.state === 'ok' && !r.j.counted ? 'Your ' + DKScores.time(r.j.ms) + ' on level ' + r.level + ' goes on the leaderboard once you have a name.' : ''
+    });
+}
+function gpLink(text) {
+    var a = document.createElement('span');
+    a.className = 'gp-link'; a.setAttribute('role', 'button'); a.tabIndex = 0;
+    a.textContent = text;
+    a.addEventListener('click', gpOpenBox);
+    a.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gpOpenBox(); } });
+    return a;
+}
+// the finish screen's line (only when the time would have counted)
+function gpWinLine() {
+    var el = document.getElementById('gp-lb');
+    if (!el) return;
+    el.textContent = '';
+    var r = GPS.result;
+    if (!r) return;
+    var T = window.DKScores ? DKScores.time : function (ms) { return (ms / 1000).toFixed(2) + 's'; };
+    if (r.state === 'off') { el.textContent = 'Not on the leaderboard: the scores server can' + "'" + 't be reached'; return; }
+    if (r.state === 'wait') { el.textContent = 'Checking your time for the leaderboard...'; return; }
+    var j = r.j;
+    if (r.state === 'denied') { el.textContent = 'This time didn' + "'" + 't pass the leaderboard' + "'" + 's checks (' + j.why + ')'; return; }
+    if (!j.counted) { el.appendChild(gpLink('Set a username to put ' + T(j.ms) + ' on the leaderboard')); return; }
+    if (r.claimed) el.textContent = 'Leaderboard: ' + T(j.ms) + ' counted for ' + DKScores.player.name;
+    else if (j.recorded) el.textContent = 'Leaderboard: ' + T(j.ms) + ', your best on level ' + j.level + '!';
+    else el.textContent = 'Leaderboard: ' + T(j.ms) + '. Your best stays ' + T(j.best);
+    if (j.total && !r.claimed) {
+        var t = document.createElement('div');
+        t.textContent = 'All 9 levels: ' + T(j.total) + (j.totalRecorded ? ', a new best total!' : '');
+        el.appendChild(t);
+    }
+}
+// the pause menu's line
+function gpPauseLine() {
+    var row = document.createElement('div');
+    row.id = 'gp-pause-name';
+    row.className = 'row small gp-lb';
+    row.style.fontSize = '1.4vw'; // (the size of the switches above it)
+    var p = window.DKScores && DKScores.player;
+    if (!window.DKScores) return row;
+    row.appendChild(gpLink(p ? 'Playing as ' + p.name : 'Leaderboard: set a username'));
+    return row;
+}
+// the name changed (in the box, or on another page): the lines follow
+if (window.DKScores) DKScores.on(function () {
+    var row = document.getElementById('gp-pause-name');
+    if (row) row.parentNode.replaceChild(gpPauseLine(), row);
+    gpWinLine();
+});
+
 // Goal 
 var goal = {
     mesh: null,
@@ -1318,6 +1464,8 @@ window.addEventListener('keydown', function(e){
         player.position.set(0, 5, 0);
         velocityY = 0;
         levelStartTime = performance.now();
+        if(pauseStartTime !== null) pauseStartTime = levelStartTime; // (R while paused: the time starts at Resume)
+        gpSpawn();
         return;
     }
     if(e.code === "Escape"){
@@ -1344,7 +1492,7 @@ if(IS_TOUCH){
         ui.appendChild(pauseB); ui.appendChild(resetB);
         document.body.appendChild(ui);
         pauseB.addEventListener('touchstart', function(e){ togglePause(); e.preventDefault(); }, { passive: false });
-        resetB.addEventListener('touchstart', function(e){ player.position.set(0, 5, 0); velocityY = 0; levelStartTime = performance.now(); e.preventDefault(); }, { passive: false });
+        resetB.addEventListener('touchstart', function(e){ player.position.set(0, 5, 0); velocityY = 0; levelStartTime = performance.now(); if(pauseStartTime !== null) pauseStartTime = levelStartTime; gpSpawn(); e.preventDefault(); }, { passive: false });
         DKTouch.init({
             active: function(){ return !gamePaused; },
             ignore: function(el){ return !!(el && el.closest && el.closest('.win-screen, .pause-screen, .level-select, .touch-small')); },
@@ -1412,13 +1560,14 @@ var saveData = {
 };
 var pauseStartTime = null;
 function beginPause(){
-    if(pauseStartTime === null) pauseStartTime = performance.now(); 
+    if(pauseStartTime === null){ pauseStartTime = performance.now(); gpPaused(true); } 
     gamePaused = true;
     DKAudio.paused(true);
 }
 function endPause(){
-    if(pauseStartTime !== null){ 
+    if(pauseStartTime !== null){
         levelStartTime += performance.now() - pauseStartTime; pauseStartTime = null;
+        gpPaused(false);
         }
     gamePaused = false;
     DKAudio.paused(false);
@@ -1475,6 +1624,7 @@ var lavaGraceMs = 300; // no spawnkilling
 
 function loadLevel(index){
     // Clear current level and spawn its platforms, decorations and the goal.
+    GPS.loading = true;
     currentLevel = index;
     clearPlatforms();
     var lvl = levels[index];
@@ -1532,9 +1682,11 @@ function loadLevel(index){
     removePauseScreenIfAny();
     removeLevelSelectIfAny();
     updateUI(); save();
-    if(document.pointerLockElement !== renderer.domElement) { 
+    if(document.pointerLockElement !== renderer.domElement) {
         buildPauseScreen();
     }
+    GPS.loading = false;
+    gpGo(index);
 }
 
 // UI/menus  
@@ -1570,6 +1722,9 @@ function showWinScreen(elapsedSeconds){
     small.className='small';
     small.textContent = 'Total (all fastest saves): ' + (total > 0 ? total.toFixed(2) + 's' : '—');
     el.appendChild(small);
+    var lb = document.createElement('div');
+    lb.id = 'gp-lb'; lb.className = 'small gp-lb';
+    el.appendChild(lb);
     var row = document.createElement('div'); row.className='row';
     var btnNext = document.createElement('button');
     btnNext.textContent = (currentLevel < levels.length - 1) ? 'Next Level' : 'Restart';
@@ -1609,9 +1764,10 @@ function showWinScreen(elapsedSeconds){
         var imp = document.createElement('div');
         imp.className='small';
         imp.style.marginTop='0.6em'; 
-        imp.textContent = 'New best time for level ' + currentLevel + '!'; el.appendChild(imp); 
+        imp.textContent = 'New best time for level ' + currentLevel + '!'; el.appendChild(imp);
     }
     document.body.appendChild(el);
+    gpWinLine();
 }
 
 function removeWinScreenIfAny(){
@@ -1765,6 +1921,7 @@ function buildPauseScreen(){
     }
     soundRow('Music', function(){ return DKAudio.musicOn; }, DKAudio.setMusic);
     soundRow('Sound effects', function(){ return DKAudio.sfxOn; }, DKAudio.setSfx);
+    el.appendChild(gpPauseLine());
     document.body.appendChild(el);
 }
 
@@ -1952,6 +2109,7 @@ function animate(){
                         player.position.set(0, 5, 0);
                         velocityY = 0;
                         levelStartTime = performance.now();
+                        gpSpawn();
                         continue;
                     }
                     
@@ -2020,6 +2178,7 @@ function animate(){
             velocityY = 0;
             grounded = false;
             levelStartTime = performance.now();
+            gpSpawn();
         }
         
         // Rotate player smoothly toward movement dir like in path of light yay
@@ -2039,7 +2198,8 @@ function animate(){
     renderer.render(scene, camera);
     
     if(!gamePaused) updateUI();
-    
+    gpCheckIn();
+        
     // Goal test
     if(goal.mesh && !gamePaused){
         if(performance.now() - levelStartTime > minGoalEnableMs){
@@ -2050,6 +2210,7 @@ function animate(){
             var threshold = (goal.radius + playerHalf);
             if(distSq <= threshold*threshold){
                 var elapsed = (performance.now() - levelStartTime) / 1000.0;
+                gpGoal();
                 showWinScreen(elapsed);
             }
         }
@@ -2085,7 +2246,8 @@ window.addEventListener('resize', function(){
 <div id="overlay">
     <h1>Generic Platformer</h1>
     <button id="play-button">Play</button>
-    
+    <div id="dk-name" role="button" tabindex="0"></div>
+        
 </div>
 <canvas id="title-canvas"></canvas>
 </body>

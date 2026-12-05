@@ -17,6 +17,8 @@
                                   answer; rejects with { code, error, data })
      DKScores.board(id, n)        a leaderboard: { rows: [{ r, name, s, at, me }], me }
      DKScores.beacon(path, body)  a last request as the page closes (no answer)
+     DKScores.timed(game)         a timed game's go with the server (see below)
+     DKScores.time(ms)            a time as the boards show it: 12.34s, 1:02.34
    (Testing on this computer: localStorage "dk.scores.api" = "http://127.0.0.1:8790/scores")
    ========================================================================== */
 (function () {
@@ -232,6 +234,76 @@
         refresh().then(function () { if (box && box.back === back) draw(); });
     }
 
+    // ---------------- the timed games (Generic Platformer, Path of Light) ----------------
+    // The server times every level itself. The game gets a ticket on its title screen
+    // (start), then tells the server what happens, in order:
+    //   ev('go', null, { level, paused })   a level starts (paused: its pause menu is up)
+    //   ev('spawn')                         back at the level's start
+    //   ev('cp' | 'pause' | 'resume', pos)  where the player is, [x, y, z] (cp: about once a second)
+    //   ev('goal', pos, { level })          the goal: a Promise of the server's answer,
+    //                                       { ms, counted, recorded, best, total } or { denied, why }
+    // .seed is the ticket's seed (for random levels). .off is true when this go can't
+    // count (no ticket, or the server let it go); the game plays on the same. claim(),
+    // once a name is set, puts what was done on the board.
+    var OFF = { code: -1, off: true, error: "This game isn't counted." };
+    function noop() {}
+    function timed(game) {
+        var tm = { game: game, run: null, token: null, seed: null, off: false };
+        var seq = 0, gate = null, started = null;
+        function post(ev) {
+            ev.run = tm.run; ev.token = tm.token;
+            return call('/timed/ev', ev, 8000).catch(function (e) {
+                if (e && e.data && e.data.gone) tm.off = true;
+                throw e;
+            });
+        }
+        // a goal is sent again if the internet drops it (the server gives the same answer)
+        function postGoal(ev) {
+            var tries = 0;
+            return new Promise(function (ok, no) {
+                (function go() {
+                    post(ev).then(ok, function (e) {
+                        if (e && e.code === 0 && ++tries < 6) setTimeout(go, 1000 * tries); else no(e);
+                    });
+                })();
+            });
+        }
+        var r3 = function (v) { return Math.round(v * 1000) / 1000; };
+        tm.start = function () {
+            if (started) return started;
+            started = call('/timed/start', { game: game }, 8000).then(function (j) {
+                tm.run = j.run; tm.token = j.token; tm.seed = j.seed;
+                return j;
+            }, function (e) { tm.off = true; throw e; });
+            gate = started.then(noop, noop);
+            return started;
+        };
+        tm.ev = function (e, pos, extra) {
+            if (tm.off) return Promise.reject(OFF);
+            if (!gate) tm.start();
+            var ev = { e: e, seq: ++seq };
+            if (pos) { ev.x = r3(pos[0]); ev.y = r3(pos[1]); ev.z = r3(pos[2]); }
+            for (var k in extra || {}) ev[k] = extra[k];
+            // sent at once (in order), except after a goal: then once its answer is in
+            var p = gate.then(function () {
+                if (tm.off || !tm.run) throw OFF;
+                return e === 'goal' ? postGoal(ev) : post(ev);
+            });
+            if (e === 'goal') gate = p.then(noop, noop);
+            p.catch(noop); // (a check-in that doesn't arrive doesn't matter)
+            return p;
+        };
+        tm.claim = function () {
+            if (!tm.run) return Promise.reject(OFF);
+            return call('/timed/claim', { run: tm.run, token: tm.token });
+        };
+        return tm;
+    }
+    function time(ms) {
+        var cs = Math.round(ms / 10), m = Math.floor(cs / 6000), sec = (cs % 6000) / 100;
+        return m ? m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(2) : sec.toFixed(2) + 's';
+    }
+
     var DK = window.DKScores = {
         api: API,
         player: player,
@@ -242,7 +314,9 @@
         closeNameBox: close,
         boxOpen: function () { return !!box; },
         board: function (id, n) { return call('/board/' + encodeURIComponent(id) + (n ? '?n=' + n : '')); },
-        beacon: beacon
+        beacon: beacon,
+        timed: timed,
+        time: time
     };
     refresh();
 })();

@@ -25,6 +25,7 @@ I took the original game just made it into p5.js. Antialas and faster.
     canvas{ display:block; position:fixed; left:0; top:0; }
   </style>
     <script src="../assets/touch-controls.js"></script>
+    <script src="../assets/dk-scores.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/p5@1.7.0/lib/p5.min.js"></script>
     <script>
 // p5's "friendly errors" check every single drawing call; turning them off is a big speed-up
@@ -75,15 +76,17 @@ function touchLook(dx, dy) {
   camAngleX = constrain(camAngleX - dy * touchLookSensitivity, radians(-89), radians(89));
 }
 // shared joystick / jump arrow / drag-to-look (assets/touch-controls.js); only live during gameplay
-if (IS_TOUCH) DKTouch.init({ active: function () { return scene === "game" && !dead; }, onLook: touchLook, force: true });
+if (IS_TOUCH) DKTouch.init({ active: function () { return scene === "game" && !dead && !(window.PL && PL.paused); }, ignore: function (el) { return !!(el && el.id === "pol-pause-btn"); }, onLook: touchLook, force: true });
 
 // tap on a menu button (title / how to play), in real canvas pixels
 function menuTap(x, y) {
   var m = toUI(x, y);
+  var hit = polHitUI(m.x, m.y);
+  if (hit && polAction(hit)) return;
   var inBox = function(bx, by, bw, bh) { return m.x >= bx && m.x <= bx + bw && m.y >= by && m.y <= by + bh; };
   if (scene === "title") {
     if (soundButtonTap(m.x, m.y)) return;
-    if (inBox(UI_SIZE / 2 - 175, UI_SIZE / 2 + 20, 150, 50)) { DKAudio.sfx("click"); scene = "game"; loadLevel(currentLevel); }
+    if (inBox(UI_SIZE / 2 - 175, UI_SIZE / 2 + 20, 150, 50)) { DKAudio.sfx("click"); scene = "game"; loadLevel(currentLevel); polGo(); }
     else if (inBox(UI_SIZE / 2 + 25, UI_SIZE / 2 + 20, 150, 50)) { DKAudio.sfx("click"); scene = "howToPlay"; }
   } else if (scene === "howToPlay") {
     if (inBox(20, UI_SIZE - 60, 100, 40)) { DKAudio.sfx("click"); scene = "title"; }
@@ -92,6 +95,11 @@ function menuTap(x, y) {
 
 // menus only: gameplay touches are handled by DKTouch
 function onTouchStart(e) {
+  if ((scene === "game" && PL.paused) || scene === "won") {
+    for (var i = 0; i < e.changedTouches.length; i++) menuTap(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+    e.preventDefault(); // (no mouse click after it: that would close the name box at once)
+    return;
+  }
   if (scene === "game" && dead) { if (deathAnimationFrames > 120) resetDeath(); e.preventDefault(); return; }
   if (scene !== "title" && scene !== "howToPlay") return;
   for (var i = 0; i < e.changedTouches.length; i++) menuTap(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
@@ -313,6 +321,7 @@ var drawTitleScreen = function() {
   titleButton(UI_SIZE / 2 - 175, UI_SIZE / 2 + 20, 150, 50, "Play", "game");
   titleButton(UI_SIZE / 2 + 25,  UI_SIZE / 2 + 20, 150, 50, "How",  "howToPlay");
   drawSoundButtons();
+  polNameLink(UI_SIZE / 2, SOUND_Y + 72);
 };
  
 // wave stuff for the how to play screen
@@ -382,6 +391,230 @@ function selectRandomDeathMessage() {
  
 // time for score
 var TIME = saveCode[2] / Math.PI;
+
+// ==========================================================================
+// D&K LEADERBOARDS (assets/dk-scores.js)
+// The server times the go itself: Play says "go", each goal says "goal" (with where the
+// player is), a death says "spawn", the pause menu says "pause" and "resume", and the
+// player's spot goes in about once a second. A level's time counts its deaths, so the
+// levels add up to the whole go. Offline the game plays the same; it just isn't counted.
+// The two random levels are built from the ticket's seed, so the server knows their goals.
+// The pause menu's tracker shows the best times kept in this browser.
+// ==========================================================================
+var PL = {
+  tm: window.DKScores ? DKScores.timed('pol') : null,
+  go: false,          // this go is timed by the server
+  finished: false,
+  paused: false, pausedAt: 0, wasLocked: false,
+  cpAt: 0, lvT0: 0,
+  result: null,       // the last goal's answer: { state: 'wait' | 'ok' | 'off', j }
+  denied: '',         // why the server stopped counting this go
+  boxes: [],          // what can be clicked this frame (UI space)
+  best: polLoadBest()
+};
+var polLevel6, polLevel7; // (the two random levels, see buildLevels)
+function polLoadBest() {
+  var b = null;
+  try { b = JSON.parse(localStorage.getItem('pol.best') || 'null'); } catch (e) {}
+  if (!b || !b.lv) b = { lv: [], total: null };
+  return b;
+}
+function polSaveBest() { try { localStorage.setItem('pol.best', JSON.stringify(PL.best)); } catch (e) {} }
+function polTime(ms) { return window.DKScores ? DKScores.time(ms) : (ms / 1000).toFixed(2) + 's'; }
+// the random numbers of a random level: from the ticket's seed (the server does the same)
+function polRand(lv) {
+  var seed = PL.tm && PL.tm.seed;
+  if (seed == null) return Math.random;
+  var a = (seed + Math.imul(lv + 1, 0x9e3779b1)) >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// the ticket, asked for on the title screen
+if (PL.tm) PL.tm.start().then(function () {
+  if (levels.length < 7) return; // (not built yet: they'll use the seed)
+  if (scene !== "title" && scene !== "howToPlay" && currentLevel >= 5) { PL.tm.off = true; return; } // (too late for this go)
+  levels[5] = polLevel6(); levels[6] = polLevel7();
+}, function () {});
+// a name set anywhere counts this go
+if (window.DKScores) DKScores.on(function (pl) {
+  if (!pl || !PL.tm || !PL.tm.run) return;
+  PL.tm.claim().then(function () {
+    if (PL.result && PL.result.state === 'ok') { PL.result.j.counted = true; PL.result.claimed = true; }
+  }, function () {});
+});
+function polEv(e, pos, extra) {
+  if (!PL.go || !PL.tm || PL.tm.off) return null;
+  var p = PL.tm.ev(e, pos, extra);
+  p.then(function (j) { if (j && j.denied) PL.denied = j.why; }, function () {});
+  return p;
+}
+function polPos() { return [playerX, playerY, playerZ]; }
+// Play: a go from the first level
+function polGo() {
+  PL.lvT0 = TIME; PL.cpAt = millis();
+  PL.go = currentLevel === 0 && !!PL.tm && !PL.tm.off;
+  if (PL.go) PL.tm.ev('go', null, { level: 0 });
+}
+// a goal: this level's time (deaths included), the best times, and the server's answer
+function polGoalHit(lv) {
+  if (PL.finished) return;
+  var ms = Math.round((TIME - PL.lvT0) * 1000 / 60);
+  PL.lvT0 = TIME;
+  if (PL.best.lv[lv] == null || ms < PL.best.lv[lv]) PL.best.lv[lv] = ms;
+  var last = lv === levels.length - 1;
+  if (last) {
+    PL.finished = true;
+    var total = Math.round(TIME * 1000 / 60);
+    if (PL.best.total == null || total < PL.best.total) PL.best.total = total;
+    try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {} // (the finish screen has a link)
+  }
+  polSaveBest();
+  var p = polEv('goal', polPos(), { level: lv });
+  if (!last) return;
+  if (!p) { PL.result = { state: 'off' }; return; }
+  var r = PL.result = { state: 'wait' };
+  p.then(function (j) { r.j = j; r.state = j.denied ? 'off' : 'ok'; }, function () { r.state = 'off'; });
+}
+function polCheckIn() {
+  if (scene !== "game" || PL.paused || !PL.go || PL.finished) return;
+  if (millis() - PL.cpAt < 1000) return;
+  PL.cpAt = millis();
+  polEv('cp', polPos());
+}
+// the pause menu: the game and its clock stop (the server's too)
+function polPause(on) {
+  if (on === PL.paused) return;
+  if (on && (scene !== "game" || PL.finished)) return;
+  PL.paused = on;
+  PL.pausedAt = millis();
+  keys = []; // (no key stays held down)
+  polEv(on ? 'pause' : 'resume', polPos());
+  if (!on) PL.cpAt = millis();
+}
+function polResume() {
+  polPause(false);
+  if (!IS_TOUCH) { try { var lk = cnv.elt.requestPointerLock(); if (lk && lk.catch) lk.catch(function () {}); } catch (e) {} }
+}
+document.addEventListener('pointerlockchange', function () {
+  var locked = !!cnv && document.pointerLockElement === cnv.elt;
+  if (!locked && PL.wasLocked && scene === "game") polPause(true); // (Esc lets the mouse go)
+  PL.wasLocked = locked;
+});
+document.addEventListener('visibilitychange', function () { if (document.hidden && scene === "game") polPause(true); });
+// phones: a pause button in the corner
+var polPauseBtn = null;
+function polTouchButton() {
+  if (!IS_TOUCH) return;
+  if (!polPauseBtn) {
+    polPauseBtn = document.createElement('div');
+    polPauseBtn.id = 'pol-pause-btn';
+    polPauseBtn.textContent = '\u23F8';
+    polPauseBtn.style.cssText = 'position:fixed;left:12px;top:12px;width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,0.45);color:#fff;font:22px/46px sans-serif;text-align:center;z-index:5;display:none;touch-action:none;user-select:none;-webkit-user-select:none';
+    polPauseBtn.addEventListener('touchstart', function (e) { polPause(true); e.preventDefault(); e.stopPropagation(); }, { passive: false });
+    document.body.appendChild(polPauseBtn);
+  }
+  var show = scene === "game" && !PL.paused && !dead && !PL.finished;
+  var d = show ? 'block' : 'none';
+  if (polPauseBtn.style.display !== d) polPauseBtn.style.display = d;
+}
+// something to click on a menu (UI space): a button like the title's, or an underlined line
+function polButton(x, y, w, h, txt, id, ts) {
+  titleButton(x, y, w, h, txt, id, ts);
+  PL.boxes.push({ id: id, x: x, y: y, w: w, h: h });
+}
+function polLink(id, txt, x, y, ts, rgb) {
+  textSize(ts); textAlign(CENTER, CENTER); noStroke();
+  var w = textWidth(txt), h = ts + 10;
+  var m = toUI(mouseX, mouseY);
+  var over = !IS_TOUCH && m.x >= x - w / 2 && m.x <= x + w / 2 && m.y >= y - h / 2 && m.y <= y + h / 2;
+  if (over) hoveredButton = id;
+  var c = over ? color(255) : color(rgb[0], rgb[1], rgb[2]);
+  fill(c); text(txt, x, y);
+  stroke(c); strokeWeight(1); line(x - w / 2, y + ts * 0.62, x + w / 2, y + ts * 0.62); noStroke();
+  PL.boxes.push({ id: id, x: x - w / 2, y: y - h / 2, w: w, h: h });
+}
+function polHitUI(mx, my) {
+  for (var i = PL.boxes.length - 1; i >= 0; i--) {
+    var b = PL.boxes[i];
+    if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) return b.id;
+  }
+  return "";
+}
+function polAction(id) {
+  if (id === "name") { DKAudio.sfx("click"); polOpenBox(); return true; }
+  if (scene === "game" && PL.paused) {
+    if (id === "resume") { DKAudio.sfx("click"); polResume(); return true; }
+    if (id === "pm-music") { DKAudio.sfx("click"); DKAudio.toggleMusic(); return true; }
+    if (id === "pm-sfx") { DKAudio.sfx("click"); DKAudio.toggleSfx(); return true; }
+  }
+  return false;
+}
+function polOpenBox() {
+  if (!window.DKScores) return;
+  try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+  var r = PL.result;
+  DKScores.openNameBox({
+    color: 'rgb(60,90,255)',
+    note: r && r.state === 'ok' && !r.j.counted ? 'Your ' + polTime(r.j.total) + ' goes on the leaderboard once you have a name.' : ''
+  });
+}
+// the title screen's and the pause menu's line
+function polNameLink(x, y) {
+  if (!window.DKScores) return;
+  var p = DKScores.player;
+  polLink("name", p ? "Playing as " + p.name : "Leaderboard: set a username", x, y, 16, [170, 190, 255]);
+}
+// the finish screen's line (only when the go would have counted)
+function polWonLine(x, y) {
+  var r = PL.result;
+  if (!PL.go || !r) return;
+  textSize(16); textAlign(CENTER, CENTER); noStroke(); fill(170, 190, 255);
+  if (PL.denied) { text("This go didn't pass the leaderboard's checks (" + PL.denied + ")", x, y); return; }
+  if (r.state === 'wait') { text("Checking your time for the leaderboard...", x, y); return; }
+  if (r.state !== 'ok') { text("Not on the leaderboard: the scores server can't be reached", x, y); return; }
+  var j = r.j;
+  if (!j.counted) { polLink("name", "Set a username to put " + polTime(j.total) + " on the leaderboard", x, y, 16, [120, 220, 255]); return; }
+  if (r.claimed) text("Leaderboard: " + polTime(j.total) + " counted for " + DKScores.player.name, x, y);
+  else if (j.totalRecorded) text("Leaderboard: " + polTime(j.total) + ", your best go!", x, y);
+  else text("Leaderboard: " + polTime(j.total) + ". Your best go stays " + polTime(j.totalBest), x, y);
+}
+function drawPauseMenu() {
+  push();
+  noStroke(); fill(0, 0, 0, 215); rect(0, 0, width, height);
+  translate(UX, UY); scale(US);
+  titleButtonCanClick = false; sceneToGo = "";
+  textAlign(CENTER, CENTER); fill(255);
+  textSize(48); text("PAUSED", UI_SIZE / 2, 58);
+  polButton(UI_SIZE / 2 - 75, 92, 150, 44, "Resume", "resume", 24);
+  // the times tracker: the best times kept in this browser
+  textSize(15); fill(150, 170, 255);
+  textAlign(LEFT, CENTER); text("Level", 95, 162);
+  textAlign(RIGHT, CENTER); text("Best time", 505, 162);
+  for (var i = 0; i < levelNames.length; i++) {
+    var y = 186 + i * 24;
+    if (i === currentLevel) fill(255, 230, 120); else fill(235);
+    textSize(16);
+    textAlign(LEFT, CENTER); text((i + 1) + ". " + levelNames[i], 95, y);
+    textAlign(RIGHT, CENTER); text(PL.best.lv[i] != null ? polTime(PL.best.lv[i]) : "-", 505, y);
+  }
+  var ty = 186 + levelNames.length * 24 + 8;
+  stroke(90, 100, 160); strokeWeight(1); line(95, ty - 16, 505, ty - 16); noStroke();
+  fill(255); textAlign(LEFT, CENTER); text("The whole game, in one go", 95, ty);
+  textAlign(RIGHT, CENTER); text(PL.best.total != null ? polTime(PL.best.total) : "-", 505, ty);
+  textAlign(CENTER, CENTER);
+  polButton(UI_SIZE / 2 - 175, 452, 150, 36, "Music: " + (DKAudio.musicOn ? "On" : "Off"), "pm-music", 20);
+  polButton(UI_SIZE / 2 + 25, 452, 150, 36, "Sounds: " + (DKAudio.sfxOn ? "On" : "Off"), "pm-sfx", 20);
+  polNameLink(UI_SIZE / 2, 520);
+  if (PL.go && PL.denied) { textSize(13); fill(255, 190, 120); text("This go isn't counted: it didn't pass the leaderboard's checks (" + PL.denied + ")", UI_SIZE / 2, 552); }
+  else if (PL.go && PL.tm && PL.tm.off) { textSize(13); fill(255, 190, 120); text("This go isn't counted: the scores server can't be reached", UI_SIZE / 2, 552); }
+  pop();
+}
+
 
 // DELTA TIME: dt is how many 60fps frames passed since the last frame
 // (1 at 60fps, 0.5 at 120fps, 2 at 30fps). All the speeds below were tuned
@@ -601,14 +834,16 @@ function buildLevels() {
  
  
   // Level 6: 3,000 Feet and Climbing - hard jumps above void. no floor. good luck.
-  levels.push((function() {
+  // (random from the leaderboard ticket's seed, so the server knows where the goal is)
+  levels.push((polLevel6 = function() {
+    var R = polRand(5);
     var c = [], vPC = 20, vYStep = -25, last = {x:0,y:50,z:0};
     c.push({ position:{x:0,y:50,z:0}, size:{width:80,height:10,length:80}, color:g.color(100) });
     for (var i = 0; i < vPC; i++) {
-      var dist = 128+Math.random()*50, ang = Math.random()*1.5*Math.PI;
+      var dist = 128+R()*50, ang = R()*1.5*Math.PI;
       var px = last.x+dist*Math.cos(ang), pz = last.z+dist*Math.sin(ang), py = last.y+vYStep;
-      var ps = 35+Math.random()*20; // 35x35 to 50x50
-      c.push({ position:{x:px,y:py,z:pz}, size:{width:ps,height:10,length:ps}, color:g.color(100+Math.random()*40) });
+      var ps = 35+R()*20; // 35x35 to 50x50
+      c.push({ position:{x:px,y:py,z:pz}, size:{width:ps,height:10,length:ps}, color:g.color(100+R()*40) });
       last = {x:px,y:py,z:pz};
     }
     return { colliders:c,
@@ -618,11 +853,13 @@ function buildLevels() {
  
  
   // Level 7: The First Life - trees appear (they're just green platforms but i call them bushes)
-  levels.push((function() {
+  // (random from the leaderboard ticket's seed too)
+  levels.push((polLevel7 = function() {
+    var R = polRand(6);
     var c = [], pSY = -40, n = 50, last = {x:0,y:100,z:0}; // originally 150 but that was way too much lol
     c.push({ position:{x:0,y:100,z:0}, size:{width:120,height:10,length:120}, color:g.color(50,80,50) });
     for (var i = 0; i < n; i++) {
-      var y = last.y+pSY, dist = 70+Math.random()*60, ac = Math.PI/4+Math.random()*(Math.PI/2);
+      var y = last.y+pSY, dist = 70+R()*60, ac = Math.PI/4+R()*(Math.PI/2);
       var px = last.x+dist*Math.cos(ac*i), pz = last.z+dist*Math.sin(ac*i);
       c.push({ position:{x:px,y:y,z:pz}, size:{width:30,height:10,length:30}, color:g.color(60,100,60) }); // green cuz alive or something
       last = {x:px,y:y,z:pz};
@@ -698,6 +935,7 @@ function resetDeath() {
   deathAnimationFrames = 0; gameOverTextTransparency = 1;
   innerCircleSize = 1; dead = false;
   loadLevel(currentLevel);
+  polEv('spawn');
   selectRandomDeathMessage();
 }
  
@@ -739,6 +977,9 @@ function windowResized() {
  
 function draw() {
   computeUI();
+  PL.boxes = [];
+  polTouchButton();
+  polCheckIn();
   soundWatch();
   dt = constrain(deltaTime / (1000 / 60), 0, 6);   // cap so a hidden tab doesn't jump
   // print save code to console (copy paste it to the saveCode variable at the top)
@@ -757,10 +998,11 @@ function draw() {
     textSize(30); fill(166, 0, 255);
     text("TIME: " + formatNumber(round(TIME / 60)) + " sec", 300, 350);
     text("Not many players win - congrats!", 300, 400);
-    noLoop(); return;
+    polWonLine(300, 450);
+    return;
   }
  
-  TIME += dt;
+  if (!PL.paused) TIME += dt;
  
   // clear the 3d buffer with the level's background color
   if (levels[currentLevel] && levels[currentLevel].background) {
@@ -777,7 +1019,7 @@ function draw() {
   // (low fps) can't make the player skip through a wall or floor.
   var steps = max(1, ceil(dt));
   var sdt = dt / steps;
-  for (var step = 0; step < steps; step++) {
+  for (var step = 0; step < (PL.paused ? 0 : steps); step++) {
     // save position before moving so we can roll back on collision
     prevPlayerX = playerX; prevPlayerY = playerY; prevPlayerZ = playerZ;
  
@@ -864,8 +1106,9 @@ function draw() {
     if (playerY > fallResetY)  dead = true; // fell into the void
  
     // did we reach the goal?
-    if (goal && checkHorizontalCollision(playerX, playerY, playerZ, goal)) {
+    if (goal && scene === "game" && checkHorizontalCollision(playerX, playerY, playerZ, goal)) {
       txtFade = 0;
+      polGoalHit(currentLevel);
       if (currentLevel < levels.length - 1) loadLevel(currentLevel + 1);
       else scene = "won";
     }
@@ -941,12 +1184,14 @@ function draw() {
   txtFade += 2 * dt;
   var poem = levelPoems[currentLevel].substring(0, currentDigitPosition);
  
-  noStroke(); fill(0, 0, 0, 100);
-  rect(width / 2 - 176, -100, 353, 200, 10);
-  fill(255, 255, 255, txtFade);
-  textAlign(CENTER, BASELINE);
-  textSize(22); text(levelNames[currentLevel], width / 2, 33);
-  textSize(15); text(poem, width / 2, 54);
+  if (!PL.paused) { // (the pause menu has the level names)
+    noStroke(); fill(0, 0, 0, 100);
+    rect(width / 2 - 176, -100, 353, 200, 10);
+    fill(255, 255, 255, txtFade);
+    textAlign(CENTER, BASELINE);
+    textSize(22); text(levelNames[currentLevel], width / 2, 33);
+    textSize(15); text(poem, width / 2, 54);
+  }
  
   // type out the poem character by character
   if (currentDigitPosition < levelPoems[currentLevel].length && txtFade > 255) {
@@ -996,12 +1241,20 @@ function draw() {
     deathAnimationFrames += dt;
     pop();
   }
+  if (PL.paused) drawPauseMenu();
 }
  
 // not too long honestly, most the code is levels + comments anyway
  
 // return false so the browser doesn't scroll on space/arrow keys
 function keyPressed()  {
+  if (keyCode === 27 && scene === "game") {
+    // (letting the mouse go with Esc opens it too: that one press shouldn't close it again)
+    if (!PL.paused) polPause(true);
+    else if (millis() - PL.pausedAt > 400) polResume();
+    return false;
+  }
+  if (PL.paused) return false;
   keys[keyCode] = true;
   if (keyCode === 77) DKAudio.toggleMusic(); // M
   return false;
@@ -1011,11 +1264,14 @@ function keyReleased() { keys[keyCode] = false; }
 function mousePressed() {
   // lock the mouse when clicking into the game
   // (made it auto-lock so you don't have to think about it, thank me later)
+  if (scene === "game" && PL.paused) return;
   if (scene === "game" && !IS_TOUCH) cnv.elt.requestPointerLock();
   if (dead && deathAnimationFrames > 120) resetDeath();
 }
  
 function mouseClicked() {
+  if (!IS_TOUCH) { var mh = toUI(mouseX, mouseY), hit = polHitUI(mh.x, mh.y); if (hit && polAction(hit)) return; }
+  if (scene === "game" && PL.paused) return;
   if (scene === "title" && titleButtonCanClick && (sceneToGo === "toggleMusic" || sceneToGo === "toggleSfx")) {
     if (IS_TOUCH) return; // taps are handled by menuTap
     DKAudio.sfx("click");
@@ -1028,6 +1284,7 @@ function mouseClicked() {
     if (sceneToGo === "game") {
       if (!IS_TOUCH) cnv.elt.requestPointerLock();
       loadLevel(currentLevel);
+      polGo();
     }
   } else if (scene === "howToPlay") {
     var m = toUI(mouseX, mouseY);
