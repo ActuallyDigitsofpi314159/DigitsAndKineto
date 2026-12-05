@@ -11,7 +11,8 @@
    For the games:
      DKScores.player              { name, pass } or null (this device's name)
      DKScores.on(fn)              fn(player) whenever the name changes
-     DKScores.openNameBox(opts)   the name box. opts: { color, note, onDone(player) }
+     DKScores.openNameBox(opts)   the name box. opts: { color, note, onDone(player),
+                                  name (a name to start with, when there's none yet) }
      DKScores.boxOpen()           true while it's open (games ignore keys then)
      DKScores.call(path, body)    a request to the scores server (Promise of its
                                   answer; rejects with { code, error, data })
@@ -154,7 +155,7 @@
         var go = el('button', { 'class': 'dkn-go', type: 'submit' });
         var busy = false;
         var mode = player ? 'change' : 'new';
-        name.value = player ? player.name : '';
+        name.value = player ? player.name : String(opts.name || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
 
         function draw() {
             title.textContent = player ? 'Your D&K username' : 'Pick a D&K username';
