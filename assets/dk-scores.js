@@ -19,6 +19,9 @@
      DKScores.beacon(path, body)  a last request as the page closes (no answer)
      DKScores.timed(game)         a timed game's go with the server (see below)
      DKScores.time(ms)            a time as the boards show it: 12.34s, 1:02.34
+     DKScores.playtime(game, fn)  counts time played (DASH Parkour): fn() says if the
+                                  player is playing right now (see below)
+     DKScores.dur(ms)             a length of time as the boards show it: 3h 05m
    (Testing on this computer: localStorage "dk.scores.api" = "http://127.0.0.1:8790/scores")
    ========================================================================== */
 (function () {
@@ -26,7 +29,7 @@
     if (window.DKScores) return;
     var API = 'https://party.digitsandkineto.com/scores';
     try { API = localStorage.getItem('dk.scores.api') || API; } catch (e) {}
-    var KEY = 'dk.scores.key', ME = 'dk.scores.me';
+    var KEY = 'dk.scores.key', ME = 'dk.scores.me', DEV = 'dk.scores.dev';
     var store = {
         get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
         set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
@@ -43,10 +46,26 @@
         listeners.forEach(function (fn) { try { fn(player); } catch (e) {} });
     }
 
+    // this browser's device id: playtime before a name is set is kept under it (the
+    // server adds it to the name once there is one)
+    function device() {
+        var d = store.get(DEV);
+        if (!d || !/^[A-Za-z0-9_-]{16,64}$/.test(d)) {
+            var a = new Uint8Array(18);
+            try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); }
+            d = btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            store.set(DEV, d);
+            if (store.get(DEV) !== d) return ''; // (storage is off: no device to keep it under)
+        }
+        return d;
+    }
+
     function call(path, body, timeout) {
         var key = store.get(KEY);
         var headers = { 'Content-Type': 'application/json' };
         if (key) headers['X-DK-Key'] = key;
+        var dev = device();
+        if (dev) headers['X-DK-Dev'] = dev;
         var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var timer = ctl && setTimeout(function () { ctl.abort(); }, timeout || 8000);
         var opts = { method: body === undefined ? 'GET' : 'POST', headers: headers, signal: ctl ? ctl.signal : undefined, cache: 'no-store' };
@@ -299,6 +318,54 @@
         };
         return tm;
     }
+    // ---------------- playtime (DASH Parkour) ----------------
+    // The game says, whenever asked, if the player is playing a level right now (no menu
+    // open). Time counts while that's true, the page is in view, and a key (or the screen,
+    // on a phone) was pressed in the last 2 minutes. Every 10 seconds the time is sent;
+    // the server adds no more than the real time that went by.
+    var IDLE_MS = 120000, TICK_MS = 10000;
+    function playtime(game, isPlaying) {
+        var pt = { game: game, ms: 0, total: null, counted: false, off: false };
+        var lastInput = 0, lastAt = 0, sending = false, sentAt = Date.now();
+        var input = function () { lastInput = Date.now(); };
+        ['keydown', 'pointerdown', 'touchstart'].forEach(function (t) { window.addEventListener(t, input, true); });
+        function playing() {
+            if (document.visibilityState === 'hidden' || box) return false;
+            if (Date.now() - lastInput > IDLE_MS) return false;
+            try { return !!isPlaying(); } catch (e) { return false; }
+        }
+        function send() {
+            if (sending || pt.ms < 500) return;
+            var ms = Math.round(pt.ms);
+            sending = true;
+            sentAt = Date.now();
+            call('/play/tick', { game: game, ms: ms }, 8000).then(function (j) {
+                sending = false;
+                pt.ms = Math.max(0, pt.ms - ms);
+                pt.total = j.all;
+                pt.counted = !!j.counted;
+            }, function (e) {
+                sending = false;
+                // (offline: kept a little while, but no more than the server would take)
+                pt.ms = Math.min(pt.ms, 15000);
+                if (e && e.code === 400) pt.off = true;
+            });
+        }
+        setInterval(function () {
+            var t = Date.now(), on = playing();
+            if (on && lastAt) pt.ms += Math.min(t - lastAt, 2000); // (a stalled page counts at most 2 s)
+            lastAt = on ? t : 0;
+            if (!pt.off && t - sentAt >= TICK_MS) send();
+        }, 500);
+        // (what's left when the player stops: sent at the next tick, or as the page hides)
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') send(); });
+        return pt;
+    }
+    function dur(ms) {
+        var m = Math.floor(ms / 60000), h = Math.floor(m / 60);
+        return h ? h + 'h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm' : m + 'm';
+    }
+
     function time(ms) {
         var cs = Math.round(ms / 10), m = Math.floor(cs / 6000), sec = (cs % 6000) / 100;
         return m ? m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(2) : sec.toFixed(2) + 's';
@@ -316,7 +383,9 @@
         board: function (id, n) { return call('/board/' + encodeURIComponent(id) + (n ? '?n=' + n : '')); },
         beacon: beacon,
         timed: timed,
-        time: time
+        time: time,
+        playtime: playtime,
+        dur: dur
     };
     refresh();
 })();
