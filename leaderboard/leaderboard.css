@@ -18,7 +18,10 @@
 .lb-intro p + p { margin-top: 10px; font-size: 0.92rem; color: var(--text-2); }
 
 /* ---- the search (the home page's), above the tabs ---- */
-.lb-search-row { display: flex; justify-content: flex-end; margin: 34px 0 14px; }
+.lb-search-row { position: relative; display: flex; justify-content: flex-end; margin: 34px 0 14px; }
+/* "No games match": inside the box on the right, taking no room (nothing moves) */
+.lb-search-hint { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 0.8rem; color: var(--text-3); pointer-events: none; white-space: nowrap; }
+.lb-search-hint:not(:empty) ~ input, .search:has(.lb-search-hint:not(:empty)) input { padding-right: 130px; }
 .search { position: relative; display: flex; align-items: center; width: min(100%, 300px); }
 .search svg {
     position: absolute;
@@ -55,16 +58,27 @@
 /* ---- game tabs: the open one in the middle, the rest fading out both ways ---- */
 .lb-tabs { display: flex; align-items: flex-end; gap: 10px; }
 .lb-tabs > .lb-arrow { margin-bottom: 8px; }
+/* the open tab exactly in the middle; the others on each side, cut off at the edges */
 .lb-tab-strip {
     flex: 1 1 auto;
-    display: flex;
-    justify-content: center;
-    align-items: flex-end;
-    gap: 4px;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: end;
+    column-gap: 4px;
 }
+.lb-tab-side { display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow: hidden; }
+.lb-tab-side.is-left {
+    justify-content: flex-end;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%);
+    mask-image: linear-gradient(90deg, transparent, #000 45%);
+}
+.lb-tab-side.is-right {
+    justify-content: flex-start;
+    -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent);
+    mask-image: linear-gradient(90deg, #000 55%, transparent);
+}
+.lb-tab-side .lb-tab { flex: 0 0 auto; }
 .lb-tab {
     padding: 12px 22px 10px;
     border: 2px solid transparent;
@@ -95,6 +109,12 @@
     padding-bottom: 12px;
     cursor: default;
 }
+
+/* another game: the panel fades out, then the new one in */
+.lb-panel > * { transition: opacity 0.16s ease; }
+.lb-panel.is-fading > * { opacity: 0; }
+.lb-panel { transition: border-color 0.3s ease; }
+@media (prefers-reduced-motion: reduce) { .lb-panel > *, .lb-panel { transition: none; } }
 
 /* ---- the open game's panel, outlined in its colour ---- */
 .lb-panel {
@@ -148,6 +168,5 @@
     .lb-intro { padding: 16px; font-size: 0.95rem; }
     .lb-search-row .search { width: 100%; }
     .lb-tab { padding: 10px 12px 8px; font-size: 0.78rem; }
-    .lb-tab.is-far { display: none; }
     .lb-tabs > .lb-arrow { width: 34px; height: 34px; font-size: 1.2rem; }
 }

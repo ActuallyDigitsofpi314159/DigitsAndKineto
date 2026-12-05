@@ -56,6 +56,10 @@
 }
 .lb-tag.no { color: #ff7a7a; }
 .lb-tables { display: flex; flex-direction: column; gap: 12px; }
+/* a page turn: out, then the next page in */
+.lb-tables, .lb-sub, .lb-me { transition: opacity 0.16s ease; }
+.lb-board.is-turning .lb-tables, .lb-board.is-turning .lb-sub, .lb-board.is-turning .lb-me { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .lb-tables, .lb-sub, .lb-me { transition: none; } }
 .lb-table {
     border: 1.5px solid var(--border-strong);
     border-radius: 12px;
@@ -75,7 +79,6 @@
 }
 .lb-colhead > div { padding: 10px 12px; }
 .lb-scroll { max-height: 560px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
-.lb-row[hidden] { display: none; }
 .lb-row > div { padding: 7px 12px; min-width: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 0.9rem; }
 .lb-row:nth-child(odd) { background: rgba(255, 255, 255, 0.025); }
 .lb-row .rk { color: var(--text-3); font-variant-numeric: tabular-nums; justify-content: flex-end; }
@@ -86,8 +89,6 @@
 .lb-row.top3 .rk { color: #e39a5b; font-weight: 700; }
 .lb-row .cell.is-me { background: color-mix(in srgb, var(--game-color, var(--dk-red)) 22%, transparent); border-radius: 6px; }
 .lb-row .cell.is-me .nm { color: #fff; font-weight: 700; }
-.lb-row .cell.is-hit .nm { color: #fff; font-weight: 700; text-decoration: underline; text-decoration-color: var(--game-color, var(--dk-red)); text-underline-offset: 3px; }
-.lb-row .cell.is-dim { opacity: 0.35; }
 .lb-wait, .lb-empty { padding: 18px 14px; color: var(--text-3); font-size: 0.9rem; text-align: center; }
 
 /* Phones and portrait screens: the name above the score */
