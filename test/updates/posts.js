@@ -1,0 +1,49 @@
+/* ==========================================================================
+   UPDATES / BLOG POSTS — edit this file to add a post.
+
+   Copy the template below, paste it at the TOP of the list, and fill it in.
+   Posts are shown newest first (sorted by date), so order here doesn't matter.
+
+   {
+       title: 'Post title',
+       date: '2026-11-09',                    // YYYY-MM-DD
+       description: 'First paragraph.\n\nSecond paragraph.',   // \n\n = new paragraph
+       image: 'images/my-picture.jpg',        // optional — put the file in updates/images/
+       games: ['dash-parkour'],               // optional — game folder names from /games
+       links: [                               // optional — any other links
+           { label: 'Play on Khan Academy', url: 'https://www.khanacademy.org/...' }
+       ],
+       email: false,                          // optional — don't email this post to subscribers
+       emailSubject: 'Subject line'           // optional — email subject (default: the title)
+   },
+
+   Tips
+   - Leave out `image`, `games` or `links` if a post doesn't need them.
+   - `games` turns each folder name into a card with the game's cover, title
+     and color that links to its game page.
+   - Wrap text containing an apostrophe in double quotes: "We're back!"
+   - Email: each new post is emailed to subscribers about 40 minutes after you
+     push it (found within 10 minutes, then a preview to the Team group with a
+     Cancel link, then sent 30 minutes later). Add `email: false` to skip it.
+     Fixing a typo during those 30 minutes is fine: the newest version is sent.
+   ========================================================================== */
+window.DK_UPDATES = [
+    {
+        title: 'DASH Parkour: Mega Multiplayer',
+        date: '2026-11-24',
+        description: "The Mega Multiplayer update for DASH Parkour is here! It brings many multiplayer bug fixes, so parties, spectating and races all run smoother than ever.\n\nThere are also 2 brand-new modes. In RELAY, you race in teams of two: when your runner falls, their teammate takes over right where they left off. In FREEZE, it's red light, green light: the Parkour Master is watching, and if you move on a red light, you're out!\n\nOn top of that, we've added countless skin animations and updates, so every skin looks better than ever.\n\nWe are hard at work on our first Unity game: Funny Physics 3D! It should be releasing in the next month, so look out for that!",
+        image: 'images/dash-mega-multiplayer.png',
+        games: ['dash-parkour']
+    },
+    {
+        title: 'Welcome to the new DK website!',
+        date: '2026-11-09',
+        description: "We rebuilt digitsandkineto.com from the ground up! The homepage now has every one of our games in one place, and each game gets its own page with a banner, description and play button.\n\nWe also released DASH Parkour 1.1 with multiplayer, and we're hard at work on our first Unity game. We'll post progress here as it happens, so check back soon!",
+        image: '../assets/img/studio-banner.jpg',
+        games: ['dash-parkour'],
+        links: [
+            { label: 'Try DK Converter', url: '../dkconverter/' },
+            { label: 'Read our story', url: '../about/' }
+        ]
+    }
+];

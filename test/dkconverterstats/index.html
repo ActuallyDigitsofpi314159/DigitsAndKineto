@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+    DK CONVERTER BENCHMARKS
+    Digits & Kineto Studio
+-->
+<html lang="en">
+<head>
+<meta name="robots" content="noindex">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#06070d">
+    <title>DK Converter Benchmarks</title>
+    <link rel="icon" type="image/svg+xml" href="../logo.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Luckiest+Guy&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/site.css">
+    <link rel="stylesheet" href="../dkconverter/converter.css?v=20261107">
+</head>
+<body>
+    <header data-site-header data-site-root="../" data-current="converter"></header>
+    <script src="../assets/site.js"></script>
+
+    <main class="page">
+        <section class="tool-intro">
+            <h1 class="outline-title is-small" aria-label="DK Converter Stats">
+                <svg class="lines left" viewBox="0 0 160 100" aria-hidden="true"><path d="M70 18 H156 L144 42 H58 Z"/><path d="M22 56 H150 L138 80 H10 Z"/></svg>
+                <span class="word" aria-hidden="true">STATS</span>
+                <svg class="lines right" viewBox="0 0 160 100" aria-hidden="true"><path d="M16 18 H152 L140 42 H4 Z"/><path d="M16 56 H100 L88 80 H4 Z"/></svg>
+            </h1>
+            <p>Image output sizes on a shared fixture set.</p>
+            <div class="intro-actions">
+                <a class="slant-btn slant-sm" href="../dkconverter/"><span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    Back to Converter</span></a>
+            </div>
+        </section>
+
+        <div class="stat-tiles">
+            <div class="stat-tile" style="--i:0"><div class="value">19,619</div><div class="label">chars for the 338&times;600 cat photo (DK JPEG Q20 + cap)</div></div>
+            <div class="stat-tile" style="--i:1"><div class="value">5.4&times; smaller</div><div class="label">than the next best converter on the same photo</div></div>
+        </div>
+
+        <section class="stats-section">
+            <h2>Image output sizes</h2>
+            <p>Payload characters only; generated draw functions and decoder utilities are excluded. Values are output sizes, not visual-quality-matched comparisons.</p>
+            <div class="table-responsive">
+                <table class="benchmark-table">
+                    <thead>
+                        <tr>
+                            <th>Fixture</th>
+                            <th>DK JPEG Q20 + cap</th>
+                            <th>DK JPEG Q50</th>
+                            <th>DK WebP Q20 + cap</th>
+                            <th>DK WebP Q50</th>
+                            <th>DK lossless</th>
+                            <th>DK Legacy</th>
+                            <th>Pixel Art</th>
+                            <th>Bob Lyon</th>
+                            <th>vExcess</th>
+                            <th>Tac JPEG/Base85</th>
+                            <th>PNG</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Cat photo, 338&times;600</td><td>19,619</td><td>35,699</td><td>115,687</td><td>355,945</td><td>451,255</td><td>165,277</td><td>204,376</td><td>608,612</td><td>541,165</td><td>105,835</td><td>515,046</td></tr>
+                        <tr><td>Transparent icon, 64&times;64</td><td>&mdash;</td><td>&mdash;</td><td>543</td><td>4,613</td><td>730</td><td>1,699</td><td>4,230</td><td>3,631</td><td>4,159</td><td>Not supported</td><td>962</td></tr>
+                        <tr><td>12-color sprite, 32&times;32</td><td>1,117</td><td>1,233</td><td>122</td><td>1,158</td><td>123</td><td>814</td><td>1,059</td><td>2,509</td><td>3,080</td><td>1,140</td><td>242</td></tr>
+                        <tr><td>Photo-like gradient, 120&times;120</td><td>1,424</td><td>1,608</td><td>1,348</td><td>12,384</td><td>148</td><td>3,753</td><td>14,866</td><td>43,412</td><td>29,271</td><td>2,000</td><td>642</td></tr>
+                        <tr><td>Textured gradient, 200&times;200</td><td>2,737</td><td>4,078</td><td>7,709</td><td>24,695</td><td>5,167</td><td>42,188</td><td>41,364</td><td>120,212</td><td>120,010</td><td>7,815</td><td>11,386</td></tr>
+                        <tr><td>Photo-like gradient, 400&times;400</td><td>2,642</td><td>4,720</td><td>10,358</td><td>37,545</td><td>1,530</td><td>30,016</td><td>161,547</td><td>480,212</td><td>246,666</td><td>11,250</td><td>6,154</td></tr>
+                        <tr><td>Textured gradient, 600&times;600</td><td>13,417</td><td>22,378</td><td>39,514</td><td>73,672</td><td>16,490</td><td>372,341</td><td>361,574</td><td>1,080,212</td><td>1,080,010</td><td>54,965</td><td>91,150</td></tr>
+                        <tr><td>Photo-like gradient, 800&times;800</td><td>6,704</td><td>7,997</td><td>15,549</td><td>68,277</td><td>918</td><td>53,510</td><td>641,556</td><td>1,920,212</td><td>515,263</td><td>30,940</td><td>18,454</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            </section>
+    </main>
+
+    <footer class="site-footer">
+        <span class="studio-mark">DK Digital &bull; DK Converter Benchmarks</span>
+        <span>Contact us at <a href="mailto:hello@digitsandkineto.com">hello@digitsandkineto.com</a> &bull; MIT License</span>
+        <span><a href="https://www.youtube.com/@digitsandkineto" target="_blank" rel="noopener">Visit us on YouTube</a></span>
+    </footer>
+</body>
+</html>

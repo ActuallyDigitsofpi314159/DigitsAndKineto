@@ -1,0 +1,153 @@
+/* ==========================================================================
+   LEADERBOARD PAGE: the intro, the search, the game tabs and the open game's
+   panel (the boards themselves: assets/leaderboards.css)
+   ========================================================================== */
+.lb-intro {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 22px 28px;
+    border-radius: 18px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    color: #d4d8ea;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    text-align: center;
+}
+.lb-intro p { margin: 0; }
+.lb-intro p + p { margin-top: 10px; font-size: 0.92rem; color: var(--text-2); }
+
+/* ---- the search (the home page's), above the tabs ---- */
+.lb-search-row { display: flex; justify-content: flex-end; margin: 34px 0 14px; }
+.search { position: relative; display: flex; align-items: center; width: min(100%, 300px); }
+.search svg {
+    position: absolute;
+    left: 14px;
+    width: 18px;
+    height: 18px;
+    color: var(--text-3);
+    pointer-events: none;
+    transition: color 0.2s ease, transform 0.3s var(--ease-spring);
+}
+.search input {
+    width: 100%;
+    height: 46px;
+    padding: 0 16px 0 42px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border-strong);
+    background: rgba(8, 10, 18, 0.75);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.25s ease, background 0.2s ease;
+}
+/* iOS zooms the whole page in when a text box with text under 16px is tapped */
+@media (pointer: coarse) { .search input { font-size: 16px; } }
+.search input::placeholder { color: var(--text-3); }
+.search input:focus {
+    border-color: rgba(255, 255, 255, 0.5);
+    background: rgba(12, 15, 26, 0.95);
+    box-shadow: -4px 0 18px rgba(253, 58, 64, 0.25), 4px 0 18px rgba(44, 138, 255, 0.25);
+}
+.search:focus-within svg { color: #fff; transform: rotate(-12deg) scale(1.1); }
+
+/* ---- game tabs: the open one in the middle, the rest fading out both ways ---- */
+.lb-tabs { display: flex; align-items: flex-end; gap: 10px; }
+.lb-tabs > .lb-arrow { margin-bottom: 8px; }
+.lb-tab-strip {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 4px;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.lb-tab {
+    padding: 12px 22px 10px;
+    border: 2px solid transparent;
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--text-2);
+    /* the further from the open tab, the fainter: the list goes round */
+    opacity: calc(0.62 - var(--d, 1) * 0.17);
+    background: none;
+    cursor: pointer;
+    transition: opacity 0.2s ease, color 0.2s ease;
+}
+.lb-tab:hover { opacity: 0.85; color: #fff; }
+.lb-tab.is-on {
+    opacity: 1;
+    color: #fff;
+    border-color: var(--game-color);
+    background: rgba(16, 19, 31, 0.92);
+    position: relative;
+    z-index: 2;
+    margin-bottom: -2px;
+    padding-bottom: 12px;
+    cursor: default;
+}
+
+/* ---- the open game's panel, outlined in its colour ---- */
+.lb-panel {
+    --game-color: rgb(235, 0, 0);
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 40px;
+    padding: 34px;
+    border: 2px solid var(--game-color);
+    border-radius: 18px;
+    background: rgba(16, 19, 31, 0.92);
+}
+.lb-panel > .lb-wait { grid-column: 1 / -1; }
+.lb-side { display: flex; flex-direction: column; gap: 6px; }
+.lb-cover {
+    display: block;
+    aspect-ratio: 1;
+    border-radius: 14px;
+    border: 2.5px solid rgba(255, 255, 255, 0.85);
+    overflow: hidden;
+    box-shadow: 8px -8px 0 #05060b, 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+.lb-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lb-play { display: flex; align-items: flex-start; gap: 6px; margin-top: 14px; text-decoration: none; }
+.lb-play .word {
+    font-family: var(--font-display);
+    font-size: 3.2rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--bg);
+    -webkit-text-stroke: 3px #fff;
+    paint-order: stroke fill;
+    text-shadow: -3px 3px 0 rgba(253, 58, 64, 0.55), 3px 5px 0 rgba(44, 138, 255, 0.45);
+}
+.lb-play svg { width: 70px; height: 52px; margin-top: -10px; overflow: visible; }
+.lb-desc { margin: 18px 0 0; color: var(--text-2); font-size: 0.95rem; line-height: 1.6; }
+.lb-desc::before { content: ''; display: block; width: 56px; height: 4px; margin-bottom: 12px; border-radius: 2px; background: var(--game-color); }
+.lb-play-small { display: none; }
+.lb-play-name { font-family: var(--font-head); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); font-size: 0.85rem; align-self: center; }
+
+/* Phones and portrait screens: no cover or description, a small PLAY at the top */
+@media (orientation: portrait) and (max-width: 900px) {
+    .lb-panel { grid-template-columns: 1fr; padding: 16px 12px; gap: 18px; }
+    .lb-side { display: none; }
+    .lb-play-small { display: flex; align-items: center; gap: 12px; margin: 0; }
+    .outline-title { font-size: clamp(2rem, 11.5vw, 5rem); -webkit-text-stroke-width: 2.5px; }
+    .outline-title .lines { display: none; }
+    .lb-play-small .word { font-size: 2rem; -webkit-text-stroke-width: 2px; }
+    .lb-intro { padding: 16px; font-size: 0.95rem; }
+    .lb-search-row .search { width: 100%; }
+    .lb-tab { padding: 10px 12px 8px; font-size: 0.78rem; }
+    .lb-tab.is-far { display: none; }
+    .lb-tabs > .lb-arrow { width: 34px; height: 34px; font-size: 1.2rem; }
+}

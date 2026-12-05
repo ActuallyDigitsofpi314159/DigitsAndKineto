@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="News and dev updates from Digits &amp; Kineto.">
+    <meta name="theme-color" content="#06070d">
+    <title>Updates | Digits &amp; Kineto</title>
+    <link rel="icon" type="image/svg+xml" href="../logo.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/site.css">
+    <link rel="stylesheet" href="../assets/updates.css">
+</head>
+<body>
+    <header data-site-header data-site-root="../" data-current="updates"></header>
+
+    <!-- Posts come from updates/posts.js — edit that file to add one. -->
+    <main class="page updates">
+        <h1 class="outline-title is-small" aria-label="Updates">
+            <svg class="lines left" viewBox="0 0 160 100" aria-hidden="true">
+                <path d="M70 18 H156 L144 42 H58 Z"/>
+                <path d="M22 56 H150 L138 80 H10 Z"/>
+            </svg>
+            <span class="word" aria-hidden="true">UPDATES</span>
+            <svg class="lines right" viewBox="0 0 160 100" aria-hidden="true">
+                <path d="M16 18 H152 L140 42 H4 Z"/>
+                <path d="M16 56 H100 L88 80 H4 Z"/>
+            </svg>
+        </h1>
+
+        <!-- Email updates (sent through Mailrelay by the news service on the Pi,
+             see _news-server/README.md). Hidden until that service answers. -->
+        <section class="subscribe" id="subscribe" aria-labelledby="subscribe-title" hidden>
+            <p class="subscribe-lede" id="subscribe-title"><strong>SUBSCRIBE</strong> to D&amp;K so you don't miss important game news and updates! Stay up-to-date on our current projects and new releases.</p>
+            <form class="subscribe-form" id="subscribe-form" novalidate>
+                <div class="subscribe-row">
+                    <label class="sr-only" for="subscribe-email">Email address</label>
+                    <input id="subscribe-email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required maxlength="254">
+                    <button class="slant-btn slant-sm" type="submit"><span>Subscribe</span></button>
+                </div>
+                <label class="subscribe-age"><input type="checkbox" name="age" id="subscribe-age" required> I'm 13 or older, or a parent said it's OK.</label>
+                <!-- Left empty by people; bots that fill every field are ignored. -->
+                <input class="subscribe-trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <p class="subscribe-status" id="subscribe-status" role="status" aria-live="polite"></p>
+            </form>
+            <p class="subscribe-privacy"><strong>Your privacy:</strong> We only keep your email address, and we only use it to send Digits &amp; Kineto news and updates. Every email has an unsubscribe link, so you can stop anytime. To subscribe, you need to be 13 or older, or have a parent's permission. Our emails are sent through Mailrelay. Questions? <a href="mailto:hello@digitsandkineto.com">hello@digitsandkineto.com</a></p>
+        </section>
+
+        <div class="post-list" id="post-list" aria-live="polite"></div>
+    </main>
+
+    <footer class="site-footer">
+        <span class="studio-mark">DK Digital</span>
+        <span>Contact us at <a href="mailto:hello@digitsandkineto.com">hello@digitsandkineto.com</a></span>
+        <span><a href="https://www.youtube.com/@digitsandkineto" target="_blank" rel="noopener">Visit us on YouTube</a></span>
+    </footer>
+
+    <script src="../assets/site.js"></script>
+    <script src="../games/games.js"></script>
+    <script src="../assets/game-registry.js"></script>
+    <script src="posts.js"></script>
+    <script src="../assets/updates.js"></script>
+    <script src="../assets/subscribe.js"></script>
+</body>
+</html>

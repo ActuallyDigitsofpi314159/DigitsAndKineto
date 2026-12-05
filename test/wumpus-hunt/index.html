@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Wumpus Hunt</title>
+<!-- DK logo until the game has drawn its own icon (the Wumpus sprite, see "Browser tab icon" below) -->
+<link rel="icon" id="tab-icon" type="image/svg+xml" href="../logo.svg">
+<script src="../assets/no-zoom.js"></script>
+<script src="../assets/game-audio.js"></script>
+<script src="../assets/dk-scores.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+  canvas {
+    position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; outline: none;
+  }
+  #safe {
+    position: fixed; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Wumpus Hunt game"></canvas>
+<div id="safe"></div>
+<script>
+/*
+                 _____   _____      ____
+|  | |   | |\  |   |       |   |  | |
+|__| |   | | \ |   |       |   |__| |__
+|  | |   | |  \|   |       |   |  | |
+|  |  \_/  |   |   |       |   |  | |___
+ _             _ _   _    _      _    ____  _   _  ____
+| \    __    /  | | | |  / \    / \  /    \| | | |/    \
+\  \  /  \  /  /| | | | /   \  /   \ |  __/| | | |   \_/
+ \  \/ /\ \/  / | | | |/  /\ \/ /\  \| |   | | | | _  \
+  \   /  \   /  \ \_/ /| |  \  /  | || |   \ \_/ // \  |
+   \_/    \_/    \___/ |_|   \/   |_||_|    \___/ \___/
+
+   W E B   E D I T I O N   (ported from the Khan Academy edition)
+
+    ABOUT [
+    Hunt the Wumpus is a really old game made all the way back in 1973. I've played it
+    before and decided to remake it here. It's not an exact recreation to it, but the
+    basic idea is there.
+    Here is an example of some gameplay:
+    https://www.youtube.com/watch?v=xGVOw8gXl6Y
+    -Kineto
+    ]
+
+    CONTROLS [
+    Arrow keys to move (up, down, left, right), and q to take out your bow (q again cancels).
+    On touch screens: on-screen arrow buttons + bow button.
+    ]
+
+    AI DISCLAIMER [
+    I did use AI for like 10% of the code and to clean it up and stuff
+    The other 90% is my original code though
+    oh yeah and the death screen is inspired by doors
+    ]
+
+    WEB PORT NOTES [
+    - Runs on a plain <canvas> with a tiny Processing-style helper layer, so the
+      original drawing code is kept almost word for word (degrees, rectMode, etc).
+    - All animation is delta-time based ("F" = how many 60fps frames have passed).
+    - The 400x400 play area scales by height; extra width just shows more background.
+    ]
+*/
+(function () {
+"use strict";
+
+// ============================================================
+//  Processing-style helper layer (Khan Academy flavoured)
+// ============================================================
+const cv = document.getElementById("game");
+const mainCtx = cv.getContext("2d");
+let ctx = mainCtx;                       // the helpers below draw to whatever ctx points at
+const layer = document.createElement("canvas");
+const layerCtx = layer.getContext("2d");
+// Draw something fully opaque on a separate layer, then put it on screen at alpha a (0-255).
+// Stops overlapping parts of a shape from looking patchy while it fades.
+function drawFaded(a, fn) {
+  a = _c(a) / 255;
+  if (a <= 0) return;
+  if (layer.width !== cv.width || layer.height !== cv.height) { layer.width = cv.width; layer.height = cv.height; }
+  layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+  layerCtx.clearRect(0, 0, layer.width, layer.height);
+  layerCtx.setTransform(mainCtx.getTransform());
+  layerCtx.lineCap = "round"; layerCtx.lineJoin = "miter";
+  ctx = layerCtx;
+  try { fn(); } finally { ctx = mainCtx; }
+  mainCtx.save();
+  mainCtx.setTransform(1, 0, 0, 1, 0, 0);
+  mainCtx.globalAlpha = a;
+  mainCtx.drawImage(layer, 0, 0);
+  mainCtx.restore();
+}
+const D2R = Math.PI / 180;
+const CORNER = 0, BASELINE = 0, CENTER = 3, LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40, TOP = 101, BOTTOM = 102;
+const KEY_Q = 81;
+
+let _fill = "rgba(255,255,255,1)", _stroke = "rgba(0,0,0,1)", _sw = 1;
+let _rectMode = CORNER, _tSize = 12, _tAlignX = LEFT, _tAlignY = BASELINE;
+let _shape = null;
+
+function _c(v) { v = +v; if (v !== v) return 0; return v < 0 ? 0 : v > 255 ? 255 : v; }
+function _col(a) {
+  if (a.length === 1 && typeof a[0] === "string") return a[0];
+  let r, g, b, al = 255;
+  if (a.length === 1) { r = g = b = a[0]; }
+  else if (a.length === 2) { r = g = b = a[0]; al = a[1]; }
+  else { r = a[0]; g = a[1]; b = a[2]; if (a.length > 3) al = a[3]; }
+  return "rgba(" + Math.round(_c(r)) + "," + Math.round(_c(g)) + "," + Math.round(_c(b)) + "," + (_c(al) / 255) + ")";
+}
+function color() { return _col(arguments); }
+function fill() { _fill = _col(arguments); }
+function noFill() { _fill = null; }
+function stroke() { _stroke = _col(arguments); }
+function noStroke() { _stroke = null; }
+function strokeWeight(w) { _sw = w; }
+function rectMode(m) { _rectMode = (m === CENTER) ? CENTER : CORNER; } // LEFT/RIGHT act like CORNER (same as KA)
+function textSize(s) { _tSize = s; }
+function textAlign(x, y) { _tAlignX = x; _tAlignY = (y === undefined) ? BASELINE : y; }
+function setAlpha(a) { ctx.globalAlpha = a < 0 ? 0 : a > 1 ? 1 : a; }
+
+function _doFill() { if (_fill) { ctx.fillStyle = _fill; ctx.fill(); } }
+function _doStroke() { if (_stroke && _sw > 0) { ctx.strokeStyle = _stroke; ctx.lineWidth = _sw; ctx.stroke(); } }
+
+function rect(x, y, w, h, r) {
+  if (_rectMode === CENTER) { x -= w / 2; y -= h / 2; }
+  ctx.beginPath();
+  if (r && w > 0 && h > 0) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+  _doFill(); _doStroke();
+}
+function ellipse(x, y, w, h) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.abs(w) / 2, Math.abs(h) / 2, 0, 0, Math.PI * 2);
+  _doFill(); _doStroke();
+}
+function arc(x, y, w, h, a, b) {
+  const rx = Math.abs(w) / 2, ry = Math.abs(h) / 2, A = a * D2R, B = b * D2R;
+  if (_fill) {
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.ellipse(x, y, rx, ry, 0, A, B); ctx.closePath();
+    ctx.fillStyle = _fill; ctx.fill();
+  }
+  if (_stroke && _sw > 0) {
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, A, B);
+    ctx.strokeStyle = _stroke; ctx.lineWidth = _sw; ctx.stroke();
+  }
+}
+function line(x1, y1, x2, y2) {
+  if (!_stroke || _sw <= 0) return;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.strokeStyle = _stroke; ctx.lineWidth = _sw; ctx.stroke();
+}
+function triangle(x1, y1, x2, y2, x3, y3) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath();
+  _doFill(); _doStroke();
+}
+function beginShape() { _shape = []; }
+function vertex(x, y) { _shape.push(x, y); }
+function endShape() {
+  if (!_shape || _shape.length < 4) { _shape = null; return; }
+  ctx.beginPath(); ctx.moveTo(_shape[0], _shape[1]);
+  for (let i = 2; i < _shape.length; i += 2) ctx.lineTo(_shape[i], _shape[i + 1]);
+  if (_fill) { ctx.fillStyle = _fill; ctx.fill(); }
+  _doStroke();
+  _shape = null;
+}
+function background() {
+  const c = _col(arguments);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  ctx.fillStyle = c; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.restore();
+}
+function text(str, x, y, w, h) {
+  if (!_fill) return;
+  str = String(str);
+  ctx.font = _tSize + "px Arial, Helvetica, sans-serif";
+  ctx.fillStyle = _fill;
+  const lead = _tSize * 1.2;
+  let lines = str.split("\n");
+  const ha = _tAlignX === CENTER ? "center" : _tAlignX === RIGHT ? "right" : "left";
+  ctx.textAlign = ha;
+  if (w !== undefined) {           // text in a box: word wrap, top aligned
+    const out = [];
+    for (const ln of lines) {
+      const words = ln.split(" ");
+      let cur = "";
+      for (const wd of words) {
+        const test = cur ? cur + " " + wd : wd;
+        if (cur && ctx.measureText(test).width > w) { out.push(cur); cur = wd; } else cur = test;
+      }
+      out.push(cur);
+    }
+    ctx.textBaseline = "top";
+    const ax = ha === "center" ? x + w / 2 : ha === "right" ? x + w : x;
+    for (let i = 0; i < out.length; i++) ctx.fillText(out[i], ax, y + i * lead);
+    return out.length;
+  }
+  let y0 = y;
+  if (_tAlignY === CENTER) { ctx.textBaseline = "middle"; y0 = y - (lines.length - 1) * lead / 2; }
+  else if (_tAlignY === TOP) { ctx.textBaseline = "top"; }
+  else if (_tAlignY === BOTTOM) { ctx.textBaseline = "bottom"; y0 = y - (lines.length - 1) * lead; }
+  else { ctx.textBaseline = "alphabetic"; }
+  for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], x, y0 + i * lead);
+  return lines.length;
+}
+function textWidth(str) { ctx.font = _tSize + "px Arial, Helvetica, sans-serif"; return ctx.measureText(String(str)).width; }
+function pushMatrix() { ctx.save(); }
+function popMatrix() { ctx.restore(); }
+function translate(x, y) { ctx.translate(x, y); }
+function rotate(a) { ctx.rotate(a * D2R); }
+function scale(a, b) { ctx.scale(a, b === undefined ? a : b); }
+function random(a, b) { if (b === undefined) { b = a; a = 0; } return a + Math.random() * (b - a); }
+const round = Math.round, floor = Math.floor, abs = Math.abs;
+
+// ============================================================
+//  Timing helpers (delta time)
+// ============================================================
+let dt = 0;   // seconds since last frame
+let F = 0;    // "frames" since last frame at 60fps (dt * 60). Multiply old per-frame steps by F.
+function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function approach(cur, target, rate) { return cur + (target - cur) * (1 - Math.exp(-rate * dt)); }
+function easeOut3(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+
+// ============================================================
+//  Screen layout (widescreen + touch controls)
+// ============================================================
+let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
+let VL = 0, VR = 400, VT = 0, VB = 400, VW = 400, VH = 400; // visible area in game units
+let layoutKey = "";
+let touchMode = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+const safeProbe = document.getElementById("safe");
+const safe = { l: 0, r: 0, t: 0, b: 0 };
+
+const tBtns = [
+  { id: "up", key: UP, dx: 0, dy: -1 },
+  { id: "down", key: DOWN, dx: 0, dy: 1 },
+  { id: "left", key: LEFT, dx: -1, dy: 0 },
+  { id: "right", key: RIGHT, dx: 1, dy: 0 },
+  { id: "bow", key: KEY_Q, dx: 0, dy: 0 }
+];
+tBtns.forEach(function (b) { b.x = 0; b.y = 0; b.r = 0; b.held = false; b.press = 0; });
+
+function layout() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  // the touch buttons only show in a level: other screens use the whole window
+  const playing = touchMode && scene === "game";
+  const key = w + "x" + h + "x" + dpr + "x" + touchMode + "x" + playing;
+  if (key === layoutKey) return;
+  layoutKey = key;
+  W = w; H = h; DPR = dpr;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+
+  const cs = getComputedStyle(safeProbe);
+  safe.l = parseFloat(cs.paddingLeft) || 0; safe.r = parseFloat(cs.paddingRight) || 0;
+  safe.t = parseFloat(cs.paddingTop) || 0; safe.b = parseFloat(cs.paddingBottom) || 0;
+
+  const b = Math.max(46, Math.min(80, Math.min(W, H) * 0.13)); // touch button spacing
+  const m = Math.max(14, b * 0.3);
+  const need = 3 * b + 2 * m;
+
+  // The 400x400 area as big as fits, centred; the rest of the window shows more
+  // background. (It used to make room for the touch buttons on every screen, so in a
+  // small iPad window the menus shrank to about 60% and sat at the top.)
+  const fw = W - safe.l - safe.r, fh = H - safe.t - safe.b;
+  const full = Math.max(1, Math.min(fw, fh)) / 400;
+  if (!playing) {
+    S = full;
+    OX = safe.l + (fw - 400 * S) / 2; OY = safe.t + (fh - 400 * S) / 2;
+  } else {
+    // In a level: the buttons beside the play area or below it, whichever leaves it
+    // bigger. They may cover its edges a little rather than shrink it a lot.
+    const sSide = Math.min(W - 2 * (need + Math.max(safe.l, safe.r)), fh) / 400;
+    const sBelow = Math.min(fw, fh - need) / 400;
+    S = Math.max(sSide, sBelow, full * 0.8);
+    OX = safe.l + (fw - 400 * S) / 2;
+    OY = sSide >= sBelow ? safe.t + (fh - 400 * S) / 2 : safe.t + Math.max(0, (fh - need - 400 * S) / 2);
+  }
+  VL = -OX / S; VT = -OY / S; VR = (W - OX) / S; VB = (H - OY) / S; VW = VR - VL; VH = VB - VT;
+
+  const pcx = m + safe.l + 1.5 * b, pcy = H - m - safe.b - 1.5 * b;
+  tBtns.forEach(function (t) {
+    if (t.id === "bow") { t.r = b * 0.8; t.x = W - m - safe.r - b * 0.95; t.y = pcy; }
+    else { t.r = b * 0.47; t.x = pcx + t.dx * b; t.y = pcy + t.dy * b; }
+  });
+}
+
+// ============================================================
+//  Input
+// ============================================================
+const keys = [];
+let mouseX = -9999, mouseY = -9999, mouseIsPressed = false;
+let click = null, pendingClick = null;
+let dragActive = false;
+const pointers = new Map();
+
+function toGame(sx, sy) { return { x: (sx - OX) / S, y: (sy - OY) / S }; }
+function canvasXY(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+function touchUIActive() { return touchMode && touchAlpha > 0.3 && scene === "game"; }
+function touchButtonAt(sx, sy) {
+  if (!touchUIActive()) return null;
+  for (const b of tBtns) { if (Math.hypot(sx - b.x, sy - b.y) <= b.r * 1.15) return b; }
+  return null;
+}
+function pressTouchButton(b) { b.held = true; keys[b.key] = true; onKeyPressed(b.key); }
+function releaseTouchButton(b) { b.held = false; keys[b.key] = false; }
+
+cv.addEventListener("pointerdown", function (e) {
+  try { cv.focus({ preventScroll: true }); } catch (_) {}
+  if (e.pointerType === "touch" || e.pointerType === "pen") {
+    if (!touchMode) { touchMode = true; layout(); }
+  }
+  const p = canvasXY(e);
+  const b = touchButtonAt(p.x, p.y);
+  if (b) { pointers.set(e.pointerId, { kind: "btn", btn: b }); pressTouchButton(b); e.preventDefault(); return; }
+  const g = toGame(p.x, p.y);
+  mouseX = g.x; mouseY = g.y; mouseIsPressed = true;
+  pointers.set(e.pointerId, { kind: "ui", type: e.pointerType, sx: p.x, sy: p.y, ly: p.y, lt: performance.now(), v: 0, dragging: false, scroll0: scrollTarget });
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault();
+});
+cv.addEventListener("pointermove", function (e) {
+  const p = canvasXY(e);
+  const st = pointers.get(e.pointerId);
+  if (!st) {
+    if (e.pointerType === "mouse") { const g = toGame(p.x, p.y); mouseX = g.x; mouseY = g.y; }
+    return;
+  }
+  if (st.kind !== "ui") return;
+  const g = toGame(p.x, p.y); mouseX = g.x; mouseY = g.y;
+  if (!st.dragging && Math.hypot(p.x - st.sx, p.y - st.sy) > 8) { st.dragging = true; st.scroll0 = scrollTarget - (p.y - st.sy) / S; }
+  if (st.dragging && scene === "instruction") {
+    dragActive = true;
+    scrollTarget = clamp(st.scroll0 + (p.y - st.sy) / S, SCROLL_MIN, SCROLL_MAX);
+    const now = performance.now(), dtm = Math.max(1, now - st.lt);
+    st.v = st.v * 0.5 + (((p.y - st.ly) / S) / dtm * 1000) * 0.5;
+    st.ly = p.y; st.lt = now;
+    scrollVel = 0;
+  }
+});
+function endPointer(e, cancelled) {
+  const st = pointers.get(e.pointerId);
+  if (!st) return;
+  pointers.delete(e.pointerId);
+  if (st.kind === "btn") { releaseTouchButton(st.btn); return; }
+  const p = canvasXY(e), g = toGame(p.x, p.y);
+  if (!cancelled && !st.dragging) pendingClick = { x: g.x, y: g.y };
+  if (st.dragging && scene === "instruction" && performance.now() - st.lt < 90) scrollVel = clamp(st.v, -4000, 4000);
+  let anyUI = false; pointers.forEach(function (q) { if (q.kind === "ui") anyUI = true; });
+  mouseIsPressed = anyUI;
+  dragActive = false; pointers.forEach(function (q) { if (q.kind === "ui" && q.dragging) dragActive = true; });
+  if (st.type !== "mouse") { mouseX = -9999; mouseY = -9999; } else { mouseX = g.x; mouseY = g.y; }
+}
+cv.addEventListener("pointerup", function (e) { endPointer(e, false); });
+cv.addEventListener("pointercancel", function (e) { endPointer(e, true); });
+cv.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" && !pointers.has(e.pointerId)) { mouseX = -9999; mouseY = -9999; } });
+cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+cv.addEventListener("wheel", function (e) {
+  e.preventDefault();
+  if (scene !== "instruction") return;
+  let d = e.deltaY;
+  if (e.deltaMode === 1) d *= 16; else if (e.deltaMode === 2) d *= H;
+  scrollTarget = clamp(scrollTarget - d / S, SCROLL_MIN, SCROLL_MAX);
+  scrollVel = 0;
+}, { passive: false });
+
+window.addEventListener("keydown", function (e) {
+  if (window.DKScores && DKScores.boxOpen()) return;
+  const k = e.keyCode;
+  if (k === 32 || (k >= 37 && k <= 40)) e.preventDefault();
+  keys[k] = true;
+  if (k === 77 && !e.repeat) DKAudio.toggleMusic(); // M
+  if (k === KEY_Q && e.repeat) return;   // holding Q must not flick the bow on and off
+  onKeyPressed(k);
+});
+window.addEventListener("keyup", function (e) { keys[e.keyCode] = false; });
+window.addEventListener("blur", function () { keys.length = 0; tBtns.forEach(function (b) { b.held = false; }); });
+
+// ============================================================
+//  Game state (same names as the KA version where possible)
+// ============================================================
+let titleOp = 0;
+let tOpChange = 5;
+let genRandom = round(random(0.5, 4.4));
+let hasGenerated = true;
+let generatedNum;
+
+let scene = "title";
+let inPit = false;
+let inWumpus = false;
+let aimIs = false;
+let arrowShot = false;
+let arrowY, arrowX;
+let canShoot = false;
+let arrowDir = "left";
+let arrowProg = 0;           // 0..1 progress of the arrow cut-scene
+let wumpusShot = false;
+let wumpusDead = false;
+
+// Bats
+let numOfBats = floor(random(1, 3));
+let batLocX = [round(random(1, 6)), round(random(1, 6))];
+let batLocY = [round(random(1, 6)), round(random(1, 6))];
+let batCol = 0;
+let batAnim = false;
+let batFrames = 0;
+
+// Win screen
+let winInit = false, winRiseFrom = 400;
+let deadWumpY = 10, fallAccel = 0, shakeFrames = 0, winPlayerY = 400, winFade = 0, winTxtFade = 0;
+let winJump = true, playerJumpY = 0, jumpAccel = 7;
+const gravity = 0.2;
+
+// Wumpus / pit (lists, so Mega Mode can have more than one)
+let wumpX = [], wumpY = [], wumpAlive = [];
+let pitX = [], pitY = [];
+let inWumpusFrames = 0, jawY = 0;
+let killed = 0, lastKilled = -1, killBanner = 0, hudPop = 0;
+let qPressed = false, dirPressed = 0;
+let caughtByPredator = false, predatorStep = false, hitIndex = -1, arrowResolved = false;
+
+// Modes + unlocks
+let mode = "normal";          // "normal" | "blind" | "mega" | "predator"
+let N = 6;                    // map size (Mega Mode = 9)
+const MODE_POINTS = { normal: 1, blind: 2, mega: 3, predator: 2 };
+const PREDATOR_CHASE = 0.75;  // chance the Predator steps toward you (otherwise it wanders)
+const SAVE_KEY = "wumpusHunt.unlocks.v1";
+const unlocked = { normal: true, blind: false, mega: false, predator: false };
+const isNew = { blind: false, mega: false, predator: false };
+let unlockMsg = "";
+let time = 0;
+try {
+  const sv = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+  if (sv) { unlocked.blind = !!sv.blind; unlocked.mega = !!sv.mega; unlocked.predator = !!sv.predator; }
+} catch (_) {}
+function saveUnlocks() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(unlocked)); } catch (_) {} }
+
+// ============================================================
+//  Leaderboard (the D&K scores server, assets/dk-scores.js)
+// ============================================================
+// When the scores server can be reached, each round is played against it: the server
+// makes the cave and judges every step and shot (this page never knows where the Wumpus,
+// pitfalls and bats are), so the win streak can go on the leaderboard. A step shows at
+// once; what's in the room comes with the server's answer. Offline (or when a streak
+// began offline) the game plays as before, and that streak doesn't count.
+const SRV = {
+  on: false,          // this round is played against the server
+  run: "", token: "", round: 0, seq: 0,
+  wait: null,         // the cave being asked for: { state: "pending" | "ok" | "fail" }
+  busy: false,        // a step or shot is on its way
+  act: "", aimAt: null,
+  retry: 0,           // failed tries of the one on its way ("Reconnecting...")
+  types: {},          // room colours, as the server shows them
+  carry: null, after: "", // where a bat drops you, and what's there
+  streak: 0,          // the streak the server counted
+  recorded: false,    // it ended and went on the board (a new best for this name)
+  offline: false,     // this streak doesn't count (it began, or went on, without the server)
+  note: ""            // why not (the title screen says it)
+};
+function srvReady() { return !!window.DKScores; }
+function srvStartRound() {
+  SRV.on = false;
+  SRV.wait = null;
+  if (winStreak === 0) { SRV.offline = false; SRV.run = ""; SRV.token = ""; SRV.round = 0; SRV.streak = 0; SRV.note = ""; }
+  if (!srvReady() || SRV.offline) return;
+  const body = { mode: mode };
+  if (SRV.run) { body.run = SRV.run; body.token = SRV.token; body.round = SRV.round + 1; }
+  const w = SRV.wait = { state: "pending" };
+  DKScores.call("/wumpus/start", body, 5000).then(function (j) { w.state = "ok"; w.j = j; }, function (e) { w.state = "fail"; w.e = e; });
+}
+// right after newRound(): the server's cave replaces the one made here
+function srvApplyStart() {
+  const w = SRV.wait;
+  SRV.wait = null;
+  if (!w) return;
+  if (w.state !== "ok") {
+    SRV.on = false;
+    SRV.offline = true;
+    SRV.note = "Offline: this streak won't go on the leaderboard";
+    return;
+  }
+  const j = w.j;
+  SRV.on = true;
+  SRV.note = "";
+  SRV.run = j.run;
+  if (j.token) SRV.token = j.token;
+  SRV.round = j.round; SRV.seq = j.seq; SRV.streak = j.streak;
+  SRV.busy = false; SRV.retry = 0; SRV.carry = null; SRV.after = ""; SRV.recorded = false;
+  if (j.streak !== winStreak) winStreak = j.streak; // (the server's count is the one that shows)
+  // only what can be seen: the Wumpi stay off the map (until shot), pitfalls and bats unknown
+  N = j.n;
+  resetRooms();
+  wumpX = []; wumpY = []; wumpAlive = [];
+  for (let k = 0; k < j.total; k++) { wumpX.push(-9); wumpY.push(-9); wumpAlive.push(true); }
+  pitX = []; pitY = [];
+  batLocX = []; batLocY = []; numOfBats = 0;
+  playerLocX = j.pos[0]; playerLocY = j.pos[1];
+  pvx = playerLocX; pvy = playerLocY;
+  srvView(j);
+}
+function srvView(j) {
+  SRV.types = {};
+  for (const r of j.rooms) {
+    SRV.types[r[0] + "," + r[1]] = r[2];
+    if (r[3] && batAt(r[0], r[1]) < 0) { batLocX.push(r[0]); batLocY.push(r[1]); numOfBats = batLocX.length; }
+  }
+  if (mode === "blind" || mode === "predator") rooms[j.pos[0]][j.pos[1]].shown = true;
+  else for (const r of j.rooms) rooms[r[0]][r[1]].shown = true;
+}
+function srvAct(a, d) {
+  SRV.busy = true;
+  SRV.act = a;
+  SRV.retry = 0;
+  const body = { run: SRV.run, token: SRV.token, seq: SRV.seq, a: a, d: d };
+  const run = SRV.run;
+  const send = function () {
+    if (SRV.run !== run || !SRV.on) return;
+    DKScores.call("/wumpus/act", body, 6000).then(srvAnswer, function (e) {
+      if (SRV.run !== run || !SRV.on) return;
+      if (e && e.code === 409 && e.data && e.data.ended) return srvLost("That streak ended: the game was left alone too long"); // (it went on the board)
+      if (e && e.code === 409 && e.data && e.data.pos) return srvAnswer(Object.assign({ did: {} }, e.data), true);
+      if (e && (e.code === 404 || e.code === 400)) return srvLost();
+      SRV.retry++;                                  // offline, or the server is busy: again
+      setTimeout(send, Math.min(5000, 700 * SRV.retry));
+    });
+  };
+  send();
+}
+function srvAnswer(j, resync) {
+  SRV.busy = false;
+  SRV.retry = 0;
+  SRV.seq = j.seq;
+  SRV.streak = j.streak;
+  if (j.recorded !== undefined) SRV.recorded = !!j.recorded;
+  const did = j.did || {};
+  srvView(j);
+  if (SRV.act === "s") {
+    const hit = resync ? j.killed > killed : did.hit;
+    if (hit) {
+      const k = wumpAlive.indexOf(true);
+      wumpX[k] = SRV.aimAt[0]; wumpY[k] = SRV.aimAt[1];
+      hitIndex = k;
+    } else hitIndex = -1;
+    return;
+  }
+  if (did.carried && did.carried.length) {
+    SRV.carry = j.pos; SRV.after = did.over || "";  // (the bat flies off with you first)
+    batAnim = true; batFrames = 0;
+    return;
+  }
+  playerLocX = j.pos[0]; playerLocY = j.pos[1];
+  srvOver(did.over);
+}
+function srvOver(o) {
+  if (o === "wumpus") inWumpus = true;
+  else if (o === "pit") inPit = true;
+  else if (o === "caught") { inWumpus = true; caughtByPredator = true; }
+}
+// the server lost this game (it restarted, or it was away too long): back to the title
+function srvLost(note) {
+  SRV.on = false; SRV.busy = false; SRV.offline = true;
+  SRV.note = note || "That game stopped counting: the leaderboard server lost it";
+  arrowShot = false; hitIndex = -1;
+  if (!transitionIs) { transitionIs = true; tScene = "title"; }
+}
+function srvOpenBox() {
+  DKScores.openNameBox({
+    color: "rgb(203, 121, 26)",
+    note: SRV.streak > 0 && !SRV.offline && !DKScores.player ? "Your streak of " + SRV.streak + " goes on the leaderboard once you have a name." : "",
+    onDone: function (p) {
+      if (p && SRV.run && SRV.token && !SRV.offline) {
+        DKScores.call("/wumpus/claim", { run: SRV.run, token: SRV.token }).then(function (j) { if (j.ended) SRV.recorded = !!j.recorded; }, function () {});
+      }
+    }
+  });
+}
+
+// Player
+let winStreak = 0;
+let playerAnimY = 0, animAccel = 0, pitInit = false;
+let playerLocX = round(random(1, 6));
+let playerLocY = round(random(1, 6));
+let pvx = playerLocX, pvy = playerLocY;   // smoothed (drawn) position
+let bowPop = 0;
+
+// Instruction page
+let scrollY = 0, scrollTarget = 0, scrollVel = 0;
+let SCROLL_MIN = -1555; const SCROLL_MAX = 0;
+let howtoBackY = 1880;
+const moveX = [-200];
+let moveStarted = false;
+
+// Rooms
+let rooms = [];
+let haveStepped = false;
+function resetRooms() {
+  rooms = [];
+  for (let i = 1; i <= N; i++) {
+    rooms[i] = [];
+    for (let j = 1; j <= N; j++) rooms[i][j] = { shown: false, type: "basic", stepCount: 0, reveal: 0 };
+  }
+}
+resetRooms();
+
+// Transition
+let transitionIs = false, tProg = 0, tSwapped = false, tScene = "";
+let blindfoldMode = false;
+
+// Game over
+let skullSize = 20000, skullTrans = 0, deathAnimationFrames = 0, shakeIntensity = 25, gameOverTextTransparency = 1;
+let deathCause = "wumpus";
+
+// Intro curtain (the old fadeIntoGame)
+let curtain = 805, curtainV = 1;
+
+// UI
+const btnState = {};
+let wantPointer = false;
+let touchAlpha = 0;
+
+// ============================================================
+//  Art (ported as-is from the KA version)
+// ============================================================
+function logo(x, y, s) {
+  noFill();
+  strokeWeight(s / 7);
+  stroke(0, 100, 0);
+  // W
+  arc(x - s, y, s / 3, s, 270, 360);
+  arc(x - s / 3, y, s / 3, s / 1.2, 0, 180);
+  arc(x - s / 1.5, y, s / 3, s / 1.2, 0, 180);
+  arc(x, y, s / 3, s, 180, 270);
+  // U
+  arc(x + s / 3, y - s / 3.8, s / 2.3, s * 1.4, 0, 180);
+  // M
+  arc(x + s / 1.1, y + s / 2.4, s / 3, s * 1.5, 180, 350);
+  arc(x + s * 1.25, y + s / 2.4, s / 3, s * 1.5, 190, 360);
+  // P
+  line(x + s * 1.6, y + s / 2.5, x + s * 1.6, y - s / 8);
+  arc(x + s * 1.7, y - s / 10, s / 2, s / 2, 240, 450);
+  // Another U
+  arc(x + s * 2.4, y - s / 3.8, s / 2.3, s * 1.4, 0, 180);
+  // S
+  arc(x + s * 3.05, y - s / 6, s / 2, s / 2.5, 90, 340);
+  arc(x + s * 3.05, y + s / 4, s / 2, s / 2.3, 270, 520);
+}
+
+// col: how red this bat is (0 = black). Only the bat that is carrying you away turns red.
+function bat(x, y, s, op, col) {
+  if (op === undefined) op = 0;
+  if (col === undefined) col = 0;
+  rectMode(LEFT);
+  if (scene === "game") fill(col, 0, 0); else fill(0, 0, 0);
+  noStroke();
+  // Upper Wings
+  arc(x, y, s * 1.5, s / 2, 180, 270);
+  arc(x, y, s / 2.2, s / 2, 270, 360);
+  arc(x + s / 1.2, y, s * 1.5, s / 2, 270, 360);
+  arc(x + s / 1.2, y, s / 1.9, s / 2, 180, 270);
+  // Filling gaps in wings
+  rect(x - s / 3.1, y - s / 10, s * 1.5, s / 5);
+  rect(x - s / 20, y - s / 50, s / 1.15, s / 6);
+  // Head
+  ellipse(x + s / 2.5, y - s / 5, s / 2, s / 2);
+  // Lower Wings
+  if (scene === "game") stroke(col, 0, 0); else stroke(0, 0, 0);
+  strokeWeight(s / 10);
+  noFill();
+  arc(x - s / 1.48, y + s / 7, s / 1.2, s / 3, 270, 350);
+  arc(x - s / 4, y + s / 3.7, s, s / 3, 270, 330);
+  arc(x + s * 1.53, y + s / 7, s / 1.2, s / 3, 200, 270);
+  arc(x + s * 1.1, y + s / 3.7, s, s / 3, 210, 270);
+  // Antennas
+  line(x + s / 2, y, x + s / 4, y - s / 2);
+  line(x + s / 3, y, x + s / 1.9, y - s / 2);
+  // Legs
+  strokeWeight(s / 5);
+  line(x + s / 2.5, y, x + s / 8, y + s / 2.4);
+  line(x + s / 2.5, y, x + s / 1.3, y + s / 2.4);
+
+  fill(255, 255, 255, op);
+  noStroke();
+  rect(x - s / 1.2, y - s / 1.8, s * 2.5, s * 1.2);
+}
+
+function wumpus(x, y, s, op, expression) {
+  if (op === undefined) op = 0;
+  if (expression === undefined) expression = "normal";
+  fill(245, 138, 24);
+  strokeWeight(s / 100);
+  stroke(0, 0, 0, op);
+  // Body shape
+  beginShape();
+  vertex(x - s / 3, y);
+  vertex(x + s / 2, y);
+  vertex(x + s, y + s / 1.8); // Right Leg
+  vertex(x + s, y + s * 1.2);
+  vertex(x + s / 1.2, y + s * 1.35);
+  vertex(x + s, y + s * 1.55);
+  vertex(x + s / 1.2, y + s * 1.55);
+  vertex(x + s / 1.6, y + s * 1.55);
+  vertex(x + s / 2.2, y + s * 1.55);
+  vertex(x + s / 1.3, y + s * 1.2);
+  vertex(x + s / 1.3, y + s / 1.4);
+  vertex(x + s / 2, y + s / 1.7);
+  vertex(x + s / 2, y + s * 1.2); // Main body
+  vertex(x + s / 3, y + s * 1.4);
+  vertex(x - s / 5, y + s * 1.4);
+  vertex(x - s / 3, y + s * 1.2);
+  vertex(x - s / 3, y + s / 1.7); // Left leg
+  vertex(x - s / 1.7, y + s / 1.4);
+  vertex(x - s / 1.7, y + s * 1.2);
+  vertex(x - s / 3.5, y + s * 1.55);
+  vertex(x - s / 2.2, y + s * 1.55);
+  vertex(x - s / 1.5, y + s * 1.55);
+  vertex(x - s / 1.25, y + s * 1.55);
+  vertex(x - s / 1.5, y + s * 1.35);
+  vertex(x - s / 1.25, y + s * 1.2);
+  vertex(x - s / 1.25, y + s / 1.8);
+  vertex(x - s / 3, y);
+  endShape();
+  // Eyes
+  if (expression === "normal") {
+    fill(255, 255, 255);
+    noStroke();
+    ellipse(x - s / 10, y + s / 2.5, s / 5, s / 4);
+    ellipse(x + s / 4, y + s / 2.5, s / 5, s / 4);
+    fill(0, 0, 0);
+    ellipse(x - s / 10, y + s / 2.2, s / 8, s / 8);
+    ellipse(x + s / 4, y + s / 2.2, s / 8, s / 8);
+    stroke(245, 138, 24);
+    strokeWeight(s / 10);
+    line(x - s / 10, y + s / 5, x + s / 50, y + s / 3);
+    line(x + s / 4, y + s / 5, x + s / 9, y + s / 3);
+  } else {
+    stroke(0, 0, 0);
+    strokeWeight(s / 10);
+    line(x - s / 6, y + s / 4, x - s / 50, y + s / 2.2);
+    line(x - s / 6, y + s / 2.2, x - s / 50, y + s / 4);
+    line(x + s / 3, y + s / 4, x + s / 5, y + s / 2.2);
+    line(x + s / 3, y + s / 2.2, x + s / 5, y + s / 4);
+  }
+  // Mouth & Teeth
+  fill(255, 255, 255);
+  noStroke();
+  rectMode(LEFT);
+  rect(x - s / 7.5, y + s / 1.4, s / 2.4, s / 2.2);
+  ellipse(x - s / 10, y + s / 1.07, s / 4, s / 2.2);
+  ellipse(x + s / 3.5, y + s / 1.07, s / 4, s / 2.2);
+  fill(0, 0, 0);
+  triangle(x - s / 7, y + s / 1.42, x - s / 50, y + s / 1.42, x - s / 14, y + s / 1.15); // Top teeth
+  triangle(x + s / 10, y + s / 1.422, x - s / 50, y + s / 1.42, x + s / 20, y + s / 1.2);
+  triangle(x + s / 10, y + s / 1.4, x + s / 5, y + s / 1.42, x + s / 7, y + s / 1.2);
+  triangle(x + s / 3, y + s / 1.42, x + s / 5, y + s / 1.42, x + s / 4, y + s / 1.15);
+  triangle(x + s / 3, y + s * 1.17, x + s / 5, y + s * 1.17, x + s / 4, y + s * 1.03); // Bottom Teeth
+  triangle(x + s / 5, y + s * 1.17, x + s / 10, y + s * 1.17, x + s / 7, y + s * 1.06);
+  triangle(x - s / 50, y + s * 1.17, x + s / 10, y + s * 1.17, x + s / 20, y + s * 1.07);
+  triangle(x - s / 50, y + s * 1.17, x - s / 7, y + s * 1.17, x - s / 14, y + s * 1.03);
+
+  rectMode(LEFT);
+  fill(255, 255, 255, op);
+  rect(x - s, y - s * 0.1, s * 2.1, s * 1.7);
+}
+
+function wumpusFace(x, y, jaw) {
+  fill(255);
+  noStroke();
+  // Small Teeth
+  arc(x - 90, y + 200, 50, 150, 180, 360);
+  arc(x - 45, y + 200, 50, 150, 180, 360);
+  arc(x, y + 200, 50, 150, 180, 360);
+  arc(x + 45, y + 200, 50, 150, 180, 360);
+  arc(x + 90, y + 200, 50, 150, 180, 360);
+  arc(x + 90, y - 150 + jaw, 50, 150, 0, 180);
+  arc(x + 45, y - 150 + jaw, 50, 150, 0, 180);
+  arc(x - 45, y - 150 + jaw, 50, 150, 0, 180);
+  arc(x, y - 150 + jaw, 50, 150, 0, 180);
+  arc(x - 90, y - 150 + jaw, 50, 150, 0, 180);
+  // Big Teeth
+  arc(x - 150, y + 200, 75, 200, 180, 360);
+  arc(x + 150, y + 200, 75, 200, 180, 360);
+  arc(x + 150, y - 200 + jaw, 75, 200, 0, 180);
+  arc(x - 150, y - 200 + jaw, 75, 200, 0, 180);
+
+  rectMode(LEFT);
+  rect(x - 210, y - 200, 40, 400);
+  rect(x + 170, y - 200, 30, 400);
+  rect(x - 200, y - 210, 400, 61 + jaw);
+  rect(-10, -10, 20, 20);
+  rect(390, -10, 20, 420);
+  rect(-10, 390, 420, 20);
+  // Widescreen: keep the "mouth frame" white outside the 400x400 box
+  rect(VL - 20, VT - 20, 5 - (VL - 20), VH + 40);
+  rect(395, VT - 20, VR - 395 + 20, VH + 40);
+  rect(VL - 20, VT - 20, VW + 40, 5 - (VT - 20));
+  rect(VL - 20, 395, VW + 40, VB - 395 + 20);
+
+  fill(255, 100, 0);
+  rect(x - 110, y - 100, 220, 80, 30);
+  fill(255);
+  ellipse(x - 60, y - 60, 50, 50);
+  ellipse(x + 60, y - 60, 50, 50);
+  fill(0);
+  ellipse(x - 60, y - 60, 30, 30);
+  ellipse(x + 60, y - 60, 30, 30);
+}
+
+// Pit cut-scene backdrop (walls + water stretch to the screen edges)
+function pitScene() {
+  rectMode(LEFT);
+  noStroke();
+  fill(0, 100, 255, 120);
+  rect(50, 300, 300, VB - 300 + 20);
+  fill(80, 0, 0);
+  rect(VL - 20, VT - 20, 50 - (VL - 20), VH + 40);
+  rect(350, VT - 20, VR - 350 + 20, VH + 40);
+}
+
+// The red and blue DK logo (same shapes as /logo.svg). (cx, cy) = centre, size = width.
+const dkLogoD = new Path2D("M135 459L187 459C232 459 289 403 289 361L289 234C289 215 266 140 182 140L135 140L135 200L184 200C209 200 226 226 226 243L226 354C226 371 198 400 178 400L135 400Z");
+function dkPoly(pts, col) {
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  for (let k = 0; k < pts.length; k += 2) { if (k) ctx.lineTo(pts[k], pts[k + 1]); else ctx.moveTo(pts[k], pts[k + 1]); }
+  ctx.closePath();
+  ctx.fill();
+}
+function drawDKLogo(cx, cy, size) {
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(size / 600, size / 600);
+  ctx.save();
+  ctx.beginPath();                       // rounded-square background
+  ctx.moveTo(60, 0); ctx.arcTo(600, 0, 600, 600, 60); ctx.arcTo(600, 600, 0, 600, 60);
+  ctx.arcTo(0, 600, 0, 0, 60); ctx.arcTo(0, 0, 600, 0, 60); ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = "rgb(253,58,64)"; ctx.fillRect(0, 0, 600, 600);
+  dkPoly([600, 0, 600, 600, 0, 600], "rgb(44,138,255)");
+  dkPoly([395, 600, 600, 395, 600, 600], "rgb(50,122,254)");
+  ctx.restore();
+  dkPoly([336, 140, 126, 352, 128, 431, 216, 393, 359, 248], "rgb(229,58,63)");
+  dkPoly([69, 459, 69, 140, 150, 140, 150, 200, 135, 200, 135, 400, 150, 400, 150, 459], "#fff");
+  ctx.fillStyle = "#fff"; ctx.fill(dkLogoD);
+  dkPoly([336, 140, 399, 140, 382, 282, 487, 140, 558, 140, 458, 282, 534, 459, 468, 459, 414, 337, 366, 402, 359, 459, 294, 459], "#fff");
+  ctx.restore();
+}
+
+function bow(x, y, s, op) {
+  if (op === undefined) op = 0;
+  noFill();
+  stroke(0, 0, 0);
+  strokeWeight(s / 15);
+  line(x, y - s / 2, x, y + s / 2);
+  stroke(100, 0, 0);
+  strokeWeight(s / 10);
+  arc(x, y, s / 1.5, s, 260, 460);
+  rectMode(CENTER);
+  fill(255, 255, 255, op);
+  noStroke();
+  rect(x, y, s, s * 1.2);
+}
+
+function arrow(x, y, s) {
+  strokeWeight(s / 11);
+  stroke(0, 200, 0);
+  line(x, y, x + s / 3, y);
+  stroke(200);
+  line(x + s / 2.5, y - s / 9, x + s / 3, y);
+  line(x + s / 2.5, y + s / 9, x + s / 3, y);
+  line(x + s / 1.7, y + s / 9, x + s / 2, y);
+  line(x + s / 1.7, y - s / 9, x + s / 2, y);
+  line(x + s / 3, y, x + s / 2, y);
+  fill(200);
+  noStroke();
+  triangle(x - s / 5, y, x, y - s / 7, x, y + s / 7);
+}
+
+// Player drawing only (the room logic moved to updatePlayerRoom)
+function player(x, y, s, op) {
+  if (op === undefined) op = 0;
+  const drawFace = function (x, y, s) {
+    pushMatrix();
+    translate(s - s * 1.1, s - s / 1.1);
+    noStroke();
+    fill(0, 0, 0);
+    ellipse(x - s * 1.335, y - s / 1.9, s / 1.7, s / 1.7);
+    ellipse(x + s * 1.43, y - s / 1.9, s / 1.7, s / 1.7);
+    strokeWeight(s / 4);
+    stroke(0, 0, 0);
+    noFill();
+    arc(x + s / 10, y - s / 5, s / 1.1, s / 1.4, 0, 180);
+    popMatrix();
+  };
+  fill(0, 200, 200); // head
+  noStroke();
+  ellipse(x, y, s / 2, s / 2);
+  strokeWeight(s / 5); // body
+  stroke(0, 200, 200);
+  line(x, y, x, y + s / 1.5);
+  line(x + s / 5, y + s, x, y + s / 1.5);
+  line(x - s / 5, y + s, x, y + s / 1.5);
+  line(x, y + s / 4, x - s / 3, y + s / 2);
+  line(x, y + s / 4, x + s / 3, y + s / 2);
+  drawFace(x, y, s / 9);
+
+  rectMode(CENTER);
+  fill(255, 255, 255, op);
+  noStroke();
+  rect(x, y + s / 2.4, s, s * 1.4);
+}
+
+// Death screen figure: white stick figure with X eyes (replaces the skull).
+// (x, y) is the figure's centre, s is roughly its height.
+function drawDeadFigure(x, y, s, a) {
+  const P = s * 0.8;            // same proportions as player(x, y, P)
+  const hx = x, hy = y - P * 0.375;
+  // body
+  stroke(255, 255, 255, a);
+  strokeWeight(P / 5);
+  noFill();
+  line(hx, hy, hx, hy + P / 1.5);
+  line(hx + P / 5, hy + P, hx, hy + P / 1.5);
+  line(hx - P / 5, hy + P, hx, hy + P / 1.5);
+  line(hx, hy + P / 4, hx - P / 3, hy + P / 2);
+  line(hx, hy + P / 4, hx + P / 3, hy + P / 2);
+  // head
+  noStroke();
+  fill(255, 255, 255, a);
+  ellipse(hx, hy, P / 2, P / 2);
+  // X eyes
+  stroke(0, 0, 0, a);
+  strokeWeight(P / 28);
+  const ex = P * 0.1, ey = hy - P * 0.045, e = P * 0.04;
+  line(hx - ex - e, ey - e, hx - ex + e, ey + e);
+  line(hx - ex - e, ey + e, hx - ex + e, ey - e);
+  line(hx + ex - e, ey - e, hx + ex + e, ey + e);
+  line(hx + ex - e, ey + e, hx + ex + e, ey - e);
+  // little frown
+  noFill();
+  arc(hx, hy + P * 0.14, P * 0.14, P * 0.09, 195, 345);
+}
+
+// Black wipe with the DK logo in the middle. (x, y) = top-left, sz = size
+function transition(x, y, sz) {
+  rectMode(CORNER);
+  fill(0);
+  noStroke();
+  rect(x, y, sz, sz);
+  drawDKLogo(x + sz / 2, y + sz / 2, 250);
+}
+
+// Menu button with smooth (lerped) hover + press.
+// action() runs on click. Locked buttons shake and show `hint` instead.
+// Buttons listed in STAY_BUTTONS (the sound switches) act right away with no screen wipe.
+const STAY_BUTTONS = { MUSIC: true, SOUND: true };
+function selectButton(x, y, label, w, h, id, action, locked, hint, isNewBadge) {
+  const st = btnState[id] || (btnState[id] = { t: 0, p: 0, shake: 0, hint: 0, h: 0, over: false });
+  const halfH = Math.max(20, h / 2);
+  const over = function (px, py) { return px >= x - w / 2 && px <= x + w / 2 && py >= y - halfH && py <= y + halfH; };
+  const hovered = !transitionIs && over(mouseX, mouseY);
+  if (hovered) wantPointer = true;
+  if (hovered && !st.over && !touchMode) DKAudio.sfx("hover");
+  st.over = hovered;
+  st.t = approach(st.t, hovered ? 1 : 0, 14);
+  st.p = approach(st.p, hovered && mouseIsPressed ? 1 : 0, 22);
+
+  if (click && !transitionIs && over(click.x, click.y)) {
+    click = null;
+    if (locked) { st.shake = 1; st.hint = 1.6; DKAudio.sfx("bowaway"); }
+    else if (STAY_BUTTONS[id]) { DKAudio.sfx("click"); action(); }
+    else { DKAudio.sfx("click"); transitionIs = true; action(); }
+  }
+  st.shake = Math.max(0, st.shake - dt * 2.5);
+  st.hint = Math.max(0, st.hint - dt);
+  st.h = approach(st.h, locked && (hovered || st.hint > 0) ? 1 : 0, 12);
+  const sx = Math.sin(st.shake * 40) * 6 * st.shake;
+
+  const ww = (w + 20 * st.t) * (1 - 0.05 * st.p);
+  const hh = h * (1 - 0.05 * st.p);
+  if (locked) stroke(lerp(175, 140, st.t)); else stroke(lerp(150, 200, st.t), 0, 0);
+  strokeWeight(10);
+  rectMode(CENTER);
+  noFill();
+  rect(x + sx, y, ww, hh, 50);
+
+  textAlign(CENTER, CENTER);
+  textSize(h / 2.5);
+  if (locked) {
+    const a = 255 * (1 - st.h);
+    const tw = textWidth(label);
+    const lx = x + sx - tw / 2 - 4;
+    fill(140, 140, 140, a);
+    text(label, x + sx + 7, y + 1);
+    // padlock
+    noStroke(); fill(140, 140, 140, a); rectMode(CENTER);
+    rect(lx, y + 2, 10, 8, 2);
+    noFill(); stroke(140, 140, 140, a); strokeWeight(2);
+    arc(lx, y - 2, 7, 10, 180, 360);
+    noStroke();
+    fill(170, 0, 0, 255 * st.h);
+    textSize(9.5);
+    text(hint, x + sx, y + 1);
+  } else {
+    fill(0);
+    text(label, x + sx, y + 1);
+  }
+  if (isNewBadge) {
+    const pulse = 1 + 0.1 * Math.sin(time * 6);
+    pushMatrix();
+    translate(x + ww / 2 - 14, y - hh / 2 - 2);
+    scale(pulse);
+    noStroke(); fill(255, 190, 0); rectMode(CENTER);
+    rect(0, 0, 32, 14, 7);
+    fill(0); textSize(9.5); textAlign(CENTER, CENTER);
+    text("NEW", 0, 1);
+    popMatrix();
+  }
+}
+
+function nameLine(x, y, label, size, col) {
+  textSize(size);
+  textAlign(CENTER, CENTER);
+  const w = textWidth(label), h = size + 8;
+  const over = function (px, py) { return px >= x - w / 2 - 4 && px <= x + w / 2 + 4 && py >= y - h / 2 && py <= y + h / 2; };
+  const hovered = !transitionIs && over(mouseX, mouseY);
+  if (hovered) wantPointer = true;
+  noStroke();
+  fill(col);
+  text(label, x, y);
+  stroke(col);
+  strokeWeight(hovered ? 1.5 : 1);
+  line(x - w / 2, y + size / 2 + 1, x + w / 2, y + size / 2 + 1);
+  noStroke();
+  if (click && !transitionIs && over(click.x, click.y)) { click = null; DKAudio.sfx("click"); return true; }
+  return false;
+}
+// A on the title, B after a game: where the username is set (no pop-ups)
+function srvTitleLine() {
+  if (!srvReady()) return;
+  if (SRV.offline && winStreak > 0) {
+    textSize(10); textAlign(CENTER, CENTER); noStroke(); fill(190, 110, 0);
+    text(SRV.note || "Offline: this streak won't go on the leaderboard", 290, 52);
+    return;
+  }
+  const p = DKScores.player;
+  if (nameLine(320, 52, DKScores.nameLine(), 11, color(30, 90, 200))) srvOpenBox();
+}
+// (the streak goes on the board once it ends: after a death, not after a win)
+function srvEndLine(y, col, ended) {
+  if (!srvReady() || SRV.streak <= 0) return;
+  textAlign(CENTER, CENTER);
+  noStroke();
+  if (SRV.offline || !SRV.run) return;
+  if (DKScores.player) {
+    textSize(13); fill(col);
+    if (!ended) text("Your streak goes on the leaderboard when it ends", 200, y);
+    else if (SRV.recorded) text("Your streak of " + SRV.streak + " is on the leaderboard", 200, y);
+    else text("Streak of " + SRV.streak + ". Your best stays on the leaderboard", 200, y);
+  } else if (nameLine(200, y, ended ? "Set a username to put your streak of " + SRV.streak + " on the leaderboard" : "Set a username to put your streak on the leaderboard", 12, col)) srvOpenBox();
+}
+// closing the page ends the streak, so it goes on the board now (not after a wait)
+window.addEventListener("pagehide", function (e) {
+  if (e.persisted || !srvReady() || !SRV.run || !SRV.token || SRV.offline) return;
+  DKScores.beacon("/wumpus/end", { run: SRV.run, token: SRV.token });
+});
+
+function modeButton(x, y, label, m, hint) {
+  selectButton(x, y, label, 160, 35, "MODE_" + m, function () {
+    mode = m;
+    blindfoldMode = (m === "blind" || m === "predator");
+    tScene = "game";
+    srvStartRound();
+    if (isNew[m]) isNew[m] = false;
+  }, !unlocked[m], hint, !!isNew[m]);
+}
+
+// ============================================================
+//  Game logic helpers
+// ============================================================
+function rr() { return round(random(1, N)); }
+function isPit(x, y) { for (let k = 0; k < pitX.length; k++) if (pitX[k] === x && pitY[k] === y) return true; return false; }
+function wumpusAt(x, y) { for (let k = 0; k < wumpX.length; k++) if (wumpAlive[k] && wumpX[k] === x && wumpY[k] === y) return k; return -1; }
+
+function canMove() {
+  return scene === "game" && !(transitionIs && tProg < 0.5) &&
+    !inPit && !inWumpus && !arrowShot && !aimIs && !batAnim;
+}
+function onKeyPressed(k) {
+  if (scene === "game") {               // remember taps so even a very quick press registers
+    if (k === KEY_Q) qPressed = true;
+    if (k >= 37 && k <= 40) dirPressed = k;
+  }
+  if (!canMove()) return;
+  if (SRV.on) {
+    if (SRV.busy) return;               // (one step at a time: the server answers each one)
+    let d = "";
+    if (k === LEFT && playerLocX > 1) d = "l";
+    else if (k === RIGHT && playerLocX < N) d = "r";
+    else if (k === UP && playerLocY > 1) d = "u";
+    else if (k === DOWN && playerLocY < N) d = "d";
+    if (!d) return;
+    if (d === "l") playerLocX--; else if (d === "r") playerLocX++; else if (d === "u") playerLocY--; else playerLocY++;
+    haveStepped = true;
+    srvAct("m", d);
+    return;
+  }
+  const ox = playerLocX, oy = playerLocY;
+  if (k === LEFT && playerLocX > 1) playerLocX--;
+  else if (k === RIGHT && playerLocX < N) playerLocX++;
+  else if (k === UP && playerLocY > 1) playerLocY--;
+  else if (k === DOWN && playerLocY < N) playerLocY++;
+  if (ox !== playerLocX || oy !== playerLocY) {
+    haveStepped = true;
+    if (mode === "predator") predatorStep = true;
+  }
+}
+
+function batAt(x, y) { for (let b = 0; b < numOfBats; b++) if (batLocX[b] === x && batLocY[b] === y) return b; return -1; }
+function onHazard(x, y) {
+  return wumpusAt(x, y) >= 0 || isPit(x, y) || batAt(x, y) >= 0;
+}
+
+// True when every room that isn't a pitfall connects to every other one.
+// That means no wumpus can be walled in by pitfalls (corner, edge or anywhere),
+// and neither the player nor a bat drop can end up stuck in a sealed-off pocket.
+// (A wumpus standing in the way can always be shot first, so wumpi count as open rooms.)
+function pitsLeaveMapConnected() {
+  const total = N * N - pitX.length;
+  let sx = 0, sy = 0;
+  for (let x = 1; x <= N && !sx; x++) for (let y = 1; y <= N; y++) if (!isPit(x, y)) { sx = x; sy = y; break; }
+  const seen = {}, stack = [[sx, sy]];
+  seen[sx + "," + sy] = true;
+  let count = 0;
+  while (stack.length) {
+    const c = stack.pop();
+    count++;
+    const nb = [[c[0] + 1, c[1]], [c[0] - 1, c[1]], [c[0], c[1] + 1], [c[0], c[1] - 1]];
+    for (let k = 0; k < 4; k++) {
+      const nx = nb[k][0], ny = nb[k][1], key = nx + "," + ny;
+      if (nx < 1 || nx > N || ny < 1 || ny > N || seen[key] || isPit(nx, ny)) continue;
+      seen[key] = true;
+      stack.push([nx, ny]);
+    }
+  }
+  return count === total;
+}
+
+// Re-places the wumpi, pits, bats and player for the current mode
+function newRound() {
+  N = mode === "mega" ? 9 : 6;
+  const nW = mode === "mega" ? 2 : 1, nP = mode === "mega" ? 3 : 1;
+  // Re-roll the layout until the pitfalls don't seal anything off (almost always the first try)
+  let layoutTries = 0;
+  do {
+    wumpX = []; wumpY = []; wumpAlive = []; pitX = []; pitY = [];
+    for (let k = 0; k < nW; k++) {
+      let x, y;
+      do { x = rr(); y = rr(); } while (wumpusAt(x, y) >= 0);
+      wumpX.push(x); wumpY.push(y); wumpAlive.push(true);
+    }
+    for (let k = 0; k < nP; k++) {
+      let x, y;
+      do { x = rr(); y = rr(); } while (wumpusAt(x, y) >= 0 || isPit(x, y));
+      pitX.push(x); pitY.push(y);
+    }
+    layoutTries++;
+  } while (!pitsLeaveMapConnected() && layoutTries < 500);
+  numOfBats = mode === "mega" ? 4 : floor(random(1, 3));
+  batLocX = []; batLocY = [];
+  for (let b = 0; b < numOfBats; b++) {
+    let bx, by;
+    do { bx = rr(); by = rr(); } while (isPit(bx, by) || batAt(bx, by) >= 0);
+    batLocX.push(bx); batLocY.push(by);
+  }
+  resetRooms();
+  // Player never starts on a hazard. In Predator, start at least 3 steps from the Wumpus.
+  let tries = 0;
+  do { playerLocX = rr(); playerLocY = rr(); tries++; }
+  while (onHazard(playerLocX, playerLocY) ||
+    (mode === "predator" && tries < 300 && abs(playerLocX - wumpX[0]) + abs(playerLocY - wumpY[0]) < 3));
+  pvx = playerLocX; pvy = playerLocY;
+  killed = 0; lastKilled = -1; killBanner = 0; hudPop = 0;
+  caughtByPredator = false; predatorStep = false; hitIndex = -1;
+  qPressed = false; dirPressed = 0;
+}
+
+function resetRoundState() {
+  arrowShot = false; aimIs = false; inWumpus = false; inPit = false;
+  playerJumpY = 0; jumpAccel = 7; inWumpusFrames = 0; jawY = 0;
+  skullSize = 20000; skullTrans = 0; deathAnimationFrames = 0; shakeIntensity = 25; gameOverTextTransparency = 1;
+  playerAnimY = 0; animAccel = 0;
+  deadWumpY = 10; fallAccel = 0; shakeFrames = 0; winPlayerY = 400; winFade = 0; winTxtFade = 0;
+  winInit = false; pitInit = false;
+  wumpusShot = false; wumpusDead = false; arrowProg = 0; arrowResolved = false; unlockMsg = "";
+  batAnim = false; batFrames = 0; batCol = 0; bowPop = 0; haveStepped = false;
+}
+
+// Warning colour for a room, worked out live (so it follows a moving Predator / dead wumpi).
+// Red = a living Wumpus within 2 squares (Predator: his own room is red as well).
+function roomType(i, j) {
+  if (SRV.on) return SRV.types[i + "," + j] || "basic";
+  let nearW = false, nearP = false;
+  for (let k = 0; k < wumpX.length; k++) {
+    if (!wumpAlive[k]) continue;
+    const d = abs(i - wumpX[k]) + abs(j - wumpY[k]);
+    if (mode === "predator" ? d <= 2 : (d >= 1 && d <= 2)) nearW = true;   // Predator: his own room looks red too
+  }
+  for (let k = 0; k < pitX.length; k++) {
+    if (abs(i - pitX[k]) + abs(j - pitY[k]) === 1) nearP = true;
+  }
+  return nearW ? (nearP ? "combo" : "red") : (nearP ? "green" : "basic");
+}
+
+// Predator: the Wumpus takes one step every time you do (usually toward you, never into a pit)
+function movePredator() {
+  const wx = wumpX[0], wy = wumpY[0];
+  const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .map(function (d) { return [wx + d[0], wy + d[1]]; })
+    .filter(function (c) { return c[0] >= 1 && c[0] <= N && c[1] >= 1 && c[1] <= N && !isPit(c[0], c[1]); });
+  if (!opts.length) return;
+  let pick;
+  if (Math.random() < PREDATOR_CHASE) {
+    const dist = function (c) { return abs(c[0] - playerLocX) + abs(c[1] - playerLocY); };
+    let best = Infinity;
+    opts.forEach(function (c) { best = Math.min(best, dist(c)); });
+    const bestOpts = opts.filter(function (c) { return dist(c) === best; });
+    pick = bestOpts[floor(random(bestOpts.length))];
+  } else {
+    pick = opts[floor(random(opts.length))];
+  }
+  wumpX[0] = pick[0]; wumpY[0] = pick[1];
+  if (pick[0] === playerLocX && pick[1] === playerLocY) { inWumpus = true; caughtByPredator = true; }
+}
+
+function updatePlayerRoom() {
+  if (wumpusAt(playerLocX, playerLocY) >= 0) inWumpus = true;
+  if (isPit(playerLocX, playerLocY)) inPit = true;
+  rooms[playerLocX][playerLocY].shown = true;
+  if (haveStepped) rooms[playerLocX][playerLocY].stepCount++;
+}
+
+function ringStyle(type) {
+  strokeWeight(5);
+  stroke(0, 100, 255);
+  if (type === "red") { stroke(255, 50, 0); noFill(); }
+  else if (type === "green") { fill(0, 255, 0, 100); }
+  else if (type === "combo") { fill(0, 255, 0, 100); stroke(255, 50, 0); }
+  else { noFill(); }
+}
+
+// Mega Mode squeezes the 9x9 map into the play area, leaving a strip on top for the counter
+function gridTransform() { if (N === 9) { translate(17.1, 29.8); scale(0.62); } }
+
+function handleWin() {
+  wumpusDead = true;
+  scene = "gameWin";
+  const got = [];
+  if (mode === "normal" && !unlocked.blind) { unlocked.blind = true; isNew.blind = true; got.push("BLINDFOLDED"); }
+  if (mode === "blind" && !(unlocked.mega && unlocked.predator)) {
+    unlocked.mega = unlocked.predator = true; isNew.mega = isNew.predator = true;
+    got.push("MEGA MODE", "PREDATOR");
+  }
+  if (got.length) { saveUnlocks(); unlockMsg = "New mode" + (got.length > 1 ? "s" : "") + " unlocked: " + got.join(" & ") + "!"; }
+}
+
+function drawMegaHUD() {
+  if (mode !== "mega") return;
+  const total = wumpX.length;
+  textAlign(CENTER, CENTER);
+  noStroke();
+  if (killBanner > 0) {
+    const a = 255 * clamp(Math.min(killBanner / 0.3, (2.2 - killBanner) / 0.15), 0, 1);
+    textSize(17); fill(255, 100, 0, a);
+    text("WUMPUS DOWN!  " + (total - killed) + " TO GO", 165, 16);
+  } else {
+    textSize(15); fill(0);
+    text("WUMPI HUNTED: " + killed + " / " + total, 165, 16);
+  }
+  for (let k = 0; k < total; k++) {
+    const s = 13 * (1 + (k === lastKilled ? 0.5 * hudPop : 0));
+    pushMatrix();
+    translate(305 + k * 30, 16);
+    if (wumpAlive[k]) wumpus(-0.1 * s, -0.775 * s, s, 150);
+    else wumpus(-0.1 * s, -0.775 * s, s, 0, "dead");
+    popMatrix();
+  }
+}
+
+// ============================================================
+//  Scenes
+// ============================================================
+function sceneTitle() {
+  canShoot = true;
+  background(255, 255, 255);
+
+  textSize(20);
+  fill(255, 150, 0);
+  textAlign(CENTER);
+  text("Win Streak: " + winStreak, 320, 30);
+  srvTitleLine();
+
+  textAlign(LEFT);
+  fill(0);
+  textSize(40);
+  text("H - U - N - T", 100, 190);
+  textSize(15);
+  text("T H E   H U N T   B E G I N S . . .", 10, 40);
+
+  logo(100, 110, 85);
+
+  // decorations sit in the bottom corners, out of the buttons' way
+  if (genRandom === 1) { pushMatrix(); translate(52, 345); rotate(350); wumpus(-4, -35, 45, titleOp); popMatrix(); }
+  if (genRandom === 2) { pushMatrix(); translate(352, 345); rotate(10); player(0, -24, 55, titleOp); popMatrix(); }
+  if (genRandom === 3) { pushMatrix(); translate(55, 342); rotate(20); bow(0, 0, 65, titleOp); popMatrix(); }
+  if (genRandom === 4) { pushMatrix(); translate(338, 345); rotate(340); bat(-15, 0, 38, titleOp); popMatrix(); }
+
+  modeButton(110, 232, "NORMAL", "normal", "");
+  modeButton(290, 232, "BLINDFOLDED", "blind", "WIN NORMAL TO UNLOCK");
+  modeButton(110, 280, "MEGA MODE", "mega", "WIN BLINDFOLDED TO UNLOCK");
+  modeButton(290, 280, "PREDATOR", "predator", "WIN BLINDFOLDED TO UNLOCK");
+  selectButton(200, 335, "HOW TO PLAY", 170, 35, "HOWTO", function () { tScene = "instruction"; });
+  // sound on/off (also: M turns music on/off during a game)
+  selectButton(142, 384, "MUSIC: " + (DKAudio.musicOn ? "ON" : "OFF"), 108, 28, "MUSIC", function () { DKAudio.toggleMusic(); });
+  selectButton(258, 384, "SOUND: " + (DKAudio.sfxOn ? "ON" : "OFF"), 108, 28, "SOUND", function () { DKAudio.toggleSfx(); });
+
+  if (titleOp >= 255) { titleOp = 255; tOpChange = -2; hasGenerated = false; }
+  if (titleOp <= 0) { titleOp = 0; tOpChange = 2; generatedNum = genRandom; }
+  titleOp += tOpChange * F;
+  if (!hasGenerated) {
+    genRandom = round(random(0.5, 4.4));
+    if (genRandom !== generatedNum) hasGenerated = true;
+  }
+}
+
+function sceneGame() {
+  background(255);
+  killBanner = Math.max(0, killBanner - dt);
+  hudPop = approach(hudPop, 0, 5);
+
+  updatePlayerRoom();
+  if (predatorStep) {
+    predatorStep = false;
+    if (!inWumpus && !inPit) movePredator();
+  }
+  pvx = approach(pvx, playerLocX, 16);
+  pvy = approach(pvy, playerLocY, 16);
+
+  pushMatrix();
+  gridTransform();
+  // Draw visible rooms (they fade/pop in when first revealed)
+  for (let i = 1; i <= N; i++) {
+    for (let j = 1; j <= N; j++) {
+      const r = rooms[i][j];
+      if (!r.shown) continue;
+      r.reveal = Math.min(1, r.reveal + dt * 4);
+      const e = easeOut3(r.reveal);
+      if (blindfoldMode) {
+        if (i === playerLocX && j === playerLocY) {
+          ringStyle(roomType(i, j)); setAlpha(e);
+          ellipse(pvx * 65 - 30, pvy * 65 - 30, 50, 50);
+          setAlpha(1);
+        }
+      } else {
+        ringStyle(roomType(i, j)); setAlpha(e);
+        const d = 50 * (0.7 + 0.3 * e);
+        ellipse(i * 65 - 30, j * 65 - 30, d, d);
+        setAlpha(1);
+      }
+    }
+  }
+
+  // Predator: you can also see the rooms above, below, left and right of you
+  if (mode === "predator") {
+    const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    for (const d of dirs) {
+      const nx = playerLocX + d[0], ny = playerLocY + d[1];
+      if (nx < 1 || nx > N || ny < 1 || ny > N) continue;
+      ringStyle(roomType(nx, ny));
+      setAlpha(0.6 * easeOut3(rooms[playerLocX][playerLocY].reveal));
+      ellipse((pvx + d[0]) * 65 - 30, (pvy + d[1]) * 65 - 30, 44, 44);
+      setAlpha(1);
+    }
+  }
+
+  // Mega Mode: wumpi you've already shot stay on the map, upside down
+  for (let k = 0; k < wumpX.length; k++) {
+    if (wumpAlive[k]) continue;
+    pushMatrix();
+    translate(wumpX[k] * 65 - 30, wumpY[k] * 65 - 30);
+    rotate(180);
+    wumpus(-3, -22, 28, 0, "dead");
+    popMatrix();
+  }
+
+  player(pvx * 65 - 30, pvy * 65 - 43, 30);
+
+  for (let b = 0; b < numOfBats; b++) {
+    const bx = batLocX[b], by = batLocY[b];
+    if (rooms[bx][by].shown) {
+      setAlpha(easeOut3(rooms[bx][by].reveal));
+      // only the bat you stepped on (the one carrying you away) flashes red
+      const carrying = batAnim && bx === playerLocX && by === playerLocY ? batCol : 0;
+      if (blindfoldMode) {
+        if (bx === playerLocX && by === playerLocY) bat(bx * 65 - 38, by * 65 - 30, 20, undefined, carrying);
+      } else {
+        bat(bx * 65 - 38, by * 65 - 30, 20, undefined, carrying);
+      }
+      setAlpha(1);
+    }
+    if (!SRV.on && playerLocX === batLocX[b] && playerLocY === batLocY[b] && rooms[playerLocX][playerLocY].stepCount > 1) {
+      batAnim = true;
+    }
+  }
+  popMatrix();
+
+  drawMegaHUD();
+
+  if (batAnim) {
+    batFrames += F;
+    batCol = 255;
+    if (batFrames >= 40) {
+      batCol = 0;
+      batAnim = false;
+      batFrames = 0;
+      if (SRV.on && SRV.carry) {
+        playerLocX = SRV.carry[0]; playerLocY = SRV.carry[1];
+        SRV.carry = null;
+        srvOver(SRV.after);
+      } else {
+        playerLocX = rr();
+        playerLocY = rr();
+      }
+    }
+  }
+
+  if (arrowShot) {
+    canShoot = false;
+    background(255);
+    rectMode(LEFT);
+    noStroke();
+    fill(0, 200, 255);
+    arrowProg = Math.min(1, arrowProg + dt / 1.75);
+    let ax, ay, ang;
+    if (arrowDir === "left" || arrowDir === "right") {
+      rect(VL - 20, VT - 20, VW + 40, 100 - (VT - 20));
+      rect(VL - 20, 300, VW + 40, VB - 300 + 20);
+      ay = 200;
+      if (arrowDir === "left") { ax = lerp(VR + 30, VL - 80, arrowProg); ang = 0; }
+      else { ax = lerp(VL - 30, VR + 80, arrowProg); ang = 180; }
+    } else {
+      rect(VL - 20, VT - 20, 100 - (VL - 20), VH + 40);
+      rect(300, VT - 20, VR - 300 + 20, VH + 40);
+      ax = 200;
+      if (arrowDir === "up") { ay = lerp(VB + 30, VT - 80, arrowProg); ang = 90; }
+      else { ay = lerp(VT - 30, VB + 80, arrowProg); ang = 270; }
+    }
+    pushMatrix(); translate(ax, ay); rotate(ang); arrow(0, 0, 100); popMatrix();
+
+    if (arrowProg >= 1 && !arrowResolved && hitIndex !== -2) {
+      arrowResolved = true;
+      if (hitIndex < 0) {
+        inWumpus = true;                       // missed: one miss and you die (every mode)
+      } else {
+        wumpusShot = true;
+        wumpAlive[hitIndex] = false;
+        killed++; lastKilled = hitIndex; hitIndex = -1;
+        if (killed >= wumpX.length) {
+          handleWin();
+        } else {                               // Mega Mode: one down, keep hunting
+          arrowShot = false; aimIs = false; canShoot = true; bowPop = 0;
+          killBanner = 2.2; hudPop = 1;
+        }
+      }
+    }
+  }
+
+  if (inWumpus) {
+    canShoot = false;
+    translate(round(random(-5, 5)), round(random(-5, 5)));
+    inWumpusFrames += F;
+    deathCause = "wumpus";
+    background(255, 100, 0);
+    wumpusFace(200, 200, jawY);
+    if (jawY < 130) jawY = Math.min(130, jawY + 6 * F);
+    textSize(20);
+    if (inWumpusFrames > 40) {
+      // black bars close in from top and bottom
+      const k = clamp((inWumpusFrames - 71.4) / 28.6, 0, 1);
+      fill(8, 8, 8);
+      rectMode(LEFT);
+      const topEdge = lerp(VT - 20, 200, k), botEdge = lerp(VB + 20, 200, k);
+      rect(VL - 30, VT - 40, VW + 60, topEdge - (VT - 40));
+      rect(VL - 30, botEdge, VW + 60, VB + 40 - botEdge);
+    }
+    if (inWumpusFrames > 100) scene = "gameOver";
+  }
+
+  if (inPit) {
+    canShoot = false;
+    deathCause = "pit";
+    if (!pitInit) { pitInit = true; playerAnimY = Math.min(0, VT + 150 - 10); }
+    background(0, 200, 0);
+    player(200, playerAnimY - 200, 50);
+    pitScene();
+    playerAnimY += (2 + animAccel) * F;
+    animAccel += 0.1 * F;
+    fill(255, 255, 255, (playerAnimY / 1.7) - 100);
+    rectMode(LEFT);
+    rect(VL - 50, VT - 50, VW + 100, VH + 100);
+    if (playerAnimY >= 600) scene = "gameOver";
+  }
+
+  // Q (or the bow button) takes the bow out; pressing it again puts it away
+  if (qPressed && !batAnim && !arrowShot) aimIs = !aimIs;
+  qPressed = false;
+
+  bowPop = approach(bowPop, (aimIs && !arrowShot && canShoot) ? 1 : 0, 18);
+  if (aimIs && !arrowShot) {
+    if (canShoot && bowPop > 0.01) {
+      pushMatrix();
+      gridTransform();
+      translate(pvx * 65 - 20, pvy * 65 - 30);
+      scale(0.4 + 0.6 * bowPop);
+      setAlpha(bowPop);
+      bow(0, 0, 30);
+      setAlpha(1);
+      popMatrix();
+    }
+    const fire = function (dir, tx, ty) {
+      arrowDir = dir; arrowX = tx; arrowY = ty; arrowProg = 0; arrowShot = true;
+      arrowResolved = false; hitIndex = wumpusAt(tx, ty);
+      if (SRV.on) { hitIndex = -2; SRV.aimAt = [tx, ty]; srvAct("s", dir[0]); } // (-2: the server's answer is on its way)
+    };
+    if (SRV.on && SRV.busy) { /* a step is still on its way */ }
+    else if (keys[UP] || dirPressed === UP) fire("up", playerLocX, playerLocY - 1);
+    else if (keys[DOWN] || dirPressed === DOWN) fire("down", playerLocX, playerLocY + 1);
+    else if (keys[LEFT] || dirPressed === LEFT) fire("left", playerLocX - 1, playerLocY);
+    else if (keys[RIGHT] || dirPressed === RIGHT) fire("right", playerLocX + 1, playerLocY);
+  }
+
+  dirPressed = 0;
+  haveStepped = false;
+
+  if (SRV.on && SRV.busy && SRV.retry >= 2) {
+    ctx.save();
+    ctx.setTransform(DPR * S, 0, 0, DPR * S, DPR * OX, DPR * OY); // (the screen, not the map)
+    noStroke(); fill(255, 255, 255, 220); rectMode(CENTER); rect(200, 200, 300, 44, 10);
+    textAlign(CENTER, CENTER); textSize(14); fill(190, 70, 0);
+    text("Reconnecting to the leaderboard server...", 200, 194);
+    textSize(10); fill(90);
+    text("Your game is kept for 30 minutes", 200, 211);
+    ctx.restore();
+  }
+}
+
+function sceneGameOver() {
+  if (deathAnimationFrames > 20 && deathAnimationFrames < 100) {
+    if (shakeIntensity > 1) translate(random(-shakeIntensity, shakeIntensity), random(-shakeIntensity, shakeIntensity));
+    shakeIntensity -= 0.6 * F;
+  }
+  if (deathAnimationFrames > 5) background(0);
+
+  drawFaded(skullTrans, function () { drawDeadFigure(200, 200, skullSize, 255); });
+
+  fill(0, 255, 191, gameOverTextTransparency);
+  textSize(45);
+  textAlign(CENTER, CENTER);
+  text("You Died", 200, 180);
+  textSize(30);
+  fill(5, 168, 119, gameOverTextTransparency - 255);
+  if (deathCause === "wumpus") {
+    if (arrowShot === true) { textSize(20); text("- Hunted BY the Wumpus -\n(You missed)", 200, 220); }
+    else if (caughtByPredator) text("- Caught by the Wumpus -", 200, 220);
+    else text("- Eaten by Wumpus -", 200, 220);
+  } else if (deathCause === "pit") {
+    text("- Fell into Pit -", 200, 220);
+  } else {
+    text("- Dropped Dead -", 200, 213);
+  }
+  textSize(15);
+  fill(41, 230, 224, gameOverTextTransparency - 510);
+  text("Better Luck Next Time!", 200, 250);
+  fill(214, 7, 7, gameOverTextTransparency - 765);
+  textSize(25);
+  text(touchMode ? "- Tap to Continue -" : "- Click to Continue -", 200, 360);
+
+  if (deathAnimationFrames < 100 && skullTrans < 255) skullTrans = Math.min(255, skullTrans + 10 * F);
+  if (deathAnimationFrames < 100 && skullSize > 200) skullSize = Math.max(178, skullSize / Math.pow(1.3, F));
+  if (deathAnimationFrames > 120) {
+    skullSize += 15 * F;
+    skullTrans -= 10 * F;
+    gameOverTextTransparency += 5 * F;
+  }
+  deathAnimationFrames += F;
+
+  if (deathAnimationFrames > 140) {
+    wantPointer = true;
+    srvEndLine(300, color(41, 230, 224), true);
+    if (click && !transitionIs) { click = null; DKAudio.sfx("click"); transitionIs = true; tScene = "title"; winStreak = 0; SRV.run = ""; SRV.streak = 0; }
+  }
+}
+
+function sceneGameWin() {
+  if (!winInit) {
+    winInit = true;
+    // player + ground start fully below the screen; the dead wumpus starts fully above it
+    winRiseFrom = Math.max(400, VB - 123 + 10);
+    winPlayerY = winRiseFrom;
+    deadWumpY = Math.max(10, 7 - VT + 10);
+  }
+  background(255);
+
+  pushMatrix();
+  if (deadWumpY <= -272 && shakeFrames <= 20) {
+    translate(random(-5, 5), random(-5, 5));
+    shakeFrames += F;
+  }
+  fill(100, 0, 0);
+  noStroke();
+  rectMode(LEFT);
+  rect(VL - 50, 272, VW + 100, VB - 272 + 50);
+  pushMatrix();
+  rotate(180);
+  wumpus(-210, deadWumpY, 70, 0, "dead");
+  popMatrix();
+  popMatrix();
+
+  fill(255, 255, 255, winFade);
+  rectMode(LEFT);
+  rect(VL - 50, VT - 50, VW + 100, VH + 100);
+
+  // (sped up a bit: the shake, the rise and the text fade-in; the fall is as it was)
+  if (shakeFrames > 20 && winFade < 150) winFade = Math.min(150, winFade + 3 * F);
+  if (shakeFrames > 20 && winPlayerY > 0) winPlayerY = Math.max(0, winPlayerY - 4.5 * F * (winRiseFrom / 400));
+
+  fill(0, 200, 0);
+  rect(VL - 50, 310 + winPlayerY, VW + 100, Math.max(100, VB - 310 + 50));
+
+  player(90, 160 + winPlayerY + playerJumpY, 150);
+  bow(140, 220 + winPlayerY + playerJumpY, 100);
+
+  if (winPlayerY <= 0) {
+    if (winTxtFade < 955) winTxtFade = Math.min(955, winTxtFade + 8 * F);
+
+    textSize(45);
+    fill(255, 200, 0, winTxtFade);
+    textAlign(CENTER, CENTER);
+    text("You Won!", 280, 100);
+    textSize(30);
+    fill(0, 0, 0, winTxtFade - 300);
+    text("Great job!\nThe Wumpus\nis dead.", 280, 180);
+
+    fill(255, 0, 0);
+    textSize(25);
+    const modeLabel = { blind: "BLINDFOLD", mega: "MEGA", predator: "PREDATOR" }[mode];
+    if (modeLabel) text("Completed in " + modeLabel + " Mode!", 200, 30);
+    if (unlockMsg) {
+      textSize(15);
+      fill(200, 110, 0, winTxtFade - 150);
+      text(unlockMsg, 200, 58);
+    }
+
+    textSize(25);
+    fill(50, 50, 50, winTxtFade - 700);
+    text(touchMode ? "- Tap to Continue -" : "- Click to Continue -", 200, 360);
+
+    if (winJump === true) {
+      playerJumpY -= jumpAccel * F;
+      jumpAccel -= gravity * F;
+    }
+    if (playerJumpY >= 40) { playerJumpY = 40; winJump = true; jumpAccel = 6.5; }
+    if (abs(playerJumpY) > 100) jumpAccel -= gravity * 10 * F;
+
+    if (winTxtFade - 700 >= 255) {
+      wantPointer = true;
+      srvEndLine(322, color(30, 50, 30), false); // (dark on the green ground, like "Click to Continue")
+      if (click && !transitionIs) {
+        click = null;
+        DKAudio.sfx("click");
+        transitionIs = true;
+        tScene = "title";
+        winStreak += MODE_POINTS[mode] || 1;
+        if (SRV.on) winStreak = SRV.streak;
+      }
+    }
+  }
+
+  if (deadWumpY > -272) {
+    deadWumpY = Math.max(-272, deadWumpY - (5 + fallAccel) * F);
+    fallAccel += 0.2 * F;
+  }
+}
+
+function sceneInstruction() {
+  // Scrolling: arrow keys, mouse wheel, or drag (mouse or finger) with momentum
+  if (keys[UP]) scrollTarget += 6 * F;
+  if (keys[DOWN]) scrollTarget -= 6 * F;
+  if (dragActive) {
+    scrollY = scrollTarget;
+  } else {
+    if (scrollVel !== 0) {
+      scrollTarget += scrollVel * dt;
+      scrollVel *= Math.exp(-4.5 * dt);
+      if (Math.abs(scrollVel) < 8) scrollVel = 0;
+    }
+    const c = clamp(scrollTarget, SCROLL_MIN, SCROLL_MAX);
+    if (c !== scrollTarget) { scrollTarget = c; scrollVel = 0; }
+    scrollY = approach(scrollY, scrollTarget, 16);
+  }
+
+  background(255);
+
+  textSize(40);
+  textAlign(CENTER);
+  fill(0, 100, 0);
+  text("HOW  TO  PLAY", 200, 160 + scrollY);
+  textSize(15);
+  fill(0);
+  text(touchMode ? "Swipe to scroll" : "Scroll, drag, or use the arrow keys", 200, 185 + scrollY);
+
+  selectButton(200, 290 + scrollY, "BACK", 170, 55, "BACK_TOP", function () { tScene = "title"; });
+
+  // background grid
+  for (let i = 1; i <= 6; i++) {
+    for (let j = 1; j <= 6; j++) {
+      const x = i * 65 - 30, y = j * 65 - 30;
+      strokeWeight(5);
+      stroke(0, 100, 255, 30);
+      const rt = roomType(i, j);
+      if (rt === "red") { stroke(255, 50, 0, 30); noFill(); }
+      else if (rt === "green") { fill(0, 255, 0, 30); }
+      else if (rt === "combo") { fill(0, 255, 0, 30); stroke(255, 50, 0, 30); }
+      else { noFill(); }
+      ellipse(x, y, 50, 50);
+    }
+  }
+
+  rectMode(LEFT);
+  fill(255);
+  noStroke();
+  rect(VL - 20, 400 + scrollY, VW + 40, Math.max(howtoBackY, VB - (400 + scrollY) + 20));
+
+  textSize(17);
+  fill(0);
+  textAlign(CENTER);
+  text("You are an adventurer trying to\nhunt the                  ", moveX[0], 450 + scrollY);
+  fill(255, 100, 0);
+  text("WUMPUS", moveX[0] + 30, 470 + scrollY);
+  wumpus(100, scrollY + 500, 100);
+
+  fill(0);
+  textSize(17);
+  text("You are traveling through a bunch of rooms. There are Bats, Pitfalls, and the Wumpus.", 225, scrollY + 530, 150, 1000);
+  bat(260, scrollY + 720, 80);
+
+  fill(0);
+  textSize(17);
+  text("If you land on a Bat, it will bring you to a random spot on the map. Yes, they can bring you straight to the Wumpus!", 30, scrollY + 670, 150, 1000);
+
+  text("Pitfalls are an obstacle that can kill you if you fall in. Green tiles indicate you are one space from a pitfall.", 230, scrollY + 820, 150, 1000);
+
+  noFill();
+  strokeWeight(8);
+  stroke(37, 14, 245, 150);
+  ellipse(50, scrollY + 850, 50, 50);
+  ellipse(130, scrollY + 850, 50, 50);
+  fill(85, 255, 0, 150);
+  ellipse(195, scrollY + 890, 50, 50);
+  stroke(255, 77, 0, 150);
+  ellipse(130, scrollY + 930, 50, 50);
+  noFill();
+  ellipse(50, scrollY + 930, 50, 50);
+
+  bat(117.5, scrollY + 850, 30);
+
+  fill(0);
+  textSize(10);
+  text("Normal Bat\nSpace", 130, scrollY + 887);
+  text("Normal\nSpace", 50, scrollY + 887);
+  text("Normal Pitfall\nSpace", 195, scrollY + 928);
+  text("Wumpus\nSpace", 50, scrollY + 967);
+  text("Wumpus Pitfall\nSpace", 130, scrollY + 967);
+
+  textSize(17);
+  text("The Wumpus is the guy you're trying to hunt. Tiles with a red outline mean you are two (or less) tiles away from him.", 10, scrollY + 985, 190, 1000);
+
+  wumpus(280, scrollY + 995, 90);
+
+  fill(0);
+  textSize(17);
+  text(touchMode
+    ? "Use the arrow buttons to move and the bow button to activate your bow. Once your bow is activated, tap the arrow for the direction you want to shoot, or tap the bow button again to put it away."
+    : "Use the arrow keys to move and Q to activate your bow. Once your bow is activated, press the arrow key in the direction you want to shoot, or press Q again to put it away.",
+    215, scrollY + 1150, 150, 1000);
+
+  bow(80, scrollY + 1180, 110);
+  arrow(120, scrollY + 1280, 80);
+
+  fill(0);
+  text("You only get one shot, so make it count!", 45, scrollY + 1350, 300, 1000);
+  text("Hitting the Wumpus will result in a victory!", 45, scrollY + 1400, 150, 1000);
+
+  player(280, scrollY + 1400, 70);
+
+  // Modes
+  textAlign(CENTER);
+  textSize(30);
+  fill(0, 100, 0);
+  text("MODES", 200, scrollY + 1530);
+  const modeInfo = [
+    ["NORMAL", "The classic hunt. Worth 1 streak point."],
+    ["BLINDFOLDED", "You can only see the room you're standing in. Unlocks after you win Normal. Worth 2 points."],
+    ["MEGA MODE", "A 9x9 map with two Wumpi, three Pitfalls, and four Bats. Hunt them both, but one miss and you're dead. Worth 3 points."],
+    ["PREDATOR", "Blindfolded, and the Wumpus moves one space every time you do. You can see the four rooms around you, and red means he's two (or fewer) spaces away. Worth 2 points."]
+  ];
+  let my = 1565;
+  for (const mi of modeInfo) {
+    textSize(17); fill(200, 0, 0);
+    text(mi[0], 200, scrollY + my);
+    textSize(15); fill(0);
+    const n = text(mi[1], 40, scrollY + my + 8, 320, 1000);
+    my += 8 + n * 18 + 30;
+  }
+  textSize(14); fill(110);
+  const n2 = text("Mega Mode and Predator unlock after you win Blindfolded.", 40, scrollY + my - 10, 320, 1000);
+  my += n2 * 17;
+  howtoBackY = my + 60;
+  SCROLL_MIN = -(howtoBackY - 325);
+
+  selectButton(200, howtoBackY + scrollY, "BACK", 170, 55, "BACK_BOTTOM", function () { tScene = "title"; });
+
+  if (!moveStarted) {
+    moveX[0] = Math.min(-200, VL - 180);           // parked just past the left edge
+    if (scrollY <= -160) moveStarted = true;
+  } else if (moveX[0] < 200) {
+    moveX[0] = Math.min(200, moveX[0] + 10 * F * Math.max(1, (200 - Math.min(-200, VL - 180)) / 400));
+  }
+}
+
+function updateTransition() {
+  tProg = Math.min(1, tProg + dt / 1.5);
+  if (!tSwapped && tProg >= 0.5 && tScene === "game" && SRV.wait && SRV.wait.state === "pending") tProg = 0.5;
+  // fast in/out, lingers a little while covering the screen
+  const e = tProg + 0.1 * Math.sin(2 * Math.PI * tProg);
+  const sz = Math.max(VW, VH) + 120;
+  const k = 1 - 2 * e;   // 1 (top-right, off screen) -> -1 (bottom-left, off screen)
+  const cx = (VL + VR) / 2 + k * sz, cy = (VT + VB) / 2 - k * sz;
+  transition(cx - sz / 2, cy - sz / 2, sz);
+
+  if (!tSwapped && tProg >= 0.5) {
+    tSwapped = true;
+    resetRoundState();
+    scene = tScene;
+    newRound();
+    if (scene === "game") srvApplyStart();
+  }
+  if (tProg >= 1) { transitionIs = false; tProg = 0; tSwapped = false; }
+}
+
+// ============================================================
+//  Touch controls (drawn in screen pixels)
+// ============================================================
+function drawTouchUI() {
+  const show = touchMode && scene === "game" && !inPit && !inWumpus && !arrowShot;
+  touchAlpha = approach(touchAlpha, show ? 1 : 0, 12);
+  if (touchAlpha < 0.01) return;
+  ctx.save();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const b of tBtns) {
+    b.press = approach(b.press, b.held ? 1 : 0, 28);
+    const r = b.r * (1 - 0.1 * b.press);
+    const isBow = b.id === "bow";
+    const aimingDir = !isBow && aimIs;            // direction buttons fire arrows while aiming
+    const lit = isBow ? aimIs : false;
+    ctx.globalAlpha = touchAlpha * (0.85 + 0.15 * b.press);
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = lit ? "rgba(180,0,0,0.9)" : aimingDir ? "rgba(150,0,0,0.75)" : "rgba(0,0,0,0.6)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255,255,255,0.7)";
+    ctx.stroke();
+
+    ctx.globalAlpha = touchAlpha;
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#fff";
+    if (!isBow) {
+      const ang = Math.atan2(b.dy, b.dx), s = r * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(b.x + Math.cos(ang) * s, b.y + Math.sin(ang) * s);
+      ctx.lineTo(b.x + Math.cos(ang + 2.3) * s, b.y + Math.sin(ang + 2.3) * s);
+      ctx.lineTo(b.x + Math.cos(ang - 2.3) * s, b.y + Math.sin(ang - 2.3) * s);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const s = r * 0.95;
+      ctx.lineCap = "round";
+      ctx.lineWidth = Math.max(2, s * 0.09);
+      ctx.beginPath();
+      ctx.ellipse(b.x - s * 0.08, b.y, s * 0.28, s * 0.5, 0, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      ctx.lineWidth = Math.max(1, s * 0.035);
+      ctx.beginPath(); ctx.moveTo(b.x - s * 0.08, b.y - s * 0.5); ctx.lineTo(b.x - s * 0.08, b.y + s * 0.5); ctx.stroke();
+      ctx.lineWidth = Math.max(1.5, s * 0.05);
+      ctx.beginPath(); ctx.moveTo(b.x - s * 0.42, b.y); ctx.lineTo(b.x + s * 0.38, b.y); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(b.x + s * 0.46, b.y); ctx.lineTo(b.x + s * 0.32, b.y - s * 0.09); ctx.lineTo(b.x + s * 0.32, b.y + s * 0.09);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+
+// ============================================================
+//  Main loop
+// ============================================================
+function drawGame() {
+  pushMatrix();
+  if (scene === "title") sceneTitle();
+  if (scene === "game") sceneGame();
+  if (scene === "gameOver") sceneGameOver();
+  if (scene === "gameWin") sceneGameWin();
+  if (scene === "instruction") sceneInstruction();
+  if (transitionIs) updateTransition();
+
+  // Opening curtain (black, slides up off the screen)
+  if (curtain > 0) {
+    curtainV *= Math.pow(1.1, F);
+    curtain -= curtainV * F;
+    if (curtain > 0) {
+      fill(0); noStroke(); rectMode(CORNER);
+      const bottom = VT + (VH + 20) * Math.min(1, (curtain / 2) / 400);
+      rect(VL - 20, VT - 20, VW + 40, bottom - VT + 20);
+    }
+  }
+  popMatrix();
+}
+
+// ============================================================
+//  Browser tab icon: the Wumpus sprite, drawn with the same code as in the game
+// ============================================================
+(function () {
+  try {
+    const n = 128, c = document.createElement("canvas");
+    c.width = c.height = n;
+    const s = n / 1.92;                    // the Wumpus is 1.8 s wide and 1.55 s tall
+    ctx = c.getContext("2d");
+    ctx.lineJoin = "round";
+    wumpus(n / 2 - 0.1 * s, (n - 1.55 * s) / 2, s);
+    const link = document.getElementById("tab-icon");
+    link.type = "image/png";
+    link.href = c.toDataURL("image/png");
+  } catch (_) { /* keep the DK logo */ }
+  ctx = mainCtx;
+})();
+
+// ============================================================
+//  Sound (assets/game-audio.js): music per screen, effects when things change
+// ============================================================
+DKAudio.init("wumpus-hunt");
+const snd = { scene: "", x: 0, y: 0, aim: false, shot: false, killed: 0, wumpus: false, pit: false, bats: false, wipe: false, landed: false };
+function soundWatch() {
+  const enter = scene !== snd.scene;
+  snd.scene = scene;
+  if (scene === "title" || scene === "instruction") DKAudio.music("wumpus-title");
+  else if (scene === "game") DKAudio.music("wumpus-cave");
+  else if (enter && scene === "gameWin") { DKAudio.music(null); DKAudio.sfx("hit"); }
+  else if (enter && scene === "gameOver") { DKAudio.music(null); DKAudio.sfx(deathCause === "wumpus" ? "wumpus-eaten" : "lose"); } // eaten: the original game's tune
+  // win screen: the dead Wumpus thuds down, then the victory fanfare
+  const landed = scene === "gameWin" && deadWumpY <= -272;
+  if (landed && !snd.landed) { DKAudio.sfx("land", 1); DKAudio.sfx("victory"); }
+  snd.landed = landed;
+  DKAudio.intensity(scene === "game" && mode === "predator" ? 1 : 0);
+  if (transitionIs && !snd.wipe) DKAudio.sfx("whoosh");
+  snd.wipe = transitionIs;
+  if (scene === "game" && !enter) {
+    if (playerLocX !== snd.x || playerLocY !== snd.y) DKAudio.sfx("step");
+    if (aimIs && !snd.aim) DKAudio.sfx("bowdraw");
+    if (!aimIs && snd.aim && !arrowShot) DKAudio.sfx("bowaway");
+    if (arrowShot && !snd.shot) DKAudio.sfx("shoot");
+    if (killed > snd.killed) DKAudio.sfx("hit");
+    if (inWumpus && !snd.wumpus) DKAudio.sfx("roar");
+    if (inPit && !snd.pit) DKAudio.sfx("pitfall");
+    if (batAnim && !snd.bats) DKAudio.sfx("bats");
+  }
+  snd.x = playerLocX; snd.y = playerLocY; snd.aim = aimIs; snd.shot = arrowShot;
+  snd.killed = killed; snd.wumpus = inWumpus; snd.pit = inPit; snd.bats = batAnim;
+}
+
+let lastT = performance.now();
+let lastCursor = "";
+function frame(now) {
+  dt = (now - lastT) / 1000;
+  lastT = now;
+  if (!(dt > 0)) dt = 0;
+  if (dt > 0.1) dt = 0.1;     // tab switches / hiccups don't jump the game forward
+  F = dt * 60;
+  time += dt;
+
+  layout();
+  click = pendingClick; pendingClick = null;
+  wantPointer = false;
+
+  ctx.setTransform(DPR * S, 0, 0, DPR * S, DPR * OX, DPR * OY);
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "miter";
+  drawGame();
+  soundWatch();
+  drawTouchUI();
+
+  const cur = wantPointer ? "pointer" : "default";
+  if (cur !== lastCursor) { cv.style.cursor = cur; lastCursor = cur; }
+  click = null;
+  requestAnimationFrame(frame);
+}
+document.addEventListener("visibilitychange", function () { lastT = performance.now(); });
+layout();
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>
