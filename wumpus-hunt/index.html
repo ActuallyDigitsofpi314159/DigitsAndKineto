@@ -9,6 +9,7 @@
 <link rel="icon" id="tab-icon" type="image/svg+xml" href="../logo.svg">
 <script src="../assets/no-zoom.js"></script>
 <script src="../assets/game-audio.js"></script>
+<script src="../assets/dk-scores.js"></script>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
   canvas {
@@ -382,6 +383,7 @@ cv.addEventListener("wheel", function (e) {
 }, { passive: false });
 
 window.addEventListener("keydown", function (e) {
+  if (window.DKScores && DKScores.boxOpen()) return;
   const k = e.keyCode;
   if (k === 32 || (k >= 37 && k <= 40)) e.preventDefault();
   keys[k] = true;
@@ -450,6 +452,141 @@ try {
   if (sv) { unlocked.blind = !!sv.blind; unlocked.mega = !!sv.mega; unlocked.predator = !!sv.predator; }
 } catch (_) {}
 function saveUnlocks() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(unlocked)); } catch (_) {} }
+
+// ============================================================
+//  Leaderboard (the D&K scores server, assets/dk-scores.js)
+// ============================================================
+// When the scores server can be reached, each round is played against it: the server
+// makes the cave and judges every step and shot (this page never knows where the Wumpus,
+// pitfalls and bats are), so the win streak can go on the leaderboard. A step shows at
+// once; what's in the room comes with the server's answer. Offline (or when a streak
+// began offline) the game plays as before, and that streak doesn't count.
+const SRV = {
+  on: false,          // this round is played against the server
+  run: "", token: "", round: 0, seq: 0,
+  wait: null,         // the cave being asked for: { state: "pending" | "ok" | "fail" }
+  busy: false,        // a step or shot is on its way
+  act: "", aimAt: null,
+  retry: 0,           // failed tries of the one on its way ("Reconnecting...")
+  types: {},          // room colours, as the server shows them
+  carry: null, after: "", // where a bat drops you, and what's there
+  streak: 0,          // the streak the server counted
+  offline: false,     // this streak doesn't count (it began, or went on, without the server)
+  note: ""            // why not (the title screen says it)
+};
+function srvReady() { return !!window.DKScores; }
+function srvStartRound() {
+  SRV.on = false;
+  SRV.wait = null;
+  if (winStreak === 0) { SRV.offline = false; SRV.run = ""; SRV.token = ""; SRV.round = 0; SRV.streak = 0; SRV.note = ""; }
+  if (!srvReady() || SRV.offline) return;
+  const body = { mode: mode };
+  if (SRV.run) { body.run = SRV.run; body.token = SRV.token; body.round = SRV.round + 1; }
+  const w = SRV.wait = { state: "pending" };
+  DKScores.call("/wumpus/start", body, 5000).then(function (j) { w.state = "ok"; w.j = j; }, function (e) { w.state = "fail"; w.e = e; });
+}
+// right after newRound(): the server's cave replaces the one made here
+function srvApplyStart() {
+  const w = SRV.wait;
+  SRV.wait = null;
+  if (!w) return;
+  if (w.state !== "ok") {
+    SRV.on = false;
+    SRV.offline = true;
+    SRV.note = "Offline: this streak won't go on the leaderboard";
+    return;
+  }
+  const j = w.j;
+  SRV.on = true;
+  SRV.note = "";
+  SRV.run = j.run;
+  if (j.token) SRV.token = j.token;
+  SRV.round = j.round; SRV.seq = j.seq; SRV.streak = j.streak;
+  SRV.busy = false; SRV.retry = 0; SRV.carry = null; SRV.after = "";
+  if (j.streak !== winStreak) winStreak = j.streak; // (the server's count is the one that shows)
+  // only what can be seen: the Wumpi stay off the map (until shot), pitfalls and bats unknown
+  N = j.n;
+  resetRooms();
+  wumpX = []; wumpY = []; wumpAlive = [];
+  for (let k = 0; k < j.total; k++) { wumpX.push(-9); wumpY.push(-9); wumpAlive.push(true); }
+  pitX = []; pitY = [];
+  batLocX = []; batLocY = []; numOfBats = 0;
+  playerLocX = j.pos[0]; playerLocY = j.pos[1];
+  pvx = playerLocX; pvy = playerLocY;
+  srvView(j);
+}
+function srvView(j) {
+  SRV.types = {};
+  for (const r of j.rooms) {
+    SRV.types[r[0] + "," + r[1]] = r[2];
+    if (r[3] && batAt(r[0], r[1]) < 0) { batLocX.push(r[0]); batLocY.push(r[1]); numOfBats = batLocX.length; }
+  }
+  if (mode === "blind" || mode === "predator") rooms[j.pos[0]][j.pos[1]].shown = true;
+  else for (const r of j.rooms) rooms[r[0]][r[1]].shown = true;
+}
+function srvAct(a, d) {
+  SRV.busy = true;
+  SRV.act = a;
+  SRV.retry = 0;
+  const body = { run: SRV.run, token: SRV.token, seq: SRV.seq, a: a, d: d };
+  const run = SRV.run;
+  const send = function () {
+    if (SRV.run !== run || !SRV.on) return;
+    DKScores.call("/wumpus/act", body, 6000).then(srvAnswer, function (e) {
+      if (SRV.run !== run || !SRV.on) return;
+      if (e && e.code === 409 && e.data && e.data.pos) return srvAnswer(Object.assign({ did: {} }, e.data), true);
+      if (e && (e.code === 404 || e.code === 400)) return srvLost();
+      SRV.retry++;                                  // offline, or the server is busy: again
+      setTimeout(send, Math.min(5000, 700 * SRV.retry));
+    });
+  };
+  send();
+}
+function srvAnswer(j, resync) {
+  SRV.busy = false;
+  SRV.retry = 0;
+  SRV.seq = j.seq;
+  SRV.streak = j.streak;
+  const did = j.did || {};
+  srvView(j);
+  if (SRV.act === "s") {
+    const hit = resync ? j.killed > killed : did.hit;
+    if (hit) {
+      const k = wumpAlive.indexOf(true);
+      wumpX[k] = SRV.aimAt[0]; wumpY[k] = SRV.aimAt[1];
+      hitIndex = k;
+    } else hitIndex = -1;
+    return;
+  }
+  if (did.carried && did.carried.length) {
+    SRV.carry = j.pos; SRV.after = did.over || "";  // (the bat flies off with you first)
+    batAnim = true; batFrames = 0;
+    return;
+  }
+  playerLocX = j.pos[0]; playerLocY = j.pos[1];
+  srvOver(did.over);
+}
+function srvOver(o) {
+  if (o === "wumpus") inWumpus = true;
+  else if (o === "pit") inPit = true;
+  else if (o === "caught") { inWumpus = true; caughtByPredator = true; }
+}
+// the server lost this game (it restarted, or it was away too long): back to the title
+function srvLost() {
+  SRV.on = false; SRV.busy = false; SRV.offline = true;
+  SRV.note = "That game stopped counting: the leaderboard server lost it";
+  arrowShot = false; hitIndex = -1;
+  if (!transitionIs) { transitionIs = true; tScene = "title"; }
+}
+function srvOpenBox() {
+  DKScores.openNameBox({
+    color: "rgb(203, 121, 26)",
+    note: SRV.streak > 0 && !SRV.offline && !DKScores.player ? "Your streak of " + SRV.streak + " goes on the leaderboard once you have a name." : "",
+    onDone: function (p) {
+      if (p && SRV.run && SRV.token && !SRV.offline) DKScores.call("/wumpus/claim", { run: SRV.run, token: SRV.token }).catch(function () {});
+    }
+  });
+}
 
 // Player
 let winStreak = 0;
@@ -893,11 +1030,51 @@ function selectButton(x, y, label, w, h, id, action, locked, hint, isNewBadge) {
   }
 }
 
+function nameLine(x, y, label, size, col) {
+  textSize(size);
+  textAlign(CENTER, CENTER);
+  const w = textWidth(label), h = size + 8;
+  const over = function (px, py) { return px >= x - w / 2 - 4 && px <= x + w / 2 + 4 && py >= y - h / 2 && py <= y + h / 2; };
+  const hovered = !transitionIs && over(mouseX, mouseY);
+  if (hovered) wantPointer = true;
+  noStroke();
+  fill(col);
+  text(label, x, y);
+  stroke(col);
+  strokeWeight(hovered ? 1.5 : 1);
+  line(x - w / 2, y + size / 2 + 1, x + w / 2, y + size / 2 + 1);
+  noStroke();
+  if (click && !transitionIs && over(click.x, click.y)) { click = null; DKAudio.sfx("click"); return true; }
+  return false;
+}
+// A on the title, B after a game: where the username is set (no pop-ups)
+function srvTitleLine() {
+  if (!srvReady()) return;
+  if (SRV.offline && winStreak > 0) {
+    textSize(10); textAlign(CENTER, CENTER); noStroke(); fill(190, 110, 0);
+    text(SRV.note || "Offline: this streak won't go on the leaderboard", 290, 52);
+    return;
+  }
+  const p = DKScores.player;
+  if (nameLine(320, 52, p ? "Playing as " + p.name : "Leaderboard: set a username", 11, color(30, 90, 200))) srvOpenBox();
+}
+function srvEndLine(y, col) {
+  if (!srvReady() || SRV.streak <= 0) return;
+  textAlign(CENTER, CENTER);
+  noStroke();
+  if (SRV.offline || !SRV.run) return;
+  if (DKScores.player) {
+    textSize(13); fill(col);
+    text("Your streak of " + SRV.streak + " is on the leaderboard", 200, y);
+  } else if (nameLine(200, y, "Set a username to put your streak of " + SRV.streak + " on the leaderboard", 12, col)) srvOpenBox();
+}
+
 function modeButton(x, y, label, m, hint) {
   selectButton(x, y, label, 160, 35, "MODE_" + m, function () {
     mode = m;
     blindfoldMode = (m === "blind" || m === "predator");
     tScene = "game";
+    srvStartRound();
     if (isNew[m]) isNew[m] = false;
   }, !unlocked[m], hint, !!isNew[m]);
 }
@@ -919,6 +1096,19 @@ function onKeyPressed(k) {
     if (k >= 37 && k <= 40) dirPressed = k;
   }
   if (!canMove()) return;
+  if (SRV.on) {
+    if (SRV.busy) return;               // (one step at a time: the server answers each one)
+    let d = "";
+    if (k === LEFT && playerLocX > 1) d = "l";
+    else if (k === RIGHT && playerLocX < N) d = "r";
+    else if (k === UP && playerLocY > 1) d = "u";
+    else if (k === DOWN && playerLocY < N) d = "d";
+    if (!d) return;
+    if (d === "l") playerLocX--; else if (d === "r") playerLocX++; else if (d === "u") playerLocY--; else playerLocY++;
+    haveStepped = true;
+    srvAct("m", d);
+    return;
+  }
   const ox = playerLocX, oy = playerLocY;
   if (k === LEFT && playerLocX > 1) playerLocX--;
   else if (k === RIGHT && playerLocX < N) playerLocX++;
@@ -1013,6 +1203,7 @@ function resetRoundState() {
 // Warning colour for a room, worked out live (so it follows a moving Predator / dead wumpi).
 // Red = a living Wumpus within 2 squares (Predator: his own room is red as well).
 function roomType(i, j) {
+  if (SRV.on) return SRV.types[i + "," + j] || "basic";
   let nearW = false, nearP = false;
   for (let k = 0; k < wumpX.length; k++) {
     if (!wumpAlive[k]) continue;
@@ -1111,6 +1302,7 @@ function sceneTitle() {
   fill(255, 150, 0);
   textAlign(CENTER);
   text("Win Streak: " + winStreak, 320, 30);
+  srvTitleLine();
 
   textAlign(LEFT);
   fill(0);
@@ -1220,7 +1412,7 @@ function sceneGame() {
       }
       setAlpha(1);
     }
-    if (playerLocX === batLocX[b] && playerLocY === batLocY[b] && rooms[playerLocX][playerLocY].stepCount > 1) {
+    if (!SRV.on && playerLocX === batLocX[b] && playerLocY === batLocY[b] && rooms[playerLocX][playerLocY].stepCount > 1) {
       batAnim = true;
     }
   }
@@ -1235,8 +1427,14 @@ function sceneGame() {
       batCol = 0;
       batAnim = false;
       batFrames = 0;
-      playerLocX = rr();
-      playerLocY = rr();
+      if (SRV.on && SRV.carry) {
+        playerLocX = SRV.carry[0]; playerLocY = SRV.carry[1];
+        SRV.carry = null;
+        srvOver(SRV.after);
+      } else {
+        playerLocX = rr();
+        playerLocY = rr();
+      }
     }
   }
 
@@ -1263,7 +1461,7 @@ function sceneGame() {
     }
     pushMatrix(); translate(ax, ay); rotate(ang); arrow(0, 0, 100); popMatrix();
 
-    if (arrowProg >= 1 && !arrowResolved) {
+    if (arrowProg >= 1 && !arrowResolved && hitIndex !== -2) {
       arrowResolved = true;
       if (hitIndex < 0) {
         inWumpus = true;                       // missed: one miss and you die (every mode)
@@ -1336,8 +1534,10 @@ function sceneGame() {
     const fire = function (dir, tx, ty) {
       arrowDir = dir; arrowX = tx; arrowY = ty; arrowProg = 0; arrowShot = true;
       arrowResolved = false; hitIndex = wumpusAt(tx, ty);
+      if (SRV.on) { hitIndex = -2; SRV.aimAt = [tx, ty]; srvAct("s", dir[0]); } // (-2: the server's answer is on its way)
     };
-    if (keys[UP] || dirPressed === UP) fire("up", playerLocX, playerLocY - 1);
+    if (SRV.on && SRV.busy) { /* a step is still on its way */ }
+    else if (keys[UP] || dirPressed === UP) fire("up", playerLocX, playerLocY - 1);
     else if (keys[DOWN] || dirPressed === DOWN) fire("down", playerLocX, playerLocY + 1);
     else if (keys[LEFT] || dirPressed === LEFT) fire("left", playerLocX - 1, playerLocY);
     else if (keys[RIGHT] || dirPressed === RIGHT) fire("right", playerLocX + 1, playerLocY);
@@ -1345,6 +1545,17 @@ function sceneGame() {
 
   dirPressed = 0;
   haveStepped = false;
+
+  if (SRV.on && SRV.busy && SRV.retry >= 2) {
+    ctx.save();
+    ctx.setTransform(DPR * S, 0, 0, DPR * S, DPR * OX, DPR * OY); // (the screen, not the map)
+    noStroke(); fill(255, 255, 255, 220); rectMode(CENTER); rect(200, 200, 300, 44, 10);
+    textAlign(CENTER, CENTER); textSize(14); fill(190, 70, 0);
+    text("Reconnecting to the leaderboard server...", 200, 194);
+    textSize(10); fill(90);
+    text("Your game is kept for 30 minutes", 200, 211);
+    ctx.restore();
+  }
 }
 
 function sceneGameOver() {
@@ -1389,7 +1600,8 @@ function sceneGameOver() {
 
   if (deathAnimationFrames > 140) {
     wantPointer = true;
-    if (click && !transitionIs) { click = null; DKAudio.sfx("click"); transitionIs = true; tScene = "title"; winStreak = 0; }
+    srvEndLine(300, color(41, 230, 224));
+    if (click && !transitionIs) { click = null; DKAudio.sfx("click"); transitionIs = true; tScene = "title"; winStreak = 0; SRV.run = ""; SRV.streak = 0; }
   }
 }
 
@@ -1466,12 +1678,14 @@ function sceneGameWin() {
 
     if (winTxtFade - 700 >= 255) {
       wantPointer = true;
+      srvEndLine(322, color(30, 50, 30)); // (dark on the green ground, like "Click to Continue")
       if (click && !transitionIs) {
         click = null;
         DKAudio.sfx("click");
         transitionIs = true;
         tScene = "title";
         winStreak += MODE_POINTS[mode] || 1;
+        if (SRV.on) winStreak = SRV.streak;
       }
     }
   }
@@ -1630,6 +1844,7 @@ function sceneInstruction() {
 
 function updateTransition() {
   tProg = Math.min(1, tProg + dt / 1.5);
+  if (!tSwapped && tProg >= 0.5 && tScene === "game" && SRV.wait && SRV.wait.state === "pending") tProg = 0.5;
   // fast in/out, lingers a little while covering the screen
   const e = tProg + 0.1 * Math.sin(2 * Math.PI * tProg);
   const sz = Math.max(VW, VH) + 120;
@@ -1642,6 +1857,7 @@ function updateTransition() {
     resetRoundState();
     scene = tScene;
     newRound();
+    if (scene === "game") srvApplyStart();
   }
   if (tProg >= 1) { transitionIs = false; tProg = 0; tSwapped = false; }
 }

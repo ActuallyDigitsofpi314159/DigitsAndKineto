@@ -1,0 +1,236 @@
+/* ==========================================================================
+   D&K scores: one username for every D&K game, and the leaderboards.
+   Every game (and the leaderboard page) uses this one file, so the name box
+   looks and works the same everywhere, and can later grow into full accounts
+   in one place.
+
+   The name lives on the scores server (party.digitsandkineto.com/scores). This
+   browser keeps a secret key for it (shared by every game on the website); with
+   an optional passcode, the same name works on another device.
+
+   For the games:
+     DKScores.player              { name, pass } or null (this device's name)
+     DKScores.on(fn)              fn(player) whenever the name changes
+     DKScores.openNameBox(opts)   the name box. opts: { color, note, onDone(player) }
+     DKScores.boxOpen()           true while it's open (games ignore keys then)
+     DKScores.call(path, body)    a request to the scores server (Promise of its
+                                  answer; rejects with { code, error, data })
+     DKScores.board(id, n)        a leaderboard: { rows: [{ r, name, s, at, me }], me }
+   (Testing on this computer: localStorage "dk.scores.api" = "http://127.0.0.1:8790/scores")
+   ========================================================================== */
+(function () {
+    'use strict';
+    if (window.DKScores) return;
+    var API = 'https://party.digitsandkineto.com/scores';
+    try { API = localStorage.getItem('dk.scores.api') || API; } catch (e) {}
+    var KEY = 'dk.scores.key', ME = 'dk.scores.me';
+    var store = {
+        get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+        set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+    };
+    var listeners = [];
+    var player = null;
+    try { player = JSON.parse(store.get(ME) || 'null'); } catch (e) {}
+
+    function setPlayer(p, key) {
+        if (key !== undefined) store.set(KEY, key);
+        player = p ? { name: String(p.name), pass: !!p.pass } : null;
+        store.set(ME, player ? JSON.stringify(player) : null);
+        DK.player = player;
+        listeners.forEach(function (fn) { try { fn(player); } catch (e) {} });
+    }
+
+    function call(path, body, timeout) {
+        var key = store.get(KEY);
+        var headers = { 'Content-Type': 'application/json' };
+        if (key) headers['X-DK-Key'] = key;
+        var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = ctl && setTimeout(function () { ctl.abort(); }, timeout || 8000);
+        var opts = { method: body === undefined ? 'GET' : 'POST', headers: headers, signal: ctl ? ctl.signal : undefined, cache: 'no-store' };
+        if (body !== undefined) opts.body = JSON.stringify(body);
+        return fetch(API + '/api' + path, opts).then(function (r) {
+            if (timer) clearTimeout(timer);
+            return r.json().catch(function () { return {}; }).then(function (j) {
+                if (!r.ok) throw { code: r.status, error: j.error || 'The scores server said ' + r.status + '.', data: j };
+                return j;
+            });
+        }, function () {
+            if (timer) clearTimeout(timer);
+            throw { code: 0, error: "Can't reach the scores server (offline?)." };
+        });
+    }
+
+    // the name on the server is the truth (another device may have changed it)
+    function refresh() {
+        if (!store.get(KEY)) return Promise.resolve(player);
+        return call('/me').then(function (j) {
+            if (!j.player) setPlayer(null, null); // (the key was signed out, or the name removed)
+            else if (!player || player.name !== j.player.name || player.pass !== j.player.pass) setPlayer(j.player);
+            return player;
+        }, function () { return player; });
+    }
+
+    // ---------------- the name box ----------------
+    var box = null;
+    function css() {
+        if (document.getElementById('dk-scores-css')) return;
+        var s = document.createElement('style');
+        s.id = 'dk-scores-css';
+        s.textContent =
+            '.dkn-back{position:fixed;inset:0;z-index:2147483000;background:rgba(6,7,13,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}' +
+            '.dkn{position:relative;width:min(360px,100%);background:#10121c;color:#f2f3f7;border:3px solid var(--dkn,#e0e0e0);border-radius:14px;padding:20px 20px 16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}' +
+            '.dkn h2{margin:0 0 4px;font:700 20px "Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif}' +
+            '.dkn p{margin:0 0 12px;font-size:13px;line-height:1.4;color:#b9bdcc}' +
+            '.dkn .dkn-note{color:var(--dkn,#e0e0e0);font-weight:600}' +
+            '.dkn label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;color:#d7d9e2}' +
+            '.dkn input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #3a3f55;background:#0a0b12;color:#fff;font:15px inherit;font-family:inherit}' +
+            '.dkn input:focus{outline:2px solid var(--dkn,#e0e0e0);outline-offset:1px}' +
+            '.dkn .dkn-row{display:flex;gap:8px;margin-top:14px}' +
+            '.dkn button{flex:1;padding:9px 10px;border-radius:8px;border:0;font:700 14px inherit;font-family:inherit;cursor:pointer}' +
+            '.dkn .dkn-go{background:var(--dkn,#e0e0e0);color:#0a0b12}' +
+            '.dkn .dkn-plain{background:#23263a;color:#e6e8f0}' +
+            '.dkn .dkn-x{position:absolute;top:8px;right:8px;flex:none;width:30px;height:30px;padding:0;background:transparent;color:#b9bdcc;font-size:20px;line-height:30px}' +
+            '.dkn .dkn-err{min-height:18px;margin:8px 0 0;font-size:13px;color:#ff8a7a}' +
+            '.dkn .dkn-ok{color:#8be59a}' +
+            '.dkn .dkn-link{background:none;border:0;padding:0;margin-top:12px;color:#b9bdcc;text-decoration:underline;font-weight:500;font-size:12px;flex:none}';
+        document.head.appendChild(s);
+    }
+    function el(tag, attrs, kids) {
+        var e = document.createElement(tag);
+        for (var k in attrs || {}) {
+            if (k === 'text') e.textContent = attrs[k];
+            else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+            else e.setAttribute(k, attrs[k]);
+        }
+        (kids || []).forEach(function (c) { if (c) e.appendChild(c); });
+        return e;
+    }
+    function close() {
+        if (!box) return;
+        var b = box;
+        box = null;
+        b.back.remove();
+        if (b.onDone) b.onDone(player);
+    }
+    function openNameBox(opts) {
+        opts = opts || {};
+        if (box) close();
+        css();
+        var err = el('p', { 'class': 'dkn-err', role: 'alert' });
+        var name = el('input', { maxlength: '16', autocomplete: 'username', spellcheck: 'false', autocapitalize: 'off', placeholder: '3 to 16 letters, numbers or _' });
+        var pass = el('input', { type: 'password', maxlength: '64', autocomplete: 'current-password', placeholder: 'Optional' });
+        var go = el('button', { 'class': 'dkn-go', type: 'submit' });
+        var busy = false;
+        var mode = player ? 'change' : 'new';
+        name.value = player ? player.name : '';
+
+        function draw() {
+            title.textContent = player ? 'Your D&K username' : 'Pick a D&K username';
+            lead.textContent = player
+                ? 'You play as ' + player.name + ' in every D&K game.' + (player.pass ? ' It has a passcode, so it works on your other devices too.' : ' Add a passcode to use it on your other devices.')
+                : 'One name for every D&K game. Scores only go on the leaderboards with a username. No email or password needed.';
+            passLabel.textContent = player ? (player.pass ? 'New passcode (leave empty to keep it)' : 'Passcode (optional)') : 'Passcode (optional: lets you use this name on another device)';
+            go.textContent = player ? 'SAVE' : 'SET NAME';
+            other.style.display = player ? '' : 'none';
+        }
+        function fail(e) {
+            busy = false;
+            go.disabled = false;
+            err.className = 'dkn-err';
+            err.textContent = e && e.error ? e.error : 'That didn\'t work.';
+            if (e && e.data && e.data.taken) { pass.focus(); }
+        }
+        function done(msg) {
+            busy = false;
+            go.disabled = false;
+            err.className = 'dkn-err dkn-ok';
+            err.textContent = msg;
+            draw();
+            setTimeout(close, 700);
+        }
+        function submit(ev) {
+            if (ev) ev.preventDefault();
+            if (busy) return;
+            var n = name.value.trim(), p = pass.value;
+            if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) return fail({ error: 'A name is 3 to 16 letters, numbers or _ (no spaces).' });
+            if (p && (p.length < 4 || p.length > 64)) return fail({ error: 'A passcode is 4 to 64 characters.' });
+            busy = true;
+            go.disabled = true;
+            err.textContent = '';
+            var body = { name: n };
+            if (p) body.pass = p;
+            if (/digitsofpi|kineto/i.test(n.replace(/[^a-z]/gi, ''))) {
+                var adm = null;
+                try { adm = localStorage.getItem('dashparkour-mod-key'); } catch (e2) {} // (the key DASH Parkour asked for)
+                if (adm) body.admin = adm;
+            }
+            if (player && n === player.name && p) {
+                // only the passcode changes
+                return call('/pass', { pass: p }).then(function (j) { setPlayer(j.player); done('Passcode saved.'); }, fail);
+            }
+            call('/name', body).then(function (j) {
+                setPlayer(j.player, j.key !== undefined ? j.key : undefined);
+                if (player && p && !player.pass) {
+                    return call('/pass', { pass: p }).then(function (j2) { setPlayer(j2.player); done('Saved.'); }, fail);
+                }
+                done(j.key && body.pass && mode === 'new' && player && player.name.toLowerCase() === n.toLowerCase() ? 'Saved. You\'re ' + player.name + '.' : 'Saved.');
+            }, fail);
+        }
+        var title = el('h2', { id: 'dkn-title' });
+        var lead = el('p');
+        var note = opts.note ? el('p', { 'class': 'dkn-note', text: opts.note }) : null;
+        var passLabel = el('label');
+        var other = el('button', { 'class': 'dkn-link', type: 'button', text: 'Use a different name on this device', onclick: function () {
+            if (busy) return;
+            call('/signout', {}).catch(function () {});
+            setPlayer(null, null);
+            mode = 'new';
+            name.value = '';
+            pass.value = '';
+            err.textContent = '';
+            draw();
+            name.focus();
+        } });
+        var form = el('form', { onsubmit: submit }, [
+            el('label', { text: 'Username' }), name,
+            passLabel, pass,
+            err,
+            el('div', { 'class': 'dkn-row' }, [el('button', { 'class': 'dkn-plain', type: 'button', text: 'CLOSE', onclick: close }), go]),
+            other
+        ]);
+        var panel = el('div', { 'class': 'dkn', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dkn-title' }, [
+            el('button', { 'class': 'dkn-x', type: 'button', 'aria-label': 'Close', text: '×', onclick: close }),
+            title, note, lead, form
+        ]);
+        if (opts.color) panel.style.setProperty('--dkn', opts.color);
+        var back = el('div', { 'class': 'dkn-back' }, [panel]);
+        // the game must not see the keys typed here (or the clicks)
+        ['keydown', 'keyup', 'keypress'].forEach(function (t) {
+            back.addEventListener(t, function (e) {
+                e.stopPropagation();
+                if (t === 'keydown' && e.key === 'Escape') close();
+            });
+        });
+        ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'wheel'].forEach(function (t) {
+            back.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'mousedown' && e.target === back) close(); });
+        });
+        box = { back: back, onDone: opts.onDone };
+        draw();
+        document.body.appendChild(back);
+        setTimeout(function () { (player ? pass : name).focus(); }, 30);
+        refresh().then(function () { if (box && box.back === back) draw(); });
+    }
+
+    var DK = window.DKScores = {
+        api: API,
+        player: player,
+        on: function (fn) { listeners.push(fn); },
+        call: call,
+        refresh: refresh,
+        openNameBox: openNameBox,
+        closeNameBox: close,
+        boxOpen: function () { return !!box; },
+        board: function (id, n) { return call('/board/' + encodeURIComponent(id) + (n ? '?n=' + n : '')); }
+    };
+    refresh();
+})();
