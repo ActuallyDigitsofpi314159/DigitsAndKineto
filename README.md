@@ -12,6 +12,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 | `/games/<folder>/` | Game page (banner, description, play button, share menu, play count) | `games/<folder>/game.js` |
 | `/dash-parkour/` | DASH Parkour 1.1, the playable game | `dash-parkour/index.html` |
 | `/dashparkour/` | Old address; forwards to `/dash-parkour/` | (leave as-is) |
+| `/leaderboard/` | Leaderboard: every game's boards in tabs (the scores come from party.digitsandkineto.com/scores) | `leaderboard/`, `assets/leaderboards.js` |
 | `/about/` | About Us: logo, intro, and our story as a timeline | `about/index.html` |
 | `/updates/` | Blog posts / dev updates | `updates/posts.js` |
 | `/dkconverter/` | DK Converter | `dkconverter/` |
@@ -23,6 +24,8 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
   - `site.css` + `site.js`: used by every page (background, header, nav buttons, outlined headings, page fade, footer)
   - `home.css` / `home.js`: homepage
   - `game-registry.js`, `game-page.css`, `game-page.js`: game pages
+  - `dk-scores.js`: the D&K username (one name box for every game), the scores server, and progress kept with the name. See the notes at its top
+  - `leaderboards.js` + `leaderboards.css`: each game's leaderboards, drawn the same on the Leaderboard page and at the bottom of its game page. A game's boards are listed in `SETS` at the top of `leaderboards.js` (by its `games/<folder>` name), with the scores server's board ids
   - `about.css`: About page · `updates.css` / `updates.js`: Updates page
   - `ads.js` + `ads.css`: the ad spots (see "Ads" below)
   - `touch-controls.js`: the on-screen joystick, jump button and drag-to-look shared by the 3D games (Path of Light, Maze Man 2, Generic Platformer). The stick stays fixed in the bottom-left corner.
@@ -105,10 +108,10 @@ updates: true,   // released games only: also list update posts about this game
 - A new game gets the pre-roll automatically (it is part of the copied index.html).
 
 ### Top navigation
-- The nav buttons are listed in `NAV` at the top of assets/site.js. A button with an empty `href` shows as locked ("Soon…"), like the current `???` button.
+- The nav buttons are listed in `NAV` at the top of assets/site.js. A button with an empty `href` shows as locked ("Soon…").
 
 ### Contact email and footer
-- The footer (with the contact email) is written into each page's HTML: index.html, about/index.html, updates/index.html, dkconverter/index.html and dkconverterstats/index.html. Change it in all five.
+- The footer (with the contact email) is written into each page's HTML: index.html, about/index.html, updates/index.html, leaderboard/index.html, dkconverter/index.html and dkconverterstats/index.html. Change it in all six.
 
 ## Previewing locally
 

@@ -177,6 +177,31 @@
         document.head.appendChild(postsScript);
     }
 
+    // ---- [D&K leaderboards] the game's boards at the very bottom, as on the Leaderboard
+    // page (assets/leaderboards.js, with the scores from dk-scores.js) ----
+    if (!upcoming) {
+        var boardsCss = document.createElement('link');
+        boardsCss.rel = 'stylesheet';
+        boardsCss.href = ROOT + 'assets/leaderboards.css';
+        document.head.appendChild(boardsCss);
+        var addScript = function (src, then) {
+            var s = document.createElement('script');
+            s.src = src;
+            s.onload = then;
+            document.head.appendChild(s);
+        };
+        addScript(ROOT + 'assets/dk-scores.js', function () {
+            addScript(ROOT + 'assets/leaderboards.js', function () {
+                if (!window.DKBoards || !window.DKBoards.has(game.slug)) return;
+                var sec = document.createElement('section');
+                sec.className = 'gp-boards';
+                sec.setAttribute('aria-label', 'Leaderboards');
+                document.querySelector('.gp-main').appendChild(sec);
+                window.DKBoards.render(sec, game.slug);
+            });
+        });
+    }
+
     // ---- Countdown to the release (upcoming games) ----
     if (upcoming) {
         var countEl = document.getElementById('gp-countdown');

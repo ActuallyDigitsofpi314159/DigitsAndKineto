@@ -12,7 +12,7 @@
         { id: 'converter', label: 'DK Converter', href: 'dkconverter/' },
         { id: 'about',     label: 'About Us',      href: 'about/' },
         { id: 'updates',   label: 'Updates',      href: 'updates/' },
-        { id: 'mystery',   label: '???',          href: '' }
+        { id: 'leaderboard', label: 'Leaderboard', href: 'leaderboard/' }
     ];
 
     function rootPrefix() {
