@@ -1359,6 +1359,15 @@ function drawFsButton(a) {
    ===================================================================== */
 var scene = 'title', st = 0;          // current scene and time spent in it
 var level = 1, best = parseInt(store.get('mazeman2_best', '0'), 10) || 0;
+// the best level is kept with the D&K username too, the same on every device signed in to
+// it (two copies: the higher one)
+var mzSync = window.DKScores && DKScores.sync ? DKScores.sync('maze', {
+  read: function () { return best > 0 ? String(best) : ''; },
+  merge: function (theirs) {
+    var t = parseInt(theirs, 10);
+    if (t > best && t < 100000) { best = t; store.set('mazeman2_best', String(best)); }
+  }
+}) : null;
 var P = { x: 1.5, y: 1.5, a: 0, pitch: 0, vx: 0, vy: 0, bob: 0, bobAmt: 0 };
 var world = null;
 var fadeBlack = 1;                     // screen fade from black (start of game / back to menu)
@@ -1782,7 +1791,7 @@ function mzHit(name, u) {
 function mzNameLine(name, y, a) {   // title (A) and pause menu (C)
   if (!mzReady() || a <= 0.01) return;
   var p = DKScores.player;
-  mzLink(name, p ? 'Playing as ' + p.name : 'Leaderboard: set a username', 300, y, 13, 'rgba(255,150,150,0.9)', a);
+  mzLink(name, DKScores.nameLine(), 300, y, 13, 'rgba(255,150,150,0.9)', a);
 }
 function mzDeathLine(y, a) {        // death screen (B): only when the level would have counted
   if (!mzReady() || a <= 0.01) return;
@@ -1944,7 +1953,7 @@ function startDeath() {
   MZ.on = false;
   mzPrefetch();
   death.reached = level; death.newBest = level > best;
-  if (level > best) { best = level; store.set('mazeman2_best', String(best)); }
+  if (level > best) { best = level; store.set('mazeman2_best', String(best)); if (mzSync) mzSync.changed(); }
   death.dust = []; death.unlocked = false;
 }
 var jumpCv = null;

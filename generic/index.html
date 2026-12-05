@@ -87,7 +87,7 @@ function gpTitleName() {
     var el = document.getElementById('dk-name');
     if (!el) return;
     var p = DKScores.player;
-    el.textContent = p ? 'Playing as ' + p.name : 'Leaderboard: set a username';
+    el.textContent = DKScores.nameLine();
 }
 DKScores.on(gpTitleName);
 document.addEventListener('DOMContentLoaded', function () {
@@ -1392,7 +1392,7 @@ function gpPauseLine() {
     row.style.fontSize = '1.4vw'; // (the size of the switches above it)
     var p = window.DKScores && DKScores.player;
     if (!window.DKScores) return row;
-    row.appendChild(gpLink(p ? 'Playing as ' + p.name : 'Leaderboard: set a username'));
+    row.appendChild(gpLink(DKScores.nameLine()));
     return row;
 }
 // the name changed (in the box, or on another page): the lines follow

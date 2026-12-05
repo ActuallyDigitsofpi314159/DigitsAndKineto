@@ -1061,7 +1061,7 @@ function srvTitleLine() {
     return;
   }
   const p = DKScores.player;
-  if (nameLine(320, 52, p ? "Playing as " + p.name : "Leaderboard: set a username", 11, color(30, 90, 200))) srvOpenBox();
+  if (nameLine(320, 52, DKScores.nameLine(), 11, color(30, 90, 200))) srvOpenBox();
 }
 // (the streak goes on the board once it ends: after a death, not after a win)
 function srvEndLine(y, col, ended) {

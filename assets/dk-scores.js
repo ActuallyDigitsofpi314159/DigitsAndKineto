@@ -23,6 +23,12 @@
      DKScores.playtime(game, fn)  counts time played (DASH Parkour): fn() says if the
                                   player is playing right now (see below)
      DKScores.dur(ms)             a length of time as the boards show it: 3h 05m
+     DKScores.nameLine()          the line a game shows for the name: "Playing as NAME",
+                                  "Keep NAME as your D&K username?" (a DASH Parkour
+                                  multiplayer name from before) or "Leaderboard: set a
+                                  username"
+     DKScores.sync(game, h)       keeps a game's progress with the name, the same on every
+                                  device signed in to it (see below)
    (Testing on this computer: localStorage "dk.scores.api" = "http://127.0.0.1:8790/scores")
    ========================================================================== */
 (function () {
@@ -155,7 +161,10 @@
         var go = el('button', { 'class': 'dkn-go', type: 'submit' });
         var busy = false;
         var mode = player ? 'change' : 'new';
-        name.value = player ? player.name : String(opts.name || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
+        // (no name yet: the one asked for, or a DASH Parkour multiplayer name from before)
+        var old = !player && !opts.name ? oldName() : '';
+        if (old && !opts.note) opts.note = 'This is your DASH Parkour multiplayer name. Keep it as your username for every D&K game, or pick another.';
+        name.value = player ? player.name : String(opts.name || old).replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
 
         function draw() {
             title.textContent = player ? 'Your D&K username' : 'Pick a D&K username';
@@ -252,6 +261,94 @@
         document.body.appendChild(back);
         setTimeout(function () { (player ? pass : name).focus(); }, 30);
         refresh().then(function () { if (box && box.back === back) draw(); });
+    }
+
+    // ---------------- a name from before ----------------
+    // A player who already has a DASH Parkour multiplayer name (kept on this device by the
+    // game, from before D&K usernames) is offered it, never given it without asking: the
+    // first device to set it gets it.
+    function oldName() {
+        var n = String(store.get('dashparkour-mp-name') || '').trim();
+        return n.replace(/[^A-Za-z0-9_]/g, '').length >= 3 ? n.slice(0, 20) : '';
+    }
+    function nameLine() {
+        if (player) return 'Playing as ' + player.name;
+        var o = oldName();
+        return o ? 'Keep ' + o + ' as your D&K username?' : 'Leaderboard: set a username';
+    }
+
+    // ---------------- progress kept with the name ----------------
+    // A game's progress is saved on the server with the name, and the same on every device
+    // signed in to it. sync(game, h) with:
+    //   h.read()        this device's progress now (a string), or '' for none
+    //   h.merge(theirs) combine the server's copy into this device's: the best of both,
+    //                   so nothing is lost (the game changes its own progress; read() then
+    //                   gives the combined one)
+    // and it returns { changed(), pull() } for the game to call when its progress changes (it is
+    // sent within 10 seconds, and when the page is hidden). On a name being set or signed
+    // in to, the server's copy is combined in first. A device that saves on top of an
+    // older copy is told so by the server, combines the newer one in and sends again.
+    function sync(game, h) {
+        var S = { v: 0, ready: false, busy: false, again: false, timer: 0, sent: null, gen: 0 };
+        function read() { try { return String(h.read() || ''); } catch (e) { return ''; } }
+        function take(theirs) { if (theirs) { try { h.merge(theirs); } catch (e) {} } }
+        function pull() {
+            var gen = ++S.gen;
+            S.ready = false;
+            if (!player) return;
+            S.busy = true;
+            call('/save/' + game).then(function (j) {
+                if (gen !== S.gen) return;
+                S.busy = false;
+                S.v = j.v || 0;
+                take(j.data);
+                S.sent = j.data || '';
+                S.ready = true;
+                push();
+            }, function () { if (gen === S.gen) { S.busy = false; setTimeout(function () { if (gen === S.gen) pull(); }, 30000); } });
+        }
+        function push() {
+            if (!player || !S.ready) return;
+            if (S.busy) { S.again = true; return; }
+            var d = read();
+            if (!d || d === S.sent) return;
+            var gen = S.gen;
+            S.busy = true;
+            call('/save', { game: game, data: d, base: S.v }).then(function (j) {
+                if (gen !== S.gen) return;
+                S.busy = false;
+                S.v = j.v;
+                S.sent = d;
+                if (S.again) { S.again = false; push(); }
+            }, function (e) {
+                if (gen !== S.gen) return;
+                S.busy = false;
+                if (e && e.code === 409 && e.data && e.data.stale) {
+                    // (another device saved meanwhile: theirs combined in, then sent again)
+                    S.v = e.data.v;
+                    take(e.data.data);
+                    S.sent = e.data.data || '';
+                    push();
+                } else if (e && e.code === 401) {
+                    S.ready = false;
+                } else {
+                    changed(); // (try again later)
+                }
+            });
+        }
+        function changed() {
+            if (!S.timer) S.timer = setTimeout(function () { S.timer = 0; push(); }, 10000);
+        }
+        var lastName = player ? player.name : '';
+        listeners.push(function (p) {
+            var n = p ? p.name : '';
+            if (n !== lastName || (p && !S.ready && !S.busy)) { lastName = n; pull(); }
+        });
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') push(); });
+        pull();
+        // (pull: combine the server's copy in again, e.g. after a save code replaced this
+        // device's progress, so the server's is never lost)
+        return { changed: changed, now: push, pull: pull };
     }
 
     // ---------------- the timed games (Generic Platformer, Path of Light) ----------------
@@ -386,7 +483,9 @@
         timed: timed,
         time: time,
         playtime: playtime,
-        dur: dur
+        dur: dur,
+        nameLine: nameLine,
+        sync: sync
     };
     refresh();
 })();

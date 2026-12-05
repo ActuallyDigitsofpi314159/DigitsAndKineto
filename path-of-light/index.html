@@ -419,7 +419,25 @@ function polLoadBest() {
   if (!b || !b.lv) b = { lv: [], total: null };
   return b;
 }
-function polSaveBest() { try { localStorage.setItem('pol.best', JSON.stringify(PL.best)); } catch (e) {} }
+function polSaveBest() { try { localStorage.setItem('pol.best', JSON.stringify(PL.best)); } catch (e) {} if (polSync) polSync.changed(); }
+// the bests are kept with the D&K username too, the same on every device signed in to it
+// (two copies: the faster time of each)
+var polSync = null;
+function polStartSync() {
+  if (!window.DKScores || !DKScores.sync) return;
+  polSync = DKScores.sync('pol', {
+    read: function () { return PL.best.total == null && !PL.best.lv.some(function (x) { return x != null; }) ? '' : JSON.stringify(PL.best); },
+    merge: function (theirs) {
+      var t = JSON.parse(theirs);
+      if (!t || !Array.isArray(t.lv)) return;
+      var low = function (a, b) { return typeof b === 'number' && b > 0 && (a == null || b < a) ? b : a; };
+      for (var i = 0; i < t.lv.length && i < 20; i++) PL.best.lv[i] = low(PL.best.lv[i], t.lv[i]);
+      PL.best.total = low(PL.best.total, t.total);
+      try { localStorage.setItem('pol.best', JSON.stringify(PL.best)); } catch (e) {}
+    }
+  });
+}
+polStartSync();
 function polTime(ms) { return window.DKScores ? DKScores.time(ms) : (ms / 1000).toFixed(2) + 's'; }
 // the random numbers of a random level: from the ticket's seed (the server does the same)
 function polRand(lv) {
@@ -567,7 +585,7 @@ function polOpenBox() {
 function polNameLink(x, y) {
   if (!window.DKScores) return;
   var p = DKScores.player;
-  polLink("name", p ? "Playing as " + p.name : "Leaderboard: set a username", x, y, 16, [170, 190, 255]);
+  polLink("name", DKScores.nameLine(), x, y, 16, [170, 190, 255]);
 }
 // the finish screen's line (only when the go would have counted)
 function polWonLine(x, y) {
