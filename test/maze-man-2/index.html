@@ -1794,7 +1794,7 @@ function mzDone() {
     })();
   });
 }
-function mzNextSettled() { var w = MZ.wait; return !w || w.state !== 'pending' || T - w.at > 25; }
+function mzNextSettled() { var w = MZ.wait; return !w || w.state !== 'pending' || T - w.at > 8; } // (a slow server holds the warp 8 s at most, then the game goes on uncounted)
 function mzNext() {                 // the next level from the server's answer (null: made here)
   var w = MZ.wait;
   MZ.wait = null;
