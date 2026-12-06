@@ -16,6 +16,9 @@
         { id: 'account',   label: 'Account',      href: 'account/', isNew: true }
     ];
 
+    // The NEW! badges show until Wednesday Dec 9, 2026, 11 pm (US Central time)
+    var NEW_UNTIL = Date.parse('2026-12-09T23:00:00-06:00');
+
     function rootPrefix() {
         var el = document.querySelector('[data-site-root]');
         return el ? el.getAttribute('data-site-root') : '';
@@ -43,7 +46,7 @@
             var btn = '<a class="slant-btn' + (isCurrent ? ' is-current' : '') + '" style="--i:' + i + '" href="' + root + item.href + '"' +
                 (isCurrent ? ' aria-current="page"' : '') + '><span>' + item.label + '</span></a>';
             // a small red NEW! on the corner (outside the button, which clips what it holds)
-            html += item.isNew ? '<span class="nav-new" style="--i:' + i + '">' + btn + '<span class="new-badge" aria-label="new">NEW!</span></span>' : btn;
+            html += item.isNew && Date.now() < NEW_UNTIL ? '<span class="nav-new" style="--i:' + i + '">' + btn + '<span class="new-badge" aria-label="new">NEW!</span></span>' : btn;
         });
         html += '</nav>';
         header.innerHTML = html;
