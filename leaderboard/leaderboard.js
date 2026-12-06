@@ -33,10 +33,12 @@
             '<div class="lb-tab-side is-right">' + tab(1) + tab(2) + tab(3) + '</div>';
     }
 
-    // another game: the tabs move at once, the panel fades out and the new one in
+    // another game: the tabs move at once, and the open tab's top and the panel's edge
+    // take its colour together; the panel's insides fade out and the new ones in
     function show(i) {
         open = (i + games.length) % games.length;
         drawTabs();
+        panel.style.setProperty('--edge', games[open].color);
         try { history.replaceState(null, '', '#' + games[open].slug); } catch (e) {}
         if (!panel.querySelector('.lb-host')) { fill(); return; }
         panel.classList.add('is-fading');
@@ -46,6 +48,7 @@
     function fill() {
         var g = games[open];
         panel.style.setProperty('--game-color', g.color);
+        panel.style.setProperty('--edge', g.color);
         panel.innerHTML =
             '<a class="lb-play lb-play-small" href="' + esc(g.page) + '"><span class="word">PLAY</span><span class="lb-play-name">' + esc(g.title) + '</span></a>' +
             '<div class="lb-side">' +

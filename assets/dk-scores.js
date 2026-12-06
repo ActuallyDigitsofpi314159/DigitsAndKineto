@@ -54,6 +54,17 @@
         DK.player = player;
         listeners.forEach(function (fn) { try { fn(player); } catch (e) {} });
     }
+    // logged in or out in another tab (any game, or the Account page): this one too, at once
+    window.addEventListener('storage', function (e) {
+        if (e.key !== ME && e.key !== null) return;
+        var p = null;
+        try { p = JSON.parse(store.get(ME) || 'null'); } catch (er) {}
+        p = p && p.name ? { name: String(p.name), pass: !!p.pass } : null;
+        if (p ? player && p.name === player.name && p.pass === player.pass : !player) return;
+        player = p;
+        DK.player = player;
+        listeners.forEach(function (fn) { try { fn(player); } catch (er) {} });
+    });
 
     // this browser's device id: playtime before a name is set is kept under it (the
     // server adds it to the name once there is one)
@@ -114,16 +125,19 @@
     // ---------------- the account box ----------------
     // One form everywhere: a pop-up in the games (openNameBox) and in the website's Account
     // page itself (accountForm). What it shows:
-    //   login     username and password ("Forgot password?", "New here? Create an account")
+    //   login     username and password ("New here? Create an account"), and under the
+    //             password "Forgot your password? REQUEST RESET": pressed, the button goes
+    //             dark, REQUEST PENDING, and Digits and Kineto get a phone notice to
+    //             approve or deny it
     //   create    username, password and the password again
     //   me        signed in: change password, change username, sign out
     //   pass      a new password (an account from before passwords must choose one)
     //   rename    a new username (the scores stay)
-    //   wait      a forgotten password: asked, Digits and Kineto haven't decided yet
-    //   approved  they approved it: this device chooses the new password (and is signed in)
+    //   approved  they approved the reset: this device chooses the new password (and is
+    //             signed in)
     //   denied    they denied it
     // A reset request is kept in this browser (its id and secret token): only this device
-    // can finish it.
+    // can finish it. While one is pending the box asks now and then if it's been decided.
     var box = null, formSeq = 0;
     var RESET = 'dk.scores.reset';
     var CONTACT = 'hello@digitsandkineto.com';
@@ -153,7 +167,11 @@
             '.dkn .dkn-ok{color:#8be59a}' +
             '.dkn .dkn-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}' +
             '.dkn .dkn-link{background:none;border:0;padding:0;color:#b9bdcc;text-decoration:underline;font-weight:500;font-size:12px;letter-spacing:0;flex:none}' +
-            '.dkn .dkn-link:hover{color:#fff}';
+            '.dkn .dkn-link:hover{color:#fff}' +
+            '.dkn .dkn-forgot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px;font-size:12px;color:#8d92a8}' +
+            '.dkn .dkn-forgot button{flex:none;padding:5px 10px;border-radius:7px;font-size:11px;background:#23263a;color:#e6e8f0}' +
+            '.dkn .dkn-forgot button:hover:not(:disabled){background:#2e3250}' +
+            '.dkn .dkn-forgot button.is-pending,.dkn .dkn-forgot button.is-pending:disabled{background:#07080d;color:#6c7088;box-shadow:inset 0 0 0 1px #23263a;opacity:1}';
         document.head.appendChild(s);
     }
     function el(tag, attrs, kids) {
@@ -191,7 +209,7 @@
         opts = opts || {};
         css();
         var inline = !!opts.inline;
-        var view = '', busy = false, closing = 0, seenAs = '';
+        var view = '', busy = false, closing = 0, seenAs = '', asking = 0, dead = false;
         var sig = function () { return player ? player.name + '|' + player.pass : ''; };
         var reset = getReset();
         // (no account yet: the name asked for, or a DASH Parkour multiplayer name from before)
@@ -210,6 +228,9 @@
         var pass2L = el('label', { text: 'Password again' });
         var pass2 = el('input', { type: 'password', maxlength: String(PASS_MAX), autocomplete: 'new-password' });
         var go = el('button', { 'class': 'dkn-go', type: 'submit' });
+        // (a forgotten password: the request, under the password)
+        var bReset = el('button', { type: 'button', onclick: function () { if (!busy) forgot(); } });
+        var forgotRow = el('div', { 'class': 'dkn-forgot' }, [el('span', { text: 'Forgot your password?' }), bReset]);
         var closeBtn = inline ? null : el('button', { 'class': 'dkn-plain', type: 'button', text: 'CLOSE', onclick: function () { if (opts.onClose) opts.onClose(); } });
         // (signed in: what can be done)
         var bPass = el('button', { 'class': 'dkn-plain', type: 'button', text: 'CHANGE PASSWORD', onclick: function () { if (!busy) { setView('pass'); focus(); } } });
@@ -219,7 +240,7 @@
         name.value = player ? player.name : String(opts.name || old).replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
 
         var form = el('form', { onsubmit: submit, novalidate: '' }, [
-            nameL, name, passL, pass, pass2L, pass2,
+            nameL, name, passL, pass, forgotRow, pass2L, pass2,
             el('div', { 'class': 'dkn-row' }, [bPass, bOut]),
             err,
             el('div', { 'class': 'dkn-row' }, [closeBtn, go]),
@@ -238,7 +259,7 @@
             busy = false;
             go.disabled = false;
             if (!keepMsg) { err.className = 'dkn-err'; err.textContent = ''; }
-            var f = { name: false, pass: false, pass2: false, acts: false, go: true };
+            var f = { name: false, pass: false, pass2: false, acts: false, go: true, forgot: false };
             var lines = [];
             var who = reset ? reset.name : '';
             pass.value = ''; pass2.value = '';
@@ -248,10 +269,10 @@
             if (v === 'login') {
                 title.textContent = 'Log in to your D&K account';
                 lead.textContent = 'One account for every D&K game. Scores only go on the leaderboards with an account.';
-                f.name = f.pass = true;
+                f.name = f.pass = f.forgot = true;
                 pass.setAttribute('autocomplete', 'current-password');
                 go.textContent = 'LOG IN';
-                lines.push(link('Forgot password?', forgot), link('New here? Create an account', function () { setView('create'); focus(); }));
+                lines.push(link('New here? Create an account', function () { setView('create'); focus(); }));
             } else if (v === 'create') {
                 title.textContent = 'Create a D&K account';
                 lead.textContent = 'One account for every D&K game. Scores only go on the leaderboards with an account.';
@@ -278,11 +299,6 @@
                 name.value = player.name;
                 go.textContent = 'SAVE';
                 lines.push(link('Back', function () { setView('me'); }));
-            } else if (v === 'wait') {
-                title.textContent = 'Password reset asked';
-                lead.textContent = 'Digits and Kineto got your request to reset the password of ' + who + '. Once one of them approves it, come back here on this device to choose a new password.';
-                go.textContent = 'CHECK AGAIN';
-                lines.push(link('Cancel the request', function () { dropReset(); setView(player ? 'me' : 'login'); }));
             } else if (v === 'approved') {
                 title.textContent = 'Choose a new password';
                 lead.textContent = 'Digits and Kineto approved your request. Choose a new password for ' + who + ' (' + PASS_MIN + ' or more characters).';
@@ -298,6 +314,8 @@
             show(nameL, f.name); show(name, f.name);
             show(passL, f.pass); show(pass, f.pass);
             show(pass2L, f.pass2); show(pass2, f.pass2);
+            show(forgotRow, f.forgot);
+            resetBtn();
             show(bPass.parentNode, f.acts);
             show(go, f.go);
             show(go.parentNode, f.go || !inline); // (in the page, with nothing to press: no empty row)
@@ -308,10 +326,19 @@
         function start() {
             reset = getReset();
             if (reset && player && player.name.toLowerCase() === String(reset.name).toLowerCase()) dropReset();
-            if (reset && (!player || player.name.toLowerCase() !== String(reset.name).toLowerCase())) { setView('wait'); checkReset(false); }
-            else if (player) setView(player.pass ? 'me' : 'pass');
+            if (player) setView(player.pass ? 'me' : 'pass');
+            else if (reset) { name.value = reset.name; setView('login'); }
             else setView(opts.name || old ? 'create' : 'login');
+            checkReset();
         }
+        // the reset button: REQUEST RESET, or (asked for the username typed) REQUEST PENDING
+        function resetBtn() {
+            var pending = !!reset && name.value.trim().toLowerCase() === String(reset.name).toLowerCase();
+            bReset.disabled = pending;
+            bReset.className = pending ? 'is-pending' : '';
+            bReset.textContent = pending ? 'REQUEST PENDING' : 'REQUEST RESET';
+        }
+        name.addEventListener('input', resetBtn);
         function focus() {
             setTimeout(function () {
                 var first = [name, pass, pass2].filter(function (i) { return i.style.display !== 'none'; })[0];
@@ -334,36 +361,41 @@
             ok(msg);
             if (!inline && opts.onClose) { clearTimeout(closing); closing = setTimeout(opts.onClose, 900); }
         }
-        function dropReset() { reset = null; store.set(RESET, null); }
-        function checkReset(said) {
-            if (!reset) return;
+        function dropReset() { reset = null; store.set(RESET, null); if (view) resetBtn(); }
+        // a pending reset: decided yet? (when the box opens, then every 20 seconds while it
+        // shows; approved, it asks for the new password, denied, it says so)
+        function checkReset() {
+            clearTimeout(asking);
+            if (!reset || dead) return;
             var r = reset;
-            busy = true; go.disabled = true;
+            var later = function () { asking = setTimeout(checkReset, 20000); };
+            if (document.visibilityState === 'hidden') { later(); return; }
             call('/forgot/state', { id: r.id, token: r.token }).then(function (j) {
-                if (reset !== r) return;
-                if (j.state === 'approved') { setView('approved'); focus(); }
+                if (reset !== r || dead || view === 'approved' || view === 'denied') return;
+                if (busy) later();
+                else if (j.state === 'approved') { setView('approved'); focus(); }
                 else if (j.state === 'denied') setView('denied');
-                else { setView('wait'); if (said) ok('Not approved yet. Check again later.'); }
+                else later();
             }, function (e) {
-                if (reset !== r) return;
-                if (e && e.data && e.data.gone) {
-                    dropReset();
-                    setView(player ? 'me' : 'login');
-                    fail({ error: 'That reset request is gone (it was more than 7 days old, or already used).' });
-                } else { setView('wait'); fail(e); }
+                if (reset !== r || dead) return;
+                if (e && e.data && e.data.gone) dropReset(); // (more than 7 days old, or used)
+                else later();
             });
         }
         function forgot() {
             var n = name.value.trim();
-            if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) { fail({ error: 'Type your username first, then "Forgot password?".' }); name.focus(); return; }
-            busy = true; go.disabled = true;
-            err.textContent = '';
+            if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) { fail({ error: 'Type your username first, then press REQUEST RESET.' }); name.focus(); return; }
+            busy = true; go.disabled = true; bReset.disabled = true;
+            err.className = 'dkn-err'; err.textContent = '';
             call('/forgot', { name: n }).then(function (j) {
+                busy = false; go.disabled = false;
                 reset = { id: j.id, token: j.token, name: j.name };
                 store.set(RESET, JSON.stringify(reset));
-                setView(j.state === 'approved' ? 'approved' : 'wait');
-                if (j.state === 'approved') focus();
-            }, fail);
+                name.value = j.name;
+                if (j.state === 'approved') { setView('approved'); focus(); return; }
+                resetBtn();
+                checkReset();
+            }, function (e) { fail(e); resetBtn(); });
         }
         function newPass() {
             var p = pass.value;
@@ -397,8 +429,7 @@
             } else if (view === 'rename') {
                 if (n === player.name) { setView('me'); return; }
                 body = { name: n, mode: 'rename' };
-            } else if (view === 'wait') { checkReset(true); return; }
-            else if (view === 'denied') { dropReset(); setView(player ? 'me' : 'login'); return; }
+            } else if (view === 'denied') { dropReset(); setView(player ? 'me' : 'login'); return; }
             else return;
             busy = true;
             go.disabled = true;
@@ -437,7 +468,7 @@
             el: panel,
             focus: focus,
             again: function () { if (!busy && sig() !== seenAs) start(); },
-            destroy: function () { clearTimeout(closing); var i = listeners.indexOf(onPlayer); if (i >= 0) listeners.splice(i, 1); }
+            destroy: function () { dead = true; clearTimeout(closing); clearTimeout(asking); var i = listeners.indexOf(onPlayer); if (i >= 0) listeners.splice(i, 1); }
         };
     }
 
@@ -576,7 +607,7 @@
     function noop() {}
     function timed(game) {
         var tm = { game: game, run: null, token: null, seed: null, off: false };
-        var seq = 0, gate = null, started = null;
+        var seq = 0, chain = null, started = null, waiting = 0;
         function post(ev) {
             ev.run = tm.run; ev.token = tm.token;
             return call('/timed/ev', ev, 8000).catch(function (e) {
@@ -584,8 +615,9 @@
                 throw e;
             });
         }
-        // a goal is sent again if the internet drops it (the server gives the same answer)
-        function postGoal(ev) {
+        // sent again if the internet drops it (the server gives the same answer to the
+        // same event)
+        function postSure(ev) {
             var tries = 0;
             return new Promise(function (ok, no) {
                 (function go() {
@@ -602,21 +634,27 @@
                 tm.run = j.run; tm.token = j.token; tm.seed = j.seed;
                 return j;
             }, function (e) { tm.off = true; throw e; });
-            gate = started.then(noop, noop);
+            chain = started.then(noop, noop);
             return started;
         };
+        // One at a time, in order: the server drops an event that arrives after a later
+        // one. (Sent all at once, a check-in could overtake the "resume" sent on the same
+        // frame, and the server's clock for the level never started: 0.00s.) A check-in
+        // (cp) is skipped while others are still on their way: the next one says where.
         tm.ev = function (e, pos, extra) {
             if (tm.off) return Promise.reject(OFF);
-            if (!gate) tm.start();
+            if (!chain) tm.start();
+            if (e === 'cp' && waiting > 0) return Promise.resolve({ ok: true, skipped: true });
             var ev = { e: e, seq: ++seq };
             if (pos) { ev.x = r3(pos[0]); ev.y = r3(pos[1]); ev.z = r3(pos[2]); }
             for (var k in extra || {}) ev[k] = extra[k];
-            // sent at once (in order), except after a goal: then once its answer is in
-            var p = gate.then(function () {
+            waiting++;
+            var p = chain.then(function () {
                 if (tm.off || !tm.run) throw OFF;
-                return e === 'goal' ? postGoal(ev) : post(ev);
+                return e === 'cp' ? post(ev) : postSure(ev);
             });
-            if (e === 'goal') gate = p.then(noop, noop);
+            var next = function () { waiting--; };
+            chain = p.then(next, next);
             p.catch(noop); // (a check-in that doesn't arrive doesn't matter)
             return p;
         };
