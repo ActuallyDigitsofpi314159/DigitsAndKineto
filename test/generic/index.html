@@ -392,7 +392,15 @@ button.addEventListener('click', () => {
             flex-direction: column; 
             pointer-events: auto;
             z-index: 100;
+            overflow: auto;
+            box-sizing: border-box;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
         }
+        /* Centred while it fits; taller than the window (a phone on its side), it starts at
+           the top and scrolls, instead of being cut off at both ends. */
+        .win-screen > :first-child, .pause-screen > :first-child, .level-select > :first-child { margin-top: auto; }
+        .win-screen > :last-child, .pause-screen > :last-child, .level-select > :last-child { margin-bottom: auto; }
+        .win-screen, .pause-screen, .level-select { justify-content: flex-start; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
         .win-screen button, .pause-screen button, .level-select button {
             margin-top: 1em; 
             font-size: 1.5vw;
@@ -498,6 +506,15 @@ button.addEventListener('click', () => {
             .level-button-number { font-size: 20px !important; }
             .level-button-time { font-size: 11px !important; }
             .pause-screen label, .pause-screen select, .pause-screen .small { font-size: 16px !important; }
+        }
+        /* A phone on its side: little height, so the menus are smaller and closer together. */
+        @media (pointer: coarse) and (max-height: 500px) {
+            .win-screen, .pause-screen, .level-select { font-size: 18px !important; }
+            .win-screen div, .pause-screen div, .level-select div { font-size: 18px !important; }
+            .win-screen button, .pause-screen button, .level-select button { font-size: 15px !important; margin-top: 0.5em; }
+            .pause-screen label, .pause-screen select, .pause-screen .small { font-size: 14px !important; }
+            .row { margin-top: 0.5em; }
+            .level-grid { margin-top: 0.8em; }
         }
     </style>
 </head>
