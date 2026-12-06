@@ -458,8 +458,9 @@ function saveUnlocks() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(unl
 // ============================================================
 // When the scores server can be reached, each round is played against it: the server
 // makes the cave and judges every step and shot (this page never knows where the Wumpus,
-// pitfalls and bats are), so the win streak can go on the leaderboard. A step shows at
-// once; what's in the room comes with the server's answer. Offline (or when a streak
+// pitfalls and bats are), so the win streak can go on the leaderboard. A step is taken
+// with the server's answer, so a room always shows in its real colour (and the room a bat
+// drops you in only once it has). Offline (or when a streak
 // began offline) the game plays as before, and that streak doesn't count.
 const SRV = {
   on: false,          // this round is played against the server
@@ -469,7 +470,9 @@ const SRV = {
   act: "", aimAt: null,
   retry: 0,           // failed tries of the one on its way ("Reconnecting...")
   types: {},          // room colours, as the server shows them
+  step: null,         // the room a step is going to (until the server answers)
   carry: null, after: "", // where a bat drops you, and what's there
+  drop: [],           // the rooms the bat takes you through, shown once it lands
   streak: 0,          // the streak the server counted
   recorded: false,    // it ended and went on the board (a new best for this name)
   offline: false,     // this streak doesn't count (it began, or went on, without the server)
@@ -503,7 +506,7 @@ function srvApplyStart() {
   SRV.run = j.run;
   if (j.token) SRV.token = j.token;
   SRV.round = j.round; SRV.seq = j.seq; SRV.streak = j.streak;
-  SRV.busy = false; SRV.retry = 0; SRV.carry = null; SRV.after = ""; SRV.recorded = false;
+  SRV.busy = false; SRV.retry = 0; SRV.carry = null; SRV.after = ""; SRV.drop = []; SRV.step = null; SRV.recorded = false;
   if (j.streak !== winStreak) winStreak = j.streak; // (the server's count is the one that shows)
   // only what can be seen: the Wumpi stay off the map (until shot), pitfalls and bats unknown
   N = j.n;
@@ -516,14 +519,17 @@ function srvApplyStart() {
   pvx = playerLocX; pvy = playerLocY;
   srvView(j);
 }
-function srvView(j) {
+// hold: rooms not to show yet (where a bat is taking you)
+function srvView(j, hold) {
   SRV.types = {};
+  hold = hold || [];
+  const held = function (x, y) { return hold.some(function (h) { return h[0] === x && h[1] === y; }); };
   for (const r of j.rooms) {
     SRV.types[r[0] + "," + r[1]] = r[2];
     if (r[3] && batAt(r[0], r[1]) < 0) { batLocX.push(r[0]); batLocY.push(r[1]); numOfBats = batLocX.length; }
   }
-  if (mode === "blind" || mode === "predator") rooms[j.pos[0]][j.pos[1]].shown = true;
-  else for (const r of j.rooms) rooms[r[0]][r[1]].shown = true;
+  if (mode === "blind" || mode === "predator") { if (!held(j.pos[0], j.pos[1])) rooms[j.pos[0]][j.pos[1]].shown = true; }
+  else for (const r of j.rooms) if (!held(r[0], r[1])) rooms[r[0]][r[1]].shown = true;
 }
 function srvAct(a, d) {
   SRV.busy = true;
@@ -551,6 +557,18 @@ function srvAnswer(j, resync) {
   SRV.streak = j.streak;
   if (j.recorded !== undefined) SRV.recorded = !!j.recorded;
   const did = j.did || {};
+  const step = SRV.step;
+  SRV.step = null;
+  if (did.carried && did.carried.length && step && !resync) {
+    // the bat flies off with you first: you're in its room (in its colour) until it lands
+    srvView(j, did.carried);
+    if (did.bat) SRV.types[did.bat[0] + "," + did.bat[1]] = did.bat[2];
+    playerLocX = step[0]; playerLocY = step[1];
+    haveStepped = true;
+    SRV.carry = j.pos; SRV.after = did.over || ""; SRV.drop = did.carried.slice(0);
+    batAnim = true; batFrames = 0;
+    return;
+  }
   srvView(j);
   if (SRV.act === "s") {
     const hit = resync ? j.killed > killed : did.hit;
@@ -561,11 +579,7 @@ function srvAnswer(j, resync) {
     } else hitIndex = -1;
     return;
   }
-  if (did.carried && did.carried.length) {
-    SRV.carry = j.pos; SRV.after = did.over || "";  // (the bat flies off with you first)
-    batAnim = true; batFrames = 0;
-    return;
-  }
+  if (step) haveStepped = true;
   playerLocX = j.pos[0]; playerLocY = j.pos[1];
   srvOver(did.over);
 }
@@ -1117,8 +1131,8 @@ function onKeyPressed(k) {
     else if (k === UP && playerLocY > 1) d = "u";
     else if (k === DOWN && playerLocY < N) d = "d";
     if (!d) return;
-    if (d === "l") playerLocX--; else if (d === "r") playerLocX++; else if (d === "u") playerLocY--; else playerLocY++;
-    haveStepped = true;
+    // (taken when the server answers: then the room's colour is known)
+    SRV.step = [playerLocX + (d === "l" ? -1 : d === "r" ? 1 : 0), playerLocY + (d === "u" ? -1 : d === "d" ? 1 : 0)];
     srvAct("m", d);
     return;
   }
@@ -1393,6 +1407,7 @@ function sceneGame() {
     for (const d of dirs) {
       const nx = playerLocX + d[0], ny = playerLocY + d[1];
       if (nx < 1 || nx > N || ny < 1 || ny > N) continue;
+      if (SRV.on && (batAnim || !SRV.types[nx + "," + ny])) continue; // (its colour comes with the server's answer)
       ringStyle(roomType(nx, ny));
       setAlpha(0.6 * easeOut3(rooms[playerLocX][playerLocY].reveal));
       ellipse((pvx + d[0]) * 65 - 30, (pvy + d[1]) * 65 - 30, 44, 44);
@@ -1443,6 +1458,9 @@ function sceneGame() {
       if (SRV.on && SRV.carry) {
         playerLocX = SRV.carry[0]; playerLocY = SRV.carry[1];
         SRV.carry = null;
+        // (now the rooms it took you through show)
+        if (mode !== "blind" && mode !== "predator") for (const c of SRV.drop) rooms[c[0]][c[1]].shown = true;
+        SRV.drop = [];
         srvOver(SRV.after);
       } else {
         playerLocX = rr();
