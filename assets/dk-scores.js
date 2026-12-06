@@ -525,22 +525,33 @@
     //   h.merge(theirs) combine the server's copy into this device's: the best of both,
     //                   so nothing is lost (the game changes its own progress; read() then
     //                   gives the combined one)
-    // and it returns { changed(), pull() } for the game to call when its progress changes (it is
-    // sent within 10 seconds, and when the page is hidden). On a name being set or signed
+    //   h.ep(ep)        (optional) how many times the server's copy was erased (DASH
+    //                   Parkour's save files): true if this device's copy is from before an
+    //                   erase, and the game drops it (then nothing more is sent)
+    // and it returns { changed(), now(), pull(), erase() } for the game to call when its
+    // progress changes (it is sent within 10 seconds, and when the page is hidden), or to
+    // erase the server's copy (a Promise of { v, ep }). On a name being set or signed
     // in to, the server's copy is combined in first. A device that saves on top of an
     // older copy is told so by the server, combines the newer one in and sends again.
     function sync(game, h) {
-        var S = { v: 0, ready: false, busy: false, again: false, timer: 0, sent: null, gen: 0 };
+        var S = { v: 0, ready: false, busy: false, again: false, timer: 0, sent: null, gen: 0, stop: false };
         function read() { try { return String(h.read() || ''); } catch (e) { return ''; } }
         function take(theirs) { if (theirs) { try { h.merge(theirs); } catch (e) {} } }
+        function erased(ep) {
+            var out = false;
+            if (h.ep) { try { out = !!h.ep(ep || 0); } catch (e) {} }
+            if (out) S.stop = true;
+            return out;
+        }
         function pull() {
             var gen = ++S.gen;
             S.ready = false;
-            if (!player) return;
+            if (!player || S.stop) return;
             S.busy = true;
             call('/save/' + game).then(function (j) {
                 if (gen !== S.gen) return;
                 S.busy = false;
+                if (erased(j.ep)) return;
                 S.v = j.v || 0;
                 take(j.data);
                 S.sent = j.data || '';
@@ -549,7 +560,7 @@
             }, function () { if (gen === S.gen) { S.busy = false; setTimeout(function () { if (gen === S.gen) pull(); }, 30000); } });
         }
         function push() {
-            if (!player || !S.ready) return;
+            if (!player || !S.ready || S.stop) return;
             if (S.busy) { S.again = true; return; }
             var d = read();
             if (!d || d === S.sent) return;
@@ -560,12 +571,15 @@
                 S.busy = false;
                 S.v = j.v;
                 S.sent = d;
+                erased(j.ep);
                 if (S.again) { S.again = false; push(); }
             }, function (e) {
                 if (gen !== S.gen) return;
                 S.busy = false;
                 if (e && e.code === 409 && e.data && e.data.stale) {
-                    // (another device saved meanwhile: theirs combined in, then sent again)
+                    // (another device saved meanwhile: theirs combined in, then sent again;
+                    // or erased it: this copy is dropped)
+                    if (erased(e.data.ep)) return;
                     S.v = e.data.v;
                     take(e.data.data);
                     S.sent = e.data.data || '';
@@ -589,7 +603,17 @@
         pull();
         // (pull: combine the server's copy in again, e.g. after a save code replaced this
         // device's progress, so the server's is never lost)
-        return { changed: changed, now: push, pull: pull };
+        function erase() {
+            S.stop = true; // (nothing of the erased copy is sent after this)
+            S.gen++;
+            S.busy = false;
+            return call('/save/erase', { game: game }).catch(function (e) {
+                S.stop = false; // (it didn't work: keep going as before)
+                pull();
+                throw e;
+            });
+        }
+        return { changed: changed, now: push, pull: pull, erase: erase };
     }
 
     // ---------------- the timed games (Generic Platformer, Path of Light) ----------------
