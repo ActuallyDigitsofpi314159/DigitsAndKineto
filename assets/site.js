@@ -12,8 +12,8 @@
         { id: 'converter', label: 'DK Converter', href: 'dkconverter/' },
         { id: 'about',     label: 'About Us',      href: 'about/' },
         { id: 'updates',   label: 'Updates',      href: 'updates/' },
-        { id: 'leaderboard', label: 'Leaderboard', href: 'leaderboard/' },
-        { id: 'account',   label: 'Account',      href: 'account/' }
+        { id: 'leaderboard', label: 'Leaderboard', href: 'leaderboard/', isNew: true },
+        { id: 'account',   label: 'Account',      href: 'account/', isNew: true }
     ];
 
     function rootPrefix() {
@@ -40,8 +40,10 @@
                 return;
             }
             var isCurrent = item.id === current;
-            html += '<a class="slant-btn' + (isCurrent ? ' is-current' : '') + '" style="--i:' + i + '" href="' + root + item.href + '"' +
+            var btn = '<a class="slant-btn' + (isCurrent ? ' is-current' : '') + '" style="--i:' + i + '" href="' + root + item.href + '"' +
                 (isCurrent ? ' aria-current="page"' : '') + '><span>' + item.label + '</span></a>';
+            // a small red NEW! on the corner (outside the button, which clips what it holds)
+            html += item.isNew ? '<span class="nav-new" style="--i:' + i + '">' + btn + '<span class="new-badge" aria-label="new">NEW!</span></span>' : btn;
         });
         html += '</nav>';
         header.innerHTML = html;

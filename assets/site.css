@@ -289,6 +289,31 @@ button { font: inherit; }
     80% { transform: skewX(var(--skew)) translateX(2px); }
 }
 
+/* A new page's button: a small red NEW! on its top-right corner */
+.nav-new { position: relative; display: flex; flex: 1 1 auto; min-width: 0; max-width: 210px; }
+.nav-new > .slant-btn { flex: 1 1 auto; max-width: none; }
+.new-badge {
+    position: absolute;
+    top: -8px;
+    right: -6px;
+    z-index: 2;
+    padding: 2px 6px 1px;
+    border-radius: 4px;
+    background: #e5202e;
+    color: #fff;
+    font-family: var(--font-head);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    transform: rotate(8deg);
+    pointer-events: none;
+    animation: dk-slide-in-badge 520ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 70ms + 300ms);
+}
+@keyframes dk-slide-in-badge { from { opacity: 0; transform: rotate(8deg) scale(0.4); } to { opacity: 1; transform: rotate(8deg) scale(1); } }
+
 /* Laptop widths: five buttons beside the logo need a little less room each */
 @media (min-width: 721px) and (max-width: 1180px) {
     .scene-nav { gap: 10px; }
@@ -312,6 +337,8 @@ button { font: inherit; }
     }
     .scene-nav::-webkit-scrollbar { display: none; }
     .slant-btn { flex: 0 0 auto; height: 46px; padding: 0 20px; font-size: 0.92rem; }
+    .nav-new { flex: 0 0 auto; }
+    .scene-nav { padding-top: 12px; } /* (room for the NEW! badges: the row scrolls, so it clips) */
 }
 
 /* ==========================================================================
