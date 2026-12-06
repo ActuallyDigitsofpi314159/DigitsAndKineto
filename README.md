@@ -13,6 +13,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 | `/dash-parkour/` | DASH Parkour 1.1, the playable game | `dash-parkour/index.html` |
 | `/dashparkour/` | Old address; forwards to `/dash-parkour/` | (leave as-is) |
 | `/leaderboard/` | Leaderboard: every game's boards in tabs (the scores come from party.digitsandkineto.com/scores) | `leaderboard/`, `assets/leaderboards.js` |
+| `/account/` | Account: log in, create a D&K account, change the password or username, sign out. `?reset=ID` (the link in a password reset phone notice) lets Digits or Kineto approve or deny it with a DASH admin key | `account/`, `assets/dk-scores.js` |
 | `/about/` | About Us: logo, intro, and our story as a timeline | `about/index.html` |
 | `/updates/` | Blog posts / dev updates | `updates/posts.js` |
 | `/dkconverter/` | DK Converter | `dkconverter/` |
@@ -24,7 +25,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
   - `site.css` + `site.js`: used by every page (background, header, nav buttons, outlined headings, page fade, footer)
   - `home.css` / `home.js`: homepage
   - `game-registry.js`, `game-page.css`, `game-page.js`: game pages
-  - `dk-scores.js`: the D&K username (one name box for every game), the scores server, and progress kept with the name. See the notes at its top
+  - `dk-scores.js`: the D&K accounts (one account box for every game and the Account page: a username and a password, 8 or more characters; one log-in per browser counts for every game; a forgotten password is reset once Digits or Kineto approve it), the scores server, and progress kept with the account. See the notes at its top
   - `leaderboards.js` + `leaderboards.css`: each game's leaderboards, drawn the same on the Leaderboard page and at the bottom of its game page. A game's boards are listed in `SETS` at the top of `leaderboards.js` (by its `games/<folder>` name), with the scores server's board ids
   - `about.css`: About page · `updates.css` / `updates.js`: Updates page
   - `ads.js` + `ads.css`: the ad spots (see "Ads" below)

@@ -584,7 +584,7 @@ function srvLost(note) {
 function srvOpenBox() {
   DKScores.openNameBox({
     color: "rgb(203, 121, 26)",
-    note: SRV.streak > 0 && !SRV.offline && !DKScores.player ? "Your streak of " + SRV.streak + " goes on the leaderboard once you have a name." : "",
+    note: SRV.streak > 0 && !SRV.offline && !DKScores.player ? "Your streak of " + SRV.streak + " goes on the leaderboard once you log in." : "",
     onDone: function (p) {
       if (p && SRV.run && SRV.token && !SRV.offline) {
         DKScores.call("/wumpus/claim", { run: SRV.run, token: SRV.token }).then(function (j) { if (j.ended) SRV.recorded = !!j.recorded; }, function () {});
@@ -1052,7 +1052,7 @@ function nameLine(x, y, label, size, col) {
   if (click && !transitionIs && over(click.x, click.y)) { click = null; DKAudio.sfx("click"); return true; }
   return false;
 }
-// A on the title, B after a game: where the username is set (no pop-ups)
+// A on the title, B after a game: where the account is logged in to (no pop-ups)
 function srvTitleLine() {
   if (!srvReady()) return;
   if (SRV.offline && winStreak > 0) {
@@ -1074,7 +1074,7 @@ function srvEndLine(y, col, ended) {
     if (!ended) text("Your streak goes on the leaderboard when it ends", 200, y);
     else if (SRV.recorded) text("Your streak of " + SRV.streak + " is on the leaderboard", 200, y);
     else text("Streak of " + SRV.streak + ". Your best stays on the leaderboard", 200, y);
-  } else if (nameLine(200, y, ended ? "Set a username to put your streak of " + SRV.streak + " on the leaderboard" : "Set a username to put your streak on the leaderboard", 12, col)) srvOpenBox();
+  } else if (nameLine(200, y, ended ? "Log in to put your streak of " + SRV.streak + " on the leaderboard" : "Log in to put your streak on the leaderboard", 12, col)) srvOpenBox();
 }
 // closing the page ends the streak, so it goes on the board now (not after a wait)
 window.addEventListener("pagehide", function (e) {

@@ -420,7 +420,7 @@ function polLoadBest() {
   return b;
 }
 function polSaveBest() { try { localStorage.setItem('pol.best', JSON.stringify(PL.best)); } catch (e) {} if (polSync) polSync.changed(); }
-// the bests are kept with the D&K username too, the same on every device signed in to it
+// the bests are kept with the D&K account too, the same on every device signed in to it
 // (two copies: the faster time of each)
 var polSync = null;
 function polStartSync() {
@@ -578,7 +578,7 @@ function polOpenBox() {
   var r = PL.result;
   DKScores.openNameBox({
     color: 'rgb(60,90,255)',
-    note: r && r.state === 'ok' && !r.j.counted ? 'Your ' + polTime(r.j.total) + ' goes on the leaderboard once you have a name.' : ''
+    note: r && r.state === 'ok' && !r.j.counted ? 'Your ' + polTime(r.j.total) + ' goes on the leaderboard once you log in.' : ''
   });
 }
 // the title screen's and the pause menu's line
@@ -596,7 +596,7 @@ function polWonLine(x, y) {
   if (r.state === 'wait') { text("Checking your time for the leaderboard...", x, y); return; }
   if (r.state !== 'ok') { text("Not on the leaderboard: the scores server can't be reached", x, y); return; }
   var j = r.j;
-  if (!j.counted) { polLink("name", "Set a username to put " + polTime(j.total) + " on the leaderboard", x, y, 16, [120, 220, 255]); return; }
+  if (!j.counted) { polLink("name", "Log in to put " + polTime(j.total) + " on the leaderboard", x, y, 16, [120, 220, 255]); return; }
   if (r.claimed) text("Leaderboard: " + polTime(j.total) + " counted for " + DKScores.player.name, x, y);
   else if (j.totalRecorded) text("Leaderboard: " + polTime(j.total) + ", your best go!", x, y);
   else text("Leaderboard: " + polTime(j.total) + ". Your best go stays " + polTime(j.totalBest), x, y);

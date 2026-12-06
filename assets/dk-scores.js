@@ -1,19 +1,22 @@
 /* ==========================================================================
-   D&K scores: one username for every D&K game, and the leaderboards.
-   Every game (and the leaderboard page) uses this one file, so the name box
-   looks and works the same everywhere, and can later grow into full accounts
-   in one place.
+   D&K scores: the D&K accounts (one for every D&K game) and the leaderboards.
+   Every game, the leaderboard page and the Account page use this one file, so
+   the account box looks and works the same everywhere.
 
-   The name lives on the scores server (party.digitsandkineto.com/scores). This
-   browser keeps a secret key for it (shared by every game on the website); with
-   an optional passcode, the same name works on another device.
+   The accounts live on the scores server (party.digitsandkineto.com/scores). An
+   account is a username and a password (8 or more characters). Logging in keeps
+   a secret key in this browser, shared by every game on the website: one log-in
+   counts for all of them. A forgotten password: Digits and Kineto get a phone
+   notice, and once they approve it, this device chooses a new one.
 
    For the games:
-     DKScores.player              { name, pass } or null (this device's name)
-     DKScores.on(fn)              fn(player) whenever the name changes
-     DKScores.openNameBox(opts)   the name box. opts: { color, note, onDone(player),
-                                  name (a name to start with, when there's none yet) }
-     DKScores.boxOpen()           true while it's open (games ignore keys then)
+     DKScores.player              { name, pass } or null (this device's account)
+     DKScores.on(fn)              fn(player) whenever the account changes
+     DKScores.openNameBox(opts)   the account box, as a pop-up. opts: { color, note,
+                                  onDone(player), name (a username to start with, when
+                                  there's no account yet: the box then offers to create one) }
+     DKScores.accountForm(el, o)  the account box inside a page (the Account page). o: { color }
+     DKScores.boxOpen()           true while the pop-up is open (games ignore keys then)
      DKScores.call(path, body)    a request to the scores server (Promise of its
                                   answer; rejects with { code, error, data })
      DKScores.board(id, n)        a leaderboard: { rows: [{ r, name, s, at, me }], me }
@@ -23,10 +26,9 @@
      DKScores.playtime(game, fn)  counts time played (DASH Parkour): fn() says if the
                                   player is playing right now (see below)
      DKScores.dur(ms)             a length of time as the boards show it: 3h 05m
-     DKScores.nameLine()          the line a game shows for the name: "Playing as NAME",
-                                  "Keep NAME as your D&K username?" (a DASH Parkour
-                                  multiplayer name from before) or "Leaderboard: set a
-                                  username"
+     DKScores.nameLine()          the line a game shows for the account: "Playing as NAME",
+                                  "Keep NAME for your D&K account?" (a DASH Parkour
+                                  multiplayer name from before) or "Leaderboard: log in"
      DKScores.sync(game, h)       keeps a game's progress with the name, the same on every
                                   device signed in to it (see below)
    (Testing on this computer: localStorage "dk.scores.api" = "http://127.0.0.1:8792/scores")
@@ -109,29 +111,49 @@
         }, function () { return player; });
     }
 
-    // ---------------- the name box ----------------
-    var box = null;
+    // ---------------- the account box ----------------
+    // One form everywhere: a pop-up in the games (openNameBox) and in the website's Account
+    // page itself (accountForm). What it shows:
+    //   login     username and password ("Forgot password?", "New here? Create an account")
+    //   create    username, password and the password again
+    //   me        signed in: change password, change username, sign out
+    //   pass      a new password (an account from before passwords must choose one)
+    //   rename    a new username (the scores stay)
+    //   wait      a forgotten password: asked, Digits and Kineto haven't decided yet
+    //   approved  they approved it: this device chooses the new password (and is signed in)
+    //   denied    they denied it
+    // A reset request is kept in this browser (its id and secret token): only this device
+    // can finish it.
+    var box = null, formSeq = 0;
+    var RESET = 'dk.scores.reset';
+    var CONTACT = 'hello@digitsandkineto.com';
+    var PASS_MIN = 8, PASS_MAX = 64;
     function css() {
         if (document.getElementById('dk-scores-css')) return;
         var s = document.createElement('style');
         s.id = 'dk-scores-css';
         s.textContent =
             '.dkn-back{position:fixed;inset:0;z-index:2147483000;background:rgba(6,7,13,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}' +
-            '.dkn{position:relative;width:min(360px,100%);background:#10121c;color:#f2f3f7;border:3px solid var(--dkn,#e0e0e0);border-radius:14px;padding:20px 20px 16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}' +
-            '.dkn h2{margin:0 0 4px;font:700 20px "Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif}' +
+            '.dkn{position:relative;width:min(360px,100%);background:#10121c;color:#f2f3f7;border:3px solid var(--dkn,#e0e0e0);border-radius:14px;padding:20px 20px 16px;box-shadow:0 12px 40px rgba(0,0,0,.5);text-align:left;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box}' +
+            '.dkn.dkn-inline{width:100%;box-shadow:none}' +
+            '.dkn h2{margin:0 0 4px;font:700 20px "Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif;color:#fff}' +
             '.dkn p{margin:0 0 12px;font-size:13px;line-height:1.4;color:#b9bdcc}' +
             '.dkn .dkn-note{color:var(--dkn,#e0e0e0);font-weight:600}' +
             '.dkn label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;color:#d7d9e2}' +
-            '.dkn input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #3a3f55;background:#0a0b12;color:#fff;font:15px inherit;font-family:inherit}' +
+            '.dkn input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #3a3f55;background:#0a0b12;color:#fff;font-size:15px;font-family:inherit}' +
             '.dkn input:focus{outline:2px solid var(--dkn,#e0e0e0);outline-offset:1px}' +
-            '.dkn .dkn-row{display:flex;gap:8px;margin-top:14px}' +
-            '.dkn button{flex:1;padding:9px 10px;border-radius:8px;border:0;font:700 14px inherit;font-family:inherit;cursor:pointer}' +
+            '@media (pointer:coarse){.dkn input{font-size:16px}}' + // (iOS zooms the page in on a smaller one)
+            '.dkn .dkn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}' +
+            '.dkn button{flex:1;padding:9px 10px;border-radius:8px;border:0;font-weight:700;font-size:14px;font-family:inherit;letter-spacing:.02em;white-space:nowrap;cursor:pointer}' +
+            '.dkn button:disabled{opacity:.6;cursor:default}' +
             '.dkn .dkn-go{background:var(--dkn,#e0e0e0);color:#0a0b12}' +
             '.dkn .dkn-plain{background:#23263a;color:#e6e8f0}' +
             '.dkn .dkn-x{position:absolute;top:8px;right:8px;flex:none;width:30px;height:30px;padding:0;background:transparent;color:#b9bdcc;font-size:20px;line-height:30px}' +
             '.dkn .dkn-err{min-height:18px;margin:8px 0 0;font-size:13px;color:#ff8a7a}' +
             '.dkn .dkn-ok{color:#8be59a}' +
-            '.dkn .dkn-link{background:none;border:0;padding:0;margin-top:12px;color:#b9bdcc;text-decoration:underline;font-weight:500;font-size:12px;flex:none}';
+            '.dkn .dkn-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}' +
+            '.dkn .dkn-link{background:none;border:0;padding:0;color:#b9bdcc;text-decoration:underline;font-weight:500;font-size:12px;letter-spacing:0;flex:none}' +
+            '.dkn .dkn-link:hover{color:#fff}';
         document.head.appendChild(s);
     }
     function el(tag, attrs, kids) {
@@ -144,108 +166,297 @@
         (kids || []).forEach(function (c) { if (c) e.appendChild(c); });
         return e;
     }
+    function show(e, on) { if (e) e.style.display = on ? '' : 'none'; }
     function close() {
         if (!box) return;
         var b = box;
         box = null;
         b.back.remove();
+        b.form.destroy();
         if (b.onDone) b.onDone(player);
     }
-    function openNameBox(opts) {
+    function getReset() {
+        try {
+            var r = JSON.parse(store.get(RESET) || 'null');
+            return r && r.id && r.token ? r : null;
+        } catch (e) { return null; }
+    }
+    function signOut() {
+        call('/signout', {}).catch(function () {});
+        setPlayer(null, null);
+    }
+
+    // the form itself: opts { inline (in a page, no CLOSE), color, note, name, onClose }
+    function makeForm(opts) {
         opts = opts || {};
-        if (box) close();
         css();
-        var err = el('p', { 'class': 'dkn-err', role: 'alert' });
-        var name = el('input', { maxlength: '16', autocomplete: 'username', spellcheck: 'false', autocapitalize: 'off', placeholder: '3 to 16 letters, numbers or _' });
-        var pass = el('input', { type: 'password', maxlength: '64', autocomplete: 'current-password', placeholder: 'Optional' });
-        var go = el('button', { 'class': 'dkn-go', type: 'submit' });
-        var busy = false;
-        var mode = player ? 'change' : 'new';
-        // (no name yet: the one asked for, or a DASH Parkour multiplayer name from before)
+        var inline = !!opts.inline;
+        var view = '', busy = false, closing = 0, seenAs = '';
+        var sig = function () { return player ? player.name + '|' + player.pass : ''; };
+        var reset = getReset();
+        // (no account yet: the name asked for, or a DASH Parkour multiplayer name from before)
         var old = !player && !opts.name ? oldName() : '';
-        if (old && !opts.note) opts.note = 'This is your DASH Parkour multiplayer name. Keep it as your username for every D&K game, or pick another.';
+        var noteText = opts.note || (old ? 'This is your DASH Parkour multiplayer name. Keep it as your D&K account\'s username, or pick another.' : '');
+        var tid = 'dkn-title-' + (++formSeq);
+
+        var title = el('h2', { id: tid });
+        var note = noteText ? el('p', { 'class': 'dkn-note', text: noteText }) : null;
+        var lead = el('p');
+        var err = el('p', { 'class': 'dkn-err', role: 'alert' });
+        var nameL = el('label', { text: 'Username' });
+        var name = el('input', { maxlength: '16', autocomplete: 'username', spellcheck: 'false', autocapitalize: 'off', placeholder: '3 to 16 letters, numbers or _' });
+        var passL = el('label');
+        var pass = el('input', { type: 'password', maxlength: String(PASS_MAX) });
+        var pass2L = el('label', { text: 'Password again' });
+        var pass2 = el('input', { type: 'password', maxlength: String(PASS_MAX), autocomplete: 'new-password' });
+        var go = el('button', { 'class': 'dkn-go', type: 'submit' });
+        var closeBtn = inline ? null : el('button', { 'class': 'dkn-plain', type: 'button', text: 'CLOSE', onclick: function () { if (opts.onClose) opts.onClose(); } });
+        // (signed in: what can be done)
+        var bPass = el('button', { 'class': 'dkn-plain', type: 'button', text: 'CHANGE PASSWORD', onclick: function () { if (!busy) { setView('pass'); focus(); } } });
+        var bOut = el('button', { 'class': 'dkn-plain', type: 'button', text: 'SIGN OUT', onclick: function () { if (!busy) { signOut(); setView('login'); ok('Signed out on this device.'); } } });
+        var links = el('div', { 'class': 'dkn-links' });
+        function link(text, fn) { return el('button', { 'class': 'dkn-link', type: 'button', text: text, onclick: function () { if (!busy) fn(); } }); }
         name.value = player ? player.name : String(opts.name || old).replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
 
-        function draw() {
-            title.textContent = player ? 'Your D&K username' : 'Pick a D&K username';
-            lead.textContent = player
-                ? 'You play as ' + player.name + ' in every D&K game.' + (player.pass ? ' It has a passcode, so it works on your other devices too.' : ' Add a passcode to use it on your other devices.')
-                : 'One name for every D&K game. Scores only go on the leaderboards with a username. No email or password needed.';
-            passLabel.textContent = player ? (player.pass ? 'New passcode (leave empty to keep it)' : 'Passcode (optional)') : 'Passcode (optional: lets you use this name on another device)';
-            go.textContent = player ? 'SAVE' : 'SET NAME';
-            other.style.display = player ? '' : 'none';
+        var form = el('form', { onsubmit: submit, novalidate: '' }, [
+            nameL, name, passL, pass, pass2L, pass2,
+            el('div', { 'class': 'dkn-row' }, [bPass, bOut]),
+            err,
+            el('div', { 'class': 'dkn-row' }, [closeBtn, go]),
+            links
+        ]);
+        var panel = el('div', { 'class': 'dkn' + (inline ? ' dkn-inline' : ''), role: inline ? 'region' : 'dialog', 'aria-labelledby': tid }, [
+            inline ? null : el('button', { 'class': 'dkn-x', type: 'button', 'aria-label': 'Close', text: '×', onclick: function () { if (opts.onClose) opts.onClose(); } }),
+            title, note, lead, form
+        ]);
+        if (!inline) panel.setAttribute('aria-modal', 'true');
+        if (opts.color) panel.style.setProperty('--dkn', opts.color);
+
+        function setView(v, keepMsg) {
+            view = v;
+            seenAs = sig();
+            busy = false;
+            go.disabled = false;
+            if (!keepMsg) { err.className = 'dkn-err'; err.textContent = ''; }
+            var f = { name: false, pass: false, pass2: false, acts: false, go: true };
+            var lines = [];
+            var who = reset ? reset.name : '';
+            pass.value = ''; pass2.value = '';
+            pass.placeholder = '';
+            passL.textContent = 'Password';
+            pass.setAttribute('autocomplete', 'new-password');
+            if (v === 'login') {
+                title.textContent = 'Log in to your D&K account';
+                lead.textContent = 'One account for every D&K game. Scores only go on the leaderboards with an account.';
+                f.name = f.pass = true;
+                pass.setAttribute('autocomplete', 'current-password');
+                go.textContent = 'LOG IN';
+                lines.push(link('Forgot password?', forgot), link('New here? Create an account', function () { setView('create'); focus(); }));
+            } else if (v === 'create') {
+                title.textContent = 'Create a D&K account';
+                lead.textContent = 'One account for every D&K game. Scores only go on the leaderboards with an account.';
+                f.name = f.pass = f.pass2 = true;
+                pass.placeholder = PASS_MIN + ' or more characters';
+                go.textContent = 'CREATE ACCOUNT';
+                lines.push(link('Have an account? Log in', function () { setView('login'); focus(); }));
+            } else if (v === 'me') {
+                title.textContent = 'Your D&K account';
+                lead.textContent = 'Signed in as ' + player.name + ' in every D&K game on this device.';
+                f.acts = true; f.go = false;
+                lines.push(link('Change username', function () { setView('rename'); focus(); }));
+            } else if (v === 'pass') {
+                title.textContent = player.pass ? 'Change your password' : 'Choose a password';
+                lead.textContent = player.pass ? 'For ' + player.name + '. ' + PASS_MIN + ' or more characters.' : 'Every D&K account has a password now. Choose one for ' + player.name + ' (' + PASS_MIN + ' or more characters).';
+                f.pass = f.pass2 = true;
+                passL.textContent = 'New password';
+                go.textContent = 'SAVE';
+                lines.push(player.pass ? link('Back', function () { setView('me'); }) : link('Sign out', function () { signOut(); setView('login'); }));
+            } else if (v === 'rename') {
+                title.textContent = 'Change your username';
+                lead.textContent = 'Your scores and progress stay with your account.';
+                f.name = true;
+                name.value = player.name;
+                go.textContent = 'SAVE';
+                lines.push(link('Back', function () { setView('me'); }));
+            } else if (v === 'wait') {
+                title.textContent = 'Password reset asked';
+                lead.textContent = 'Digits and Kineto got your request to reset the password of ' + who + '. Once one of them approves it, come back here on this device to choose a new password.';
+                go.textContent = 'CHECK AGAIN';
+                lines.push(link('Cancel the request', function () { dropReset(); setView(player ? 'me' : 'login'); }));
+            } else if (v === 'approved') {
+                title.textContent = 'Choose a new password';
+                lead.textContent = 'Digits and Kineto approved your request. Choose a new password for ' + who + ' (' + PASS_MIN + ' or more characters).';
+                f.pass = f.pass2 = true;
+                passL.textContent = 'New password';
+                go.textContent = 'SAVE AND LOG IN';
+                lines.push(link('Cancel', function () { dropReset(); setView(player ? 'me' : 'login'); }));
+            } else if (v === 'denied') {
+                title.textContent = 'Reset denied';
+                lead.textContent = 'Digits and Kineto denied the request to reset the password of ' + who + '. Questions? Write to ' + CONTACT + '.';
+                go.textContent = 'OK';
+            }
+            show(nameL, f.name); show(name, f.name);
+            show(passL, f.pass); show(pass, f.pass);
+            show(pass2L, f.pass2); show(pass2, f.pass2);
+            show(bPass.parentNode, f.acts);
+            show(go, f.go);
+            show(go.parentNode, f.go || !inline); // (in the page, with nothing to press: no empty row)
+            links.innerHTML = '';
+            lines.forEach(function (l) { links.appendChild(l); });
+            show(links, lines.length > 0);
+        }
+        function start() {
+            reset = getReset();
+            if (reset && player && player.name.toLowerCase() === String(reset.name).toLowerCase()) dropReset();
+            if (reset && (!player || player.name.toLowerCase() !== String(reset.name).toLowerCase())) { setView('wait'); checkReset(false); }
+            else if (player) setView(player.pass ? 'me' : 'pass');
+            else setView(opts.name || old ? 'create' : 'login');
+        }
+        function focus() {
+            setTimeout(function () {
+                var first = [name, pass, pass2].filter(function (i) { return i.style.display !== 'none'; })[0];
+                if (first) first.focus(); else if (go.style.display !== 'none') go.focus();
+            }, 30);
         }
         function fail(e) {
             busy = false;
             go.disabled = false;
             err.className = 'dkn-err';
             err.textContent = e && e.error ? e.error : 'That didn\'t work.';
-            if (e && e.data && e.data.taken) { pass.focus(); }
         }
-        function done(msg) {
-            busy = false;
-            go.disabled = false;
+        function ok(msg) {
             err.className = 'dkn-err dkn-ok';
             err.textContent = msg;
-            draw();
-            setTimeout(close, 700);
+        }
+        // done: the message, then (a pop-up) it closes, or (the page) shows the account
+        function done(msg) {
+            setView(player ? 'me' : 'login', true);
+            ok(msg);
+            if (!inline && opts.onClose) { clearTimeout(closing); closing = setTimeout(opts.onClose, 900); }
+        }
+        function dropReset() { reset = null; store.set(RESET, null); }
+        function checkReset(said) {
+            if (!reset) return;
+            var r = reset;
+            busy = true; go.disabled = true;
+            call('/forgot/state', { id: r.id, token: r.token }).then(function (j) {
+                if (reset !== r) return;
+                if (j.state === 'approved') { setView('approved'); focus(); }
+                else if (j.state === 'denied') setView('denied');
+                else { setView('wait'); if (said) ok('Not approved yet. Check again later.'); }
+            }, function (e) {
+                if (reset !== r) return;
+                if (e && e.data && e.data.gone) {
+                    dropReset();
+                    setView(player ? 'me' : 'login');
+                    fail({ error: 'That reset request is gone (it was more than 7 days old, or already used).' });
+                } else { setView('wait'); fail(e); }
+            });
+        }
+        function forgot() {
+            var n = name.value.trim();
+            if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) { fail({ error: 'Type your username first, then "Forgot password?".' }); name.focus(); return; }
+            busy = true; go.disabled = true;
+            err.textContent = '';
+            call('/forgot', { name: n }).then(function (j) {
+                reset = { id: j.id, token: j.token, name: j.name };
+                store.set(RESET, JSON.stringify(reset));
+                setView(j.state === 'approved' ? 'approved' : 'wait');
+                if (j.state === 'approved') focus();
+            }, fail);
+        }
+        function newPass() {
+            var p = pass.value;
+            if (p.length < PASS_MIN || p.length > PASS_MAX) { fail({ error: 'A password is ' + PASS_MIN + ' to ' + PASS_MAX + ' characters.' }); pass.focus(); return null; }
+            if (p !== pass2.value) { fail({ error: 'The two passwords aren\'t the same.' }); pass2.focus(); return null; }
+            return p;
         }
         function submit(ev) {
             if (ev) ev.preventDefault();
             if (busy) return;
             var n = name.value.trim(), p = pass.value;
-            if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) return fail({ error: 'A name is 3 to 16 letters, numbers or _ (no spaces).' });
-            if (p && (p.length < 4 || p.length > 64)) return fail({ error: 'A passcode is 4 to 64 characters.' });
+            if ((view === 'login' || view === 'create' || view === 'rename') && !/^[A-Za-z0-9_]{3,16}$/.test(n)) { fail({ error: 'A username is 3 to 16 letters, numbers or _ (no spaces).' }); name.focus(); return; }
+            var body;
+            if (view === 'login') {
+                body = { name: n, pass: p, mode: 'login' };
+                if (/digitsofpi|kineto/i.test(n.replace(/[^a-z]/gi, ''))) {
+                    var adm = null;
+                    try { adm = localStorage.getItem('dashparkour-mod-key'); } catch (e2) {} // (the key DASH Parkour asked for)
+                    if (adm) body.admin = adm;
+                }
+                if (!p && !body.admin) { fail({ error: 'Type your password.' }); pass.focus(); return; }
+                if (!p) delete body.pass;
+            } else if (view === 'create') {
+                var np = newPass();
+                if (np === null) return;
+                body = { name: n, pass: np, mode: 'create' };
+            } else if (view === 'pass' || view === 'approved') {
+                var np2 = newPass();
+                if (np2 === null) return;
+                body = { pass: np2 };
+            } else if (view === 'rename') {
+                if (n === player.name) { setView('me'); return; }
+                body = { name: n, mode: 'rename' };
+            } else if (view === 'wait') { checkReset(true); return; }
+            else if (view === 'denied') { dropReset(); setView(player ? 'me' : 'login'); return; }
+            else return;
             busy = true;
             go.disabled = true;
             err.textContent = '';
-            var body = { name: n };
-            if (p) body.pass = p;
-            if (/digitsofpi|kineto/i.test(n.replace(/[^a-z]/gi, ''))) {
-                var adm = null;
-                try { adm = localStorage.getItem('dashparkour-mod-key'); } catch (e2) {} // (the key DASH Parkour asked for)
-                if (adm) body.admin = adm;
+            if (view === 'login' || view === 'create') {
+                var making = view === 'create';
+                call('/name', body).then(function (j) {
+                    setPlayer(j.player, j.key !== undefined ? j.key : undefined);
+                    if (player && !player.pass) { setView('pass'); focus(); return; }
+                    done((making ? 'Account created. You\'re ' : 'Logged in. You\'re ') + player.name + '.');
+                }, function (e) {
+                    fail(e);
+                    if (e && e.data && e.data.none) err.textContent += ' New here? Create an account.';
+                });
+            } else if (view === 'pass') {
+                call('/pass', body).then(function (j) { setPlayer(j.player); done('Password saved.'); }, fail);
+            } else if (view === 'approved') {
+                var r = reset;
+                call('/forgot/finish', { id: r.id, token: r.token, pass: body.pass }).then(function (j) {
+                    dropReset();
+                    setPlayer(j.player, j.key);
+                    done('Password saved. You\'re logged in as ' + player.name + '.');
+                }, function (e) {
+                    if (e && e.data && e.data.gone) { dropReset(); setView(player ? 'me' : 'login'); }
+                    fail(e);
+                });
+            } else if (view === 'rename') {
+                call('/name', body).then(function (j) { setPlayer(j.player); done('Saved. You\'re ' + player.name + ' now.'); }, fail);
             }
-            if (player && n === player.name && p) {
-                // only the passcode changes
-                return call('/pass', { pass: p }).then(function (j) { setPlayer(j.player); done('Passcode saved.'); }, fail);
-            }
-            call('/name', body).then(function (j) {
-                setPlayer(j.player, j.key !== undefined ? j.key : undefined);
-                if (player && p && !player.pass) {
-                    return call('/pass', { pass: p }).then(function (j2) { setPlayer(j2.player); done('Saved.'); }, fail);
-                }
-                done(j.key && body.pass && mode === 'new' && player && player.name.toLowerCase() === n.toLowerCase() ? 'Saved. You\'re ' + player.name + '.' : 'Saved.');
-            }, fail);
         }
-        var title = el('h2', { id: 'dkn-title' });
-        var lead = el('p');
-        var note = opts.note ? el('p', { 'class': 'dkn-note', text: opts.note }) : null;
-        var passLabel = el('label');
-        var other = el('button', { 'class': 'dkn-link', type: 'button', text: 'Use a different name on this device', onclick: function () {
-            if (busy) return;
-            call('/signout', {}).catch(function () {});
-            setPlayer(null, null);
-            mode = 'new';
-            name.value = '';
-            pass.value = '';
-            err.textContent = '';
-            draw();
-            name.focus();
-        } });
-        var form = el('form', { onsubmit: submit }, [
-            el('label', { text: 'Username' }), name,
-            passLabel, pass,
-            err,
-            el('div', { 'class': 'dkn-row' }, [el('button', { 'class': 'dkn-plain', type: 'button', text: 'CLOSE', onclick: close }), go]),
-            other
-        ]);
-        var panel = el('div', { 'class': 'dkn', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dkn-title' }, [
-            el('button', { 'class': 'dkn-x', type: 'button', 'aria-label': 'Close', text: '×', onclick: close }),
-            title, note, lead, form
-        ]);
-        if (opts.color) panel.style.setProperty('--dkn', opts.color);
-        var back = el('div', { 'class': 'dkn-back' }, [panel]);
+        // (the account changed somewhere else: another game, another tab's sign-out)
+        function onPlayer() { if (!busy && sig() !== seenAs) start(); }
+        listeners.push(onPlayer);
+        start();
+        return {
+            el: panel,
+            focus: focus,
+            again: function () { if (!busy && sig() !== seenAs) start(); },
+            destroy: function () { clearTimeout(closing); var i = listeners.indexOf(onPlayer); if (i >= 0) listeners.splice(i, 1); }
+        };
+    }
+
+    // the account box in a page (the website's Account page): DKScores.accountForm(host, opts)
+    function accountForm(host, opts) {
+        opts = opts || {};
+        var f = makeForm({ inline: true, color: opts.color });
+        host.innerHTML = '';
+        host.appendChild(f.el);
+        refresh().then(function () { f.again(); });
+        return f;
+    }
+
+    // the account box as a pop-up (the games): opts { color, note, onDone(player), name }
+    function openNameBox(opts) {
+        opts = opts || {};
+        if (box) close();
+        var f = makeForm({ color: opts.color, note: opts.note, name: opts.name, onClose: function () { close(); } });
+        var back = el('div', { 'class': 'dkn-back' }, [f.el]);
         // the game must not see the keys typed here (or the clicks)
         ['keydown', 'keyup', 'keypress'].forEach(function (t) {
             back.addEventListener(t, function (e) {
@@ -256,17 +467,16 @@
         ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'wheel'].forEach(function (t) {
             back.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'mousedown' && e.target === back) close(); });
         });
-        box = { back: back, onDone: opts.onDone };
-        draw();
+        box = { back: back, onDone: opts.onDone, form: f };
         document.body.appendChild(back);
-        setTimeout(function () { (player ? pass : name).focus(); }, 30);
-        refresh().then(function () { if (box && box.back === back) draw(); });
+        f.focus();
+        refresh().then(function () { if (box && box.back === back) f.again(); });
     }
 
     // ---------------- a name from before ----------------
     // A player who already has a DASH Parkour multiplayer name (kept on this device by the
-    // game, from before D&K usernames) is offered it, never given it without asking: the
-    // first device to set it gets it.
+    // game, from before D&K accounts) is offered it as the username of a new account, never
+    // given it without asking: the first device to make an account with it gets it.
     function oldName() {
         var n = String(store.get('dashparkour-mp-name') || '').trim();
         return n.replace(/[^A-Za-z0-9_]/g, '').length >= 3 ? n.slice(0, 20) : '';
@@ -274,7 +484,7 @@
     function nameLine() {
         if (player) return 'Playing as ' + player.name;
         var o = oldName();
-        return o ? 'Keep ' + o + ' as your D&K username?' : 'Leaderboard: set a username';
+        return o ? 'Keep ' + o + ' for your D&K account?' : 'Leaderboard: log in';
     }
 
     // ---------------- progress kept with the name ----------------
@@ -476,6 +686,7 @@
         call: call,
         refresh: refresh,
         openNameBox: openNameBox,
+        accountForm: accountForm,
         closeNameBox: close,
         boxOpen: function () { return !!box; },
         board: function (id, n) { return call('/board/' + encodeURIComponent(id) + (n ? '?n=' + n : '')); },

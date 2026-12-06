@@ -1359,7 +1359,7 @@ function drawFsButton(a) {
    ===================================================================== */
 var scene = 'title', st = 0;          // current scene and time spent in it
 var level = 1, best = parseInt(store.get('mazeman2_best', '0'), 10) || 0;
-// the best level is kept with the D&K username too, the same on every device signed in to
+// the best level is kept with the D&K account too, the same on every device signed in to
 // it (two copies: the higher one)
 var mzSync = window.DKScores && DKScores.sync ? DKScores.sync('maze', {
   read: function () { return best > 0 ? String(best) : ''; },
@@ -1801,7 +1801,7 @@ function mzDeathLine(y, a) {        // death screen (B): only when the level wou
   }
   var p = DKScores.player;
   if (p) { ui(); ctx.globalAlpha = a; txt('Level ' + death.reached + ' counted for the leaderboard', 300, y, 13, 'rgba(41,230,224,0.9)'); ctx.globalAlpha = 1; }
-  else mzLink('dead', 'Set a username to put level ' + death.reached + ' on the leaderboard', 300, y, 13, 'rgb(41,230,224)', a);
+  else mzLink('dead', 'Log in to put level ' + death.reached + ' on the leaderboard', 300, y, 13, 'rgb(41,230,224)', a);
 }
 function mzOpenBox() {
   releaseLock();
@@ -1810,7 +1810,7 @@ function mzOpenBox() {
   var f = MZ.prefetch;
   DKScores.openNameBox({
     color: 'rgb(255,84,84)',
-    note: scene === 'dead' && MZ.counted && !DKScores.player ? 'Level ' + death.reached + ' goes on the leaderboard once you have a name.' : '',
+    note: scene === 'dead' && MZ.counted && !DKScores.player ? 'Level ' + death.reached + ' goes on the leaderboard once you log in.' : '',
     onDone: function (pl) {
       if (!pl) return;
       // the games already going (and the next one, asked for ahead) count for this name

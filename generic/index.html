@@ -1351,7 +1351,7 @@ function gpOpenBox() {
     var r = GPS.result;
     DKScores.openNameBox({
         color: '#22bb33',
-        note: r && r.state === 'ok' && !r.j.counted ? 'Your ' + DKScores.time(r.j.ms) + ' on level ' + r.level + ' goes on the leaderboard once you have a name.' : ''
+        note: r && r.state === 'ok' && !r.j.counted ? 'Your ' + DKScores.time(r.j.ms) + ' on level ' + r.level + ' goes on the leaderboard once you log in.' : ''
     });
 }
 function gpLink(text) {
@@ -1374,7 +1374,7 @@ function gpWinLine() {
     if (r.state === 'wait') { el.textContent = 'Checking your time for the leaderboard...'; return; }
     var j = r.j;
     if (r.state === 'denied') { el.textContent = 'This time didn' + "'" + 't pass the leaderboard' + "'" + 's checks (' + j.why + ')'; return; }
-    if (!j.counted) { el.appendChild(gpLink('Set a username to put ' + T(j.ms) + ' on the leaderboard')); return; }
+    if (!j.counted) { el.appendChild(gpLink('Log in to put ' + T(j.ms) + ' on the leaderboard')); return; }
     if (r.claimed) el.textContent = 'Leaderboard: ' + T(j.ms) + ' counted for ' + DKScores.player.name;
     else if (j.recorded) el.textContent = 'Leaderboard: ' + T(j.ms) + ', your best on level ' + j.level + '!';
     else el.textContent = 'Leaderboard: ' + T(j.ms) + '. Your best stays ' + T(j.best);

@@ -119,6 +119,10 @@
             me: b.el.querySelector('.lb-me'),
             tables: b.el.querySelector('.lb-tables')
         };
+        // "Log in": the account box (the boards show the player once they're logged in)
+        E.me.addEventListener('click', function (e) {
+            if (e.target.closest('.lb-login') && window.DKScores && window.DKScores.openNameBox) window.DKScores.openNameBox({ color: getComputedStyle(E.me).getPropertyValue('--game-color').trim() || undefined });
+        });
         // a page turn: the board fades out, the next page fades in
         var turnTimer = 0;
         b.el.querySelectorAll('[data-step]').forEach(function (btn) {
@@ -195,7 +199,7 @@
         // the line under the title: where you are (and a time of yours waiting, or denied)
         b.drawMe = function () {
             var S = window.DKScores, p = S.player, pg = data.pg, all = data.all;
-            if (!p) { E.me.innerHTML = 'Set a username in any D&amp;K game to see yourself here.'; return; }
+            if (!p) { E.me.innerHTML = '<button type="button" class="lb-login">Log in</button> to your D&amp;K account to see yourself here.'; return; }
             var at = -1;
             for (var i = 0; i < all.length; i++) if (all[i].me) { at = i; break; }
             var h = 'You (<b>' + esc(p.name) + '</b>): ';
