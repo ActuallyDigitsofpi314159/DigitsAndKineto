@@ -473,6 +473,7 @@ const SRV = {
   act: "", aimAt: null,
   retry: 0,           // failed tries of the one on its way ("Reconnecting...")
   types: {},          // room colours, as the server shows them
+  shot: "",           // a shot waiting for the steps before it to be checked
   queue: [],          // steps taken here, still to be checked ("l", "r", "u", "d"), in order
   at: null,           // where the server has the player
   carry: null, after: "", // where a bat drops you, and what's there
@@ -510,7 +511,7 @@ function srvApplyStart() {
   SRV.run = j.run;
   if (j.token) SRV.token = j.token;
   SRV.round = j.round; SRV.seq = j.seq; SRV.streak = j.streak;
-  SRV.busy = false; SRV.retry = 0; SRV.carry = null; SRV.after = ""; SRV.drop = []; SRV.queue = []; SRV.recorded = false;
+  SRV.busy = false; SRV.retry = 0; SRV.carry = null; SRV.after = ""; SRV.drop = []; SRV.queue = []; SRV.shot = ""; SRV.recorded = false;
   if (j.streak !== winStreak) winStreak = j.streak; // (the server's count is the one that shows)
   // only what can be seen: the Wumpi stay off the map (until shot), pitfalls and bats unknown
   N = j.n;
@@ -568,7 +569,7 @@ function srvAnswer(j, resync) {
   if (did.carried && did.carried.length && d && !resync) {
     // the bat flies off with you first: you're in its room (in its colour) until it lands
     // (the steps taken after it don't count)
-    SRV.queue = [];
+    SRV.queue = []; SRV.shot = "";
     srvView(j, did.carried);
     const room = did.bat ? [did.bat[0], did.bat[1]] : srvMoved(wasAt, d);
     if (did.bat) SRV.types[did.bat[0] + "," + did.bat[1]] = did.bat[2];
@@ -591,6 +592,7 @@ function srvAnswer(j, resync) {
   if (did.over || resync) {
     // (it ended here, or the server had another place: there, and the steps after it go)
     SRV.queue = [];
+    if (did.over) SRV.shot = "";
     playerLocX = j.pos[0]; playerLocY = j.pos[1];
     srvOver(did.over);
     return;
@@ -1597,12 +1599,15 @@ function sceneGame() {
       arrowResolved = false; hitIndex = wumpusAt(tx, ty);
       if (SRV.on) { hitIndex = -2; SRV.aimAt = [tx, ty]; srvAct("s", dir[0]); } // (-2: the server's answer is on its way)
     };
-    if (SRV.on && (SRV.busy || SRV.queue.length)) { /* a step is still being checked */ }
-    else if (keys[UP] || dirPressed === UP) fire("up", playerLocX, playerLocY - 1);
-    else if (keys[DOWN] || dirPressed === DOWN) fire("down", playerLocX, playerLocY + 1);
-    else if (keys[LEFT] || dirPressed === LEFT) fire("left", playerLocX - 1, playerLocY);
-    else if (keys[RIGHT] || dirPressed === RIGHT) fire("right", playerLocX + 1, playerLocY);
-  }
+    const want = keys[UP] || dirPressed === UP ? "up" : keys[DOWN] || dirPressed === DOWN ? "down" :
+      keys[LEFT] || dirPressed === LEFT ? "left" : keys[RIGHT] || dirPressed === RIGHT ? "right" : "";
+    if (want) SRV.shot = want;
+    // (a step still being checked by the server: the shot goes the moment it's done)
+    if (SRV.shot && !(SRV.on && (SRV.busy || SRV.queue.length))) {
+      const d = SRV.shot; SRV.shot = "";
+      fire(d, playerLocX + (d === "left" ? -1 : d === "right" ? 1 : 0), playerLocY + (d === "up" ? -1 : d === "down" ? 1 : 0));
+    }
+  } else SRV.shot = "";
 
   dirPressed = 0;
   haveStepped = false;
