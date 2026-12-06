@@ -44,6 +44,8 @@
 }
 .lb-me:empty { display: none; }
 .lb-me b { color: #fff; }
+.lb-me .lb-login { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: #fff; text-decoration: underline; cursor: pointer; }
+.lb-me .lb-login:hover { color: var(--game-color, #fff); }
 .lb-me .lb-more { display: block; margin-top: 4px; font-size: 0.85rem; }
 .lb-tag {
     display: inline-block;

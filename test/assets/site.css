@@ -173,7 +173,8 @@ button { font: inherit; }
 .slant-btn {
     --skew: -18deg;
     position: relative;
-    flex: 1 1 0;
+    /* (sized to its label, so five fit: a long one like "DK Converter" gets more room) */
+    flex: 1 1 auto;
     min-width: 0;
     max-width: 210px;
     height: 52px;
@@ -286,6 +287,12 @@ button { font: inherit; }
     40% { transform: skewX(var(--skew)) translateX(6px); }
     60% { transform: skewX(var(--skew)) translateX(-4px); }
     80% { transform: skewX(var(--skew)) translateX(2px); }
+}
+
+/* Laptop widths: five buttons beside the logo need a little less room each */
+@media (min-width: 721px) and (max-width: 1180px) {
+    .scene-nav { gap: 10px; }
+    .slant-btn { padding: 0 16px; font-size: 0.95rem; }
 }
 
 /* Small slanted button variant (used inside pages). */

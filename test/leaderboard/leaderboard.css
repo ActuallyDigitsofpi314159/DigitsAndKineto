@@ -113,8 +113,7 @@
 /* another game: the panel fades out, then the new one in */
 .lb-panel > * { transition: opacity 0.16s ease; }
 .lb-panel.is-fading > * { opacity: 0; }
-.lb-panel { transition: border-color 0.3s ease; }
-@media (prefers-reduced-motion: reduce) { .lb-panel > *, .lb-panel { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lb-panel > * { transition: none; } }
 
 /* ---- the open game's panel, outlined in its colour ---- */
 .lb-panel {
@@ -125,7 +124,9 @@
     grid-template-columns: 300px minmax(0, 1fr);
     gap: 40px;
     padding: 34px;
-    border: 2px solid var(--game-color);
+    /* (the edge: the new game's colour at once, with its tab; the insides keep the old
+       game's colour while they fade out) */
+    border: 2px solid var(--edge, var(--game-color));
     border-radius: 18px;
     background: rgba(16, 19, 31, 0.92);
 }
@@ -137,9 +138,19 @@
     border-radius: 14px;
     border: 2.5px solid rgba(255, 255, 255, 0.85);
     overflow: hidden;
+    background: #0d1020;
     box-shadow: 8px -8px 0 #05060b, 0 14px 34px rgba(0, 0, 0, 0.45);
+    transition: transform 0.4s var(--ease-spring), box-shadow 0.4s var(--ease-out), border-color 0.3s ease;
 }
-.lb-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lb-cover img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease-out); }
+/* (as the covers on the home page) */
+.lb-cover:hover {
+    transform: translateY(-6px) rotate(-1.5deg);
+    border-color: #fff;
+    box-shadow: 0 0 0 3px var(--game-color), 12px -12px 0 #05060b, 0 22px 44px rgba(0, 0, 0, 0.55);
+}
+.lb-cover:hover img { transform: scale(1.08); }
+.lb-cover:active { transform: scale(0.97); transition-duration: 0.1s; }
 .lb-play { display: flex; align-items: flex-start; gap: 6px; margin-top: 14px; text-decoration: none; }
 .lb-play .word {
     font-family: var(--font-display);

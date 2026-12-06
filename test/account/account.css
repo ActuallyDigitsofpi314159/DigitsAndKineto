@@ -1,0 +1,49 @@
+/* ==========================================================================
+   ACCOUNT PAGE: the account box (assets/dk-scores.js draws it) and "We're
+   working on it"; with ?reset=ID, a password reset request for Digits and Kineto
+   ========================================================================== */
+.acct {
+    width: min(420px, 100%);
+    margin: 10px auto 0;
+}
+.acct-wait { text-align: center; color: var(--text-2); }
+.acct-soon {
+    width: min(420px, 100%);
+    margin: 26px auto 0;
+    padding: 16px 20px;
+    border-radius: 14px;
+    border: 1.5px dashed var(--border-strong);
+    color: var(--text-2);
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+/* ---- a password reset request (Digits and Kineto) ---- */
+.acct-review {
+    padding: 20px 20px 16px;
+    border-radius: 14px;
+    border: 3px solid #e0e0e0;
+    background: #10121c;
+    color: #f2f3f7;
+}
+.acct-review h2 { margin: 0 0 6px; font: 700 20px "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif; color: #fff; }
+.acct-review p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: #b9bdcc; }
+.acct-review .acct-line { color: #fff; font-weight: 600; }
+.acct-review dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 6px; font-size: 13px; }
+.acct-review dt { color: #8d92a8; }
+.acct-review dd { margin: 0; color: #d7d9e2; }
+.acct-review label { display: block; font-size: 12px; font-weight: 600; margin: 10px 0 4px; color: #d7d9e2; }
+.acct-review input { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #3a3f55; background: #0a0b12; color: #fff; font: inherit; font-size: 15px; }
+.acct-review input:focus { outline: 2px solid #e0e0e0; outline-offset: 1px; }
+@media (pointer: coarse) { .acct-review input { font-size: 16px; } }
+.acct-review .acct-row { display: flex; gap: 8px; margin-top: 14px; }
+.acct-review button { flex: 1; padding: 9px 10px; border-radius: 8px; border: 0; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.acct-review button:disabled { opacity: 0.6; cursor: default; }
+.acct-review .acct-go { background: #e0e0e0; color: #0a0b12; }
+.acct-review .acct-yes { background: #3fbf5f; color: #06120a; }
+.acct-review .acct-no { background: #e0524f; color: #160505; }
+.acct-review .acct-err { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: #ff8a7a; }
+.acct-review .acct-ok { color: #8be59a; }
+.acct-review a { color: #b9bdcc; font-size: 12px; }

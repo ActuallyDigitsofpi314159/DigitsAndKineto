@@ -710,7 +710,8 @@ scene.add(player);
 var platforms = [];
 var decorations = []; // non-solid items like text
 var lavaMaterials = []; // lava materials for animated color later
-var playerOnPlatform = null; // platform the player was standing on last frame
+var playerOnPlatform = null; // the platform the player stands on (it carries them)
+var standAge = 0;            // seconds since the player last touched its top
 var lavaBaseColor = new THREE.Color(0xff5500);
 var lavaTargetColor = new THREE.Color(0xff0000);
 
@@ -1352,7 +1353,7 @@ function gpOpenBox() {
     var r = GPS.result;
     DKScores.openNameBox({
         color: '#22bb33',
-        note: r && r.state === 'ok' && !r.j.counted ? 'Your ' + DKScores.time(r.j.ms) + ' on level ' + r.level + ' goes on the leaderboard once you have a name.' : ''
+        note: r && r.state === 'ok' && !r.j.counted ? 'Your ' + DKScores.time(r.j.ms) + ' on level ' + r.level + ' goes on the leaderboard once you log in.' : ''
     });
 }
 function gpLink(text) {
@@ -1375,7 +1376,7 @@ function gpWinLine() {
     if (r.state === 'wait') { el.textContent = 'Checking your time for the leaderboard...'; return; }
     var j = r.j;
     if (r.state === 'denied') { el.textContent = 'This time didn' + "'" + 't pass the leaderboard' + "'" + 's checks (' + j.why + ')'; return; }
-    if (!j.counted) { el.appendChild(gpLink('Set a username to put ' + T(j.ms) + ' on the leaderboard')); return; }
+    if (!j.counted) { el.appendChild(gpLink('Log in to put ' + T(j.ms) + ' on the leaderboard')); return; }
     if (r.claimed) el.textContent = 'Leaderboard: ' + T(j.ms) + ' counted for ' + DKScores.player.name;
     else if (j.recorded) el.textContent = 'Leaderboard: ' + T(j.ms) + ', your best on level ' + j.level + '!';
     else el.textContent = 'Leaderboard: ' + T(j.ms) + '. Your best stays ' + T(j.best);
@@ -2012,10 +2013,12 @@ function animate(){
             }
         }
 
-        // If player was standing on a platform last frame, move player with platform transform
+        // The player standing on a platform moves with it. (Kept for a moment after the last
+        // touch: on a fast screen gravity doesn't press the player into the top every frame,
+        // and on the frames it didn't the platform used to slide away underneath.)
         for(var pi=0; pi<platforms.length; pi++){
             var p = platforms[pi];
-            if(!p.playerStanding) continue;
+            if(p !== playerOnPlatform) continue;
             // only move if player is near the top surface
             var topY = p.mesh.position.y + p.halfY;
             var dx = Math.abs(player.position.x - p.mesh.position.x);
@@ -2152,6 +2155,12 @@ function animate(){
     
         // mark which platform the player is standing on
         for(var pi=0; pi<platforms.length; pi++) platforms[pi].playerStanding = (platforms[pi] === landedPlatform);
+        if(landedPlatform){ playerOnPlatform = landedPlatform; standAge = 0; }
+        else {
+            standAge += delta;
+            // (left it: jumped, walked off or fell)
+            if(standAge > 0.12 || velocityY > 0.5) playerOnPlatform = null;
+        }
         
         if(grounded && !wasGrounded && landImpact > 4 && !trampolineHit) DKAudio.sfx('land', Math.min(1, landImpact / 20));
         wasGrounded = grounded;
@@ -2162,6 +2171,7 @@ function animate(){
             if(landedPlatform){
                 landedPlatform.playerStanding = false;
             }
+            playerOnPlatform = null;
             grounded = false;
         }
         
