@@ -1,0 +1,773 @@
+/* ==========================================================================
+   ADMIN PAGE (digitsandkineto.com/admin): Digits and Kineto, and the helpers they
+   appoint, signed in to their D&K accounts (no admin keys).
+
+   Everyone here (Digitsofpi, Kineto and the helpers):
+     Runs       the runs waiting for review, by game (the game with the most first,
+                each game's oldest run first): watch the run right here (DASH Parkour
+                plays it inside the page), then Approve or Deny
+     Online     the party server's status and every party with its players: Kick
+   Digitsofpi and Kineto only:
+     Players    find an account: ban, helper, hide, rename, erase its DASH runs; the
+                banned usernames (unban)
+     Helpers    appoint a helper (a username), or take it away
+     Resets     password reset requests: approve or deny
+     Scores     the scores server: counts, DASH's hidden minimums, a board (remove a
+                score), and wiping every board
+     Pi         the Pi's commands (dash-party status, update, restart, log...)
+     Relay      the Cloudflare relay: usage, and setting it up
+
+   ?run=ID     opens that run (the link in the phone notice)
+   ?reset=ID   opens the Resets tab with that request
+   Everything is checked on the Pi: this page only shows what the account may do.
+   (Testing on this computer: localStorage "dk.party.api" = "http://127.0.0.1:8787")
+   ========================================================================== */
+(function () {
+    'use strict';
+
+    var host = document.getElementById('adm');
+    var S = window.DKScores;
+    if (!S || !S.call) {
+        host.innerHTML = '<p class="adm-wait">The D&amp;K accounts can&rsquo;t be reached right now.</p>';
+        return;
+    }
+    var PARTY = 'https://party.digitsandkineto.com';
+    try { PARTY = localStorage.getItem('dk.party.api') || PARTY; } catch (e) {}
+    var qs = new URLSearchParams(location.search);
+    var want = { run: qs.get('run') || '', reset: qs.get('reset') || '' };
+
+    var me = null;       // { name, role }
+    var tab = '';
+    var timers = [];
+
+    // ---------------- little helpers ----------------
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function el(tag, cls, html) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (html != null) e.innerHTML = html;
+        return e;
+    }
+    function ago(t) {
+        var s = Math.max(0, (Date.now() - t) / 1000);
+        if (s < 60) return 'just now';
+        if (s < 3600) return Math.floor(s / 60) + ' min ago';
+        if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+        return Math.floor(s / 86400) + ' d ago';
+    }
+    function when(t) {
+        return t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '?';
+    }
+    function day(t) {
+        return t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '?';
+    }
+    function dur(s) {
+        s = Math.round(s || 0);
+        var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+        return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm';
+    }
+    function key() {
+        try { return localStorage.getItem('dk.scores.key') || ''; } catch (e) { return ''; }
+    }
+    // the scores server's admin commands (as the signed-in account)
+    function adm(path, body) {
+        return S.call('/admin' + path, body || {});
+    }
+    // the party server (the account's key goes with it)
+    function party(path, body, timeout) {
+        var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = ctl && setTimeout(function () { ctl.abort(); }, timeout || 10000);
+        return fetch(PARTY + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({ key: key() }, body || {})),
+            cache: 'no-store',
+            signal: ctl ? ctl.signal : undefined
+        }).then(function (r) {
+            if (timer) clearTimeout(timer);
+            return r.json().catch(function () { return {}; }).then(function (j) {
+                if (!r.ok) throw { code: r.status, error: j.error || 'The party server said ' + r.status + '.', data: j };
+                return j;
+            });
+        }, function () {
+            if (timer) clearTimeout(timer);
+            throw { code: 0, error: 'Can’t reach the party server.' };
+        });
+    }
+    function errText(e) {
+        return (e && e.error) || 'That didn’t work.';
+    }
+    // a button that asks once more before it does something ("Ban: sure?")
+    function sureButton(label, cls, go) {
+        var b = el('button', 'adm-btn ' + (cls || ''), esc(label));
+        b.type = 'button';
+        var armed = false, t = 0;
+        b.onclick = function () {
+            if (!armed) {
+                armed = true;
+                b.textContent = label + ': sure?';
+                b.classList.add('armed');
+                clearTimeout(t);
+                t = setTimeout(function () { armed = false; b.textContent = label; b.classList.remove('armed'); }, 4000);
+                return;
+            }
+            clearTimeout(t);
+            armed = false;
+            b.classList.remove('armed');
+            b.textContent = label;
+            go(b);
+        };
+        return b;
+    }
+    function button(label, cls, go) {
+        var b = el('button', 'adm-btn ' + (cls || ''), esc(label));
+        b.type = 'button';
+        b.onclick = function () { go(b); };
+        return b;
+    }
+    function note(box, text, bad) {
+        var n = box.querySelector('.adm-note') || box.appendChild(el('p', 'adm-note'));
+        n.textContent = text;
+        n.classList.toggle('bad', !!bad);
+    }
+    function stopTimers() {
+        timers.forEach(function (t) { clearInterval(t); clearTimeout(t); });
+        timers = [];
+    }
+
+    // ---------------- signing in ----------------
+    function start() {
+        stopTimers();
+        host.innerHTML = '<p class="adm-wait">Checking your account&hellip;</p>';
+        if (!S.player) return signIn('');
+        adm('/me').then(function (j) {
+            if (!j.player) return signIn('');
+            if (!j.role) return signIn('This page is for Digits, Kineto and their helpers. ' + esc(j.player.name) + ' isn’t one of them.');
+            me = { name: j.player.name, role: j.role };
+            dash();
+        }, function (e) {
+            host.innerHTML = '<p class="adm-wait">' + esc(errText(e)) + '</p>';
+            var again = button('Try again', '', start);
+            host.appendChild(again);
+        });
+    }
+    function signIn(why) {
+        me = null;
+        host.innerHTML = '';
+        var w = el('div', 'adm-signin');
+        w.appendChild(el('p', 'adm-lead', why || 'Sign in with your D&amp;K account: Digitsofpi, Kineto or a helper.'));
+        var box = el('div', 'adm-acct');
+        w.appendChild(box);
+        host.appendChild(w);
+        S.accountForm(box);
+    }
+    var lastName = S.player ? S.player.name + '|' + (S.player.role || '') : '';
+    S.on(function (p) {
+        var n = p ? p.name + '|' + (p.role || '') : '';
+        if (n === lastName) return;
+        lastName = n;
+        start();
+    });
+
+    // ---------------- the dashboard ----------------
+    var TABS = [
+        ['runs', 'Runs', ''],
+        ['online', 'Online', ''],
+        ['players', 'Players', 'dev'],
+        ['helpers', 'Helpers', 'dev'],
+        ['resets', 'Resets', 'dev'],
+        ['scores', 'Scores', 'dev'],
+        ['pi', 'Pi', 'dev'],
+        ['relay', 'Relay', 'dev']
+    ];
+    var bar, pane;
+    function dash() {
+        host.innerHTML = '';
+        var top = el('div', 'adm-top');
+        top.appendChild(el('div', 'adm-who', 'Signed in as <b>' + esc(me.name) + '</b>' + (me.role === 'helper' ? ' <span class="adm-tag helper">helper</span>' : ' <span class="adm-tag dev">developer</span>')));
+        var out = button('Sign out', 'ghost', function () {
+            S.call('/signout', {}).catch(function () {}).then(function () {
+                try { localStorage.removeItem('dk.scores.key'); localStorage.removeItem('dk.scores.me'); } catch (e) {}
+                location.reload();
+            });
+        });
+        top.appendChild(out);
+        host.appendChild(top);
+        bar = el('nav', 'adm-tabs');
+        bar.setAttribute('role', 'tablist');
+        TABS.forEach(function (t) {
+            if (t[2] === 'dev' && me.role !== 'dev') return;
+            var b = el('button', 'adm-tab', esc(t[1]));
+            b.type = 'button';
+            b.dataset.tab = t[0];
+            b.setAttribute('role', 'tab');
+            b.onclick = function () { show(t[0]); };
+            bar.appendChild(b);
+        });
+        host.appendChild(bar);
+        pane = el('div', 'adm-pane');
+        host.appendChild(pane);
+        show(want.reset && me.role === 'dev' ? 'resets' : 'runs');
+    }
+    function show(name) {
+        stopTimers();
+        tab = name;
+        [].forEach.call(bar.children, function (b) {
+            var on = b.dataset.tab === name;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        pane.innerHTML = '';
+        ({ runs: runsTab, online: onlineTab, players: playersTab, helpers: helpersTab, resets: resetsTab, scores: scoresTab, pi: piTab, relay: relayTab })[name]();
+    }
+
+    // ---------------- Runs: watch, approve, deny ----------------
+    var R = { games: [], sel: '', busy: false };
+    function runsTab() {
+        var wrap = el('div', 'adm-runs');
+        var list = el('div', 'adm-runlist');
+        var view = el('div', 'adm-runview');
+        wrap.appendChild(list);
+        wrap.appendChild(view);
+        pane.appendChild(wrap);
+        R.list = list;
+        R.view = view;
+        if (want.run) { R.sel = want.run; want.run = ''; }
+        loadRuns(true);
+        timers.push(setInterval(function () { if (tab === 'runs' && !document.hidden) loadRuns(false); }, 60000));
+    }
+    function allRuns() {
+        var a = [];
+        R.games.forEach(function (g) { g.runs.forEach(function (r) { r.game = g.game; a.push(r); }); });
+        return a;
+    }
+    function loadRuns(first) {
+        adm('/pending').then(function (j) {
+            R.games = j.games || [];
+            drawRunList();
+            var all = allRuns();
+            var has = all.some(function (r) { return r.id === R.sel; });
+            if (!has && R.sel && first) {
+                // (a link to a run that isn't waiting any more)
+                R.view.innerHTML = '';
+                R.view.appendChild(el('p', 'adm-empty', 'That run has been dealt with already (or is too old).'));
+                R.sel = '';
+            } else if (!has && all.length) {
+                openRun(all[0].id);
+            } else if (has && first) {
+                openRun(R.sel);
+            } else if (!all.length) {
+                R.sel = '';
+                R.view.innerHTML = '';
+                R.view.appendChild(el('p', 'adm-empty', 'Nothing to review right now.'));
+            }
+        }, function (e) {
+            R.list.innerHTML = '';
+            R.list.appendChild(el('p', 'adm-note bad', esc(errText(e))));
+        });
+    }
+    function drawRunList() {
+        var L = R.list;
+        L.innerHTML = '';
+        var n = allRuns().length;
+        L.appendChild(el('p', 'adm-count', n ? n + ' run' + (n === 1 ? '' : 's') + ' waiting' : 'No runs waiting'));
+        R.games.forEach(function (g) {
+            var sec = el('section', 'adm-game');
+            sec.appendChild(el('h2', '', esc(g.game) + ' <span>' + g.runs.length + '</span>'));
+            g.runs.forEach(function (r) {
+                var b = el('button', 'adm-run' + (r.id === R.sel ? ' on' : ''));
+                b.type = 'button';
+                b.dataset.id = r.id;
+                var flags = '';
+                if (r.under) flags += '<i class="f-under">under its minimum</i>';
+                if (!r.won) flags += '<i class="f-won">hasn’t beaten DASH yet</i>';
+                b.innerHTML = '<b>' + esc(r.what) + '</b> <span class="t">' + esc(S.time(r.ms)) + '</span><br><span class="n">' + esc(r.name) + '</span> <span class="a">' + esc(ago(r.at)) + '</span>' + (flags ? '<br>' + flags : '');
+                b.onclick = function () { openRun(r.id); };
+                sec.appendChild(b);
+            });
+            L.appendChild(sec);
+        });
+    }
+    function openRun(id) {
+        R.sel = id;
+        [].forEach.call(R.list.querySelectorAll('.adm-run'), function (b) { b.classList.toggle('on', b.dataset.id === id); });
+        var V = R.view;
+        V.innerHTML = '<p class="adm-wait">Getting the run&hellip;</p>';
+        var run = allRuns().filter(function (r) { return r.id === id; })[0];
+        adm('/run', { id: id, nodata: true }).then(function (v) {
+            if (R.sel !== id) return;
+            drawRun(v, run);
+        }, function (e) {
+            if (R.sel !== id) return;
+            V.innerHTML = '';
+            V.appendChild(el('p', 'adm-note bad', esc(errText(e))));
+            if (e && e.data && e.data.gone) loadRuns(false);
+        });
+    }
+    function drawRun(v, run) {
+        var V = R.view;
+        V.innerHTML = '';
+        var head = el('div', 'adm-runhead');
+        var place = 1;
+        (v.top || []).forEach(function (t) { if (t.name !== v.name && t.s < v.ms) place++; });
+        var bits = [S.time(v.ms) + (v.gt ? ' (their game said ' + gameClock(v.gt) + ')' : ''), 'would be #' + place];
+        if (v.best) bits.push('their best on the board: ' + S.time(v.best));
+        if (v.mode && v.mode !== 'solo') bits.push('multiplayer ' + v.mode);
+        head.appendChild(el('h2', '', esc(v.what || v.board) + ' by ' + esc(v.name || '?')));
+        head.appendChild(el('p', 'adm-runinfo', esc(bits.join(' · ')) + '<br>Sent ' + esc(when(v.at))));
+        var warn = [];
+        if (v.under) warn.push('FASTER THAN THE LEVEL’S MINIMUM' + (v.min ? ' (' + S.time(v.min) + ')' : '') + '!');
+        else if (v.first && v.min) warn.push('Would be #1. The level’s minimum: ' + S.time(v.min));
+        else if (v.first && me.role === 'dev') warn.push('Would be #1. The level has no minimum yet.');
+        else if (v.first) warn.push('Would be #1.');
+        if (!v.won) warn.push('They haven’t beaten the game yet: their times show once they do.');
+        if (warn.length) head.appendChild(el('p', 'adm-warn', warn.map(esc).join('<br>')));
+        V.appendChild(head);
+        var act = el('div', 'adm-act');
+        var msg = el('p', 'adm-note');
+        head.appendChild(act);
+        head.appendChild(msg);
+        // the run itself: DASH Parkour plays it (the speed slider is on its bar)
+        if (/^dash-/.test(v.board)) {
+            var fr = el('div', 'adm-frame');
+            var ifr = document.createElement('iframe');
+            ifr.title = 'The run, played back in DASH Parkour';
+            ifr.allow = 'autoplay; fullscreen';
+            ifr.src = '../dash-parkour/?review=' + encodeURIComponent(v.id) + '&embed=1';
+            fr.appendChild(ifr);
+            V.appendChild(fr);
+            V.appendChild(el('p', 'adm-tip', 'Click the game once to start. Space: play or pause. Left and right: 2 seconds back or on. The slider on the bar sets the speed (0.25x to 6x).'));
+        } else {
+            V.appendChild(el('p', 'adm-empty', 'There’s no replay for this game.'));
+        }
+        var decide = function (ok) {
+            return function (b) {
+                if (R.busy) return;
+                R.busy = true;
+                b.disabled = true;
+                msg.textContent = 'Sending…';
+                S.call('/dash/review', { id: v.id, ok: ok }).then(function (j) {
+                    R.busy = false;
+                    msg.textContent = j.done === 'approved' ? (j.recorded ? 'Approved: it’s on the board now.' : 'Approved (they already have a better time on the board).') : j.done === 'denied' ? 'Denied: they’ll see this time was denied (for a day).' : 'That player isn’t there any more.';
+                    next(v.id);
+                }, function (e) {
+                    R.busy = false;
+                    b.disabled = false;
+                    msg.textContent = errText(e);
+                    msg.classList.add('bad');
+                    if (e && e.data && e.data.gone) next(v.id);
+                });
+            };
+        };
+        act.appendChild(sureButton('Approve', 'ok', decide(true)));
+        act.appendChild(sureButton('Deny', 'no', decide(false)));
+    }
+    // the next run to watch: the next one of the same game (or the first of all)
+    function next(doneId) {
+        var all = allRuns();
+        var i = -1;
+        all.forEach(function (r, k) { if (r.id === doneId) i = k; });
+        var cur = all[i];
+        var rest = all.filter(function (r) { return r.id !== doneId; });
+        var same = cur ? rest.filter(function (r) { return r.game === cur.game; }) : [];
+        var pick = same[0] || rest[0];
+        R.games.forEach(function (g) { g.runs = g.runs.filter(function (r) { return r.id !== doneId; }); });
+        R.games = R.games.filter(function (g) { return g.runs.length; });
+        setTimeout(function () {
+            if (tab !== 'runs') return;
+            R.sel = pick ? pick.id : '';
+            drawRunList();
+            if (pick) openRun(pick.id);
+            else { R.view.innerHTML = ''; R.view.appendChild(el('p', 'adm-empty', 'All done: nothing else to review.')); }
+            loadRuns(false);
+        }, 1400);
+    }
+    function gameClock(frames) {
+        // DASH's own clock: 60 frames a second
+        var s = frames / 60, m = Math.floor(s / 60);
+        s -= m * 60;
+        return (m ? m + ':' + (s < 10 ? '0' : '') : '') + s.toFixed(2) + (m ? '' : 's');
+    }
+
+    // ---------------- Online: the party server, parties, kick ----------------
+    function onlineTab() {
+        var box = el('div', 'adm-box');
+        pane.appendChild(box);
+        var stat = el('div', 'adm-stats');
+        var list = el('div', 'adm-parties');
+        box.appendChild(stat);
+        box.appendChild(list);
+        var load = function () {
+            party('/api/staff').then(function (j) {
+                var s = j.status || {};
+                stat.innerHTML = '';
+                [['Players online', s.online], ['In parties', s.inParties], ['Parties open', s.parties], ['Playing', s.playing], ['Parties since start', s.made], ['Server up', dur(s.up)], ['Pi up', dur(s.piUp)], ['Pi load', s.load || '?'], ['Server memory', (s.mem || '?') + ' MB']].forEach(function (r) {
+                    stat.appendChild(el('div', 'adm-stat', '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>'));
+                });
+                if (s.maint) stat.appendChild(el('p', 'adm-warn', 'Maintenance: ' + esc(s.maint)));
+                list.innerHTML = '';
+                if (!(j.parties || []).length) list.appendChild(el('p', 'adm-empty', 'No parties open.'));
+                (j.parties || []).forEach(function (p) {
+                    var card = el('div', 'adm-party');
+                    card.appendChild(el('h3', '', esc(p.name) + ' <span>' + p.n + '/' + p.max + (p.priv ? ' · private' : '') + (p.playing ? ' · playing' : '') + '</span>'));
+                    var ul = el('ul');
+                    p.players.forEach(function (pl) {
+                        var li = el('li', '', esc(pl.name) + (pl.host ? ' <i>host</i>' : '') + (pl.admin ? ' <i class="dev">developer</i>' : '') + (pl.helper ? ' <i class="helper">helper</i>' : ''));
+                        if (!pl.admin) {
+                            li.appendChild(sureButton('Kick', 'no small', function (b) {
+                                b.disabled = true;
+                                party('/api/admin', { action: 'kick', party: p.id, name: pl.name }).then(function (r) {
+                                    note(box, r.text || 'Kicked.');
+                                    setTimeout(load, 1500);
+                                }, function (e) {
+                                    b.disabled = false;
+                                    note(box, errText(e), true);
+                                });
+                            }));
+                        }
+                        ul.appendChild(li);
+                    });
+                    card.appendChild(ul);
+                    list.appendChild(card);
+                });
+            }, function (e) {
+                stat.innerHTML = '';
+                stat.appendChild(el('p', 'adm-note bad', esc(errText(e))));
+            });
+        };
+        load();
+        timers.push(setInterval(function () { if (tab === 'online' && !document.hidden) load(); }, 15000));
+    }
+
+    // ---------------- Players (Digitsofpi and Kineto) ----------------
+    function playersTab() {
+        var box = el('div', 'adm-box');
+        pane.appendChild(box);
+        var f = el('form', 'adm-row', '<input id="adm-q" type="search" placeholder="Find a username (or leave empty for the newest)" autocomplete="off" spellcheck="false"><button class="adm-btn" type="submit">Find</button>');
+        box.appendChild(f);
+        var table = el('div', 'adm-table');
+        box.appendChild(table);
+        var bannedBox = el('div', 'adm-sub');
+        box.appendChild(bannedBox);
+        var find = function () {
+            var q = f.querySelector('input').value.trim();
+            adm('/players', { q: q }).then(function (j) {
+                var rows = (j.players || []).slice().sort(function (a, b) { return b.at - a.at; }).slice(0, 60);
+                table.innerHTML = '';
+                if (!rows.length) { table.appendChild(el('p', 'adm-empty', 'Nobody found.')); return; }
+                rows.forEach(function (p) { table.appendChild(playerRow(p, box, find)); });
+            }, function (e) { note(box, errText(e), true); });
+        };
+        f.onsubmit = function (e) { e.preventDefault(); find(); };
+        find();
+        var banned = function () {
+            adm('/banned').then(function (j) {
+                bannedBox.innerHTML = '<h2>Banned usernames</h2>';
+                var b = j.banned || [];
+                if (!b.length) { bannedBox.appendChild(el('p', 'adm-empty', 'None.')); return; }
+                b.forEach(function (x) {
+                    var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>' + esc(day(x.at)) + (x.by ? ' by ' + esc(x.by) : '') + '</span>');
+                    row.appendChild(sureButton('Unban', '', function () {
+                        adm('/unban', { name: x.name }).then(function () { note(box, x.name + ' can be used as a username again.'); banned(); }, function (e) { note(box, errText(e), true); });
+                    }));
+                    bannedBox.appendChild(row);
+                });
+            }, function () {});
+        };
+        banned();
+        box.reloadBanned = banned;
+    }
+    function playerRow(p, box, reload) {
+        var row = el('div', 'adm-player');
+        var tag = p.role === 'dev' ? ' <span class="adm-tag dev">developer</span>' : p.role === 'helper' ? ' <span class="adm-tag helper">helper</span>' : '';
+        row.appendChild(el('div', 'adm-pname', '<b>' + esc(p.name) + '</b>' + tag + (p.hide ? ' <span class="adm-tag">hidden</span>' : '') + '<br><span>joined ' + esc(day(p.at)) + ' · ' + p.devices + ' device' + (p.devices === 1 ? '' : 's') + (p.won ? ' · beat DASH' : '') + '</span>'));
+        var act = el('div', 'adm-pact');
+        var done = function (text) { return function () { note(box, text); reload(); }; };
+        var bad = function (e) { note(box, errText(e), true); };
+        if (p.role !== 'dev') {
+            act.appendChild(sureButton(p.role === 'helper' ? 'Remove helper' : 'Make helper', '', function () {
+                adm('/helper', { name: p.name, on: p.role !== 'helper' }).then(function (j) { note(box, j.text); reload(); }, bad);
+            }));
+            act.appendChild(sureButton(p.hide ? 'Show on boards' : 'Hide from boards', '', function () {
+                adm('/hide', { name: p.name, on: !p.hide }).then(done(p.hide ? p.name + ' shows on the boards again.' : p.name + ' is hidden from the boards.'), bad);
+            }));
+            act.appendChild(button('Rename', '', function () {
+                var to = prompt('A new username for ' + p.name + ' (3 to 16 letters, numbers or _):', p.name);
+                if (!to || to === p.name) return;
+                adm('/rename', { name: p.name, to: to.trim() }).then(done(p.name + ' is ' + to.trim() + ' now.'), bad);
+            }));
+            act.appendChild(sureButton('Erase DASH runs', '', function () {
+                adm('/erase', { name: p.name }).then(function (j) { note(box, 'Erased ' + j.n + ' DASH time' + (j.n === 1 ? '' : 's') + ' of ' + p.name + '.'); reload(); }, bad);
+            }));
+            act.appendChild(sureButton('Ban', 'no', function () {
+                adm('/ban', { name: p.name }).then(function () {
+                    note(box, 'Banned ' + p.name + ': the account and all its times are gone, and nobody can use that username again.');
+                    reload();
+                    if (box.reloadBanned) box.reloadBanned();
+                }, bad);
+            }));
+        }
+        row.appendChild(act);
+        return row;
+    }
+
+    // ---------------- Helpers (Digitsofpi and Kineto) ----------------
+    function helpersTab() {
+        var box = el('div', 'adm-box');
+        pane.appendChild(box);
+        box.appendChild(el('p', 'adm-lead', 'Helpers can watch runs and approve or deny them, and kick players (here on the Online tab, or with /kick in DASH Parkour, where their name shows ADMIN). They can&rsquo;t ban, and they don&rsquo;t get the developer tools.'));
+        var f = el('form', 'adm-row', '<input type="text" placeholder="Appoint a helper: their username" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="adm-btn ok" type="submit">Appoint</button>');
+        box.appendChild(f);
+        var list = el('div', 'adm-sub');
+        box.appendChild(list);
+        var load = function () {
+            adm('/helpers').then(function (j) {
+                list.innerHTML = '<h2>Helpers</h2>';
+                var h = j.helpers || [];
+                if (!h.length) { list.appendChild(el('p', 'adm-empty', 'No helpers yet.')); return; }
+                h.forEach(function (x) {
+                    var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>since ' + esc(day(x.since)) + '</span>');
+                    row.appendChild(sureButton('Remove', 'no', function () {
+                        adm('/helper', { name: x.name, on: false }).then(function (r) { note(box, r.text); load(); }, function (e) { note(box, errText(e), true); });
+                    }));
+                    list.appendChild(row);
+                });
+            }, function (e) { note(box, errText(e), true); });
+        };
+        f.onsubmit = function (e) {
+            e.preventDefault();
+            var n = f.querySelector('input').value.trim();
+            if (!n) return;
+            adm('/helper', { name: n, on: true }).then(function (r) { note(box, r.text); f.querySelector('input').value = ''; load(); }, function (er) { note(box, errText(er), true); });
+        };
+        load();
+    }
+
+    // ---------------- Resets (Digitsofpi and Kineto) ----------------
+    function resetsTab() {
+        var box = el('div', 'adm-box');
+        pane.appendChild(box);
+        var list = el('div', '');
+        box.appendChild(list);
+        var load = function () {
+            adm('/resets').then(function (j) {
+                list.innerHTML = '';
+                var r = j.resets || [];
+                if (!r.length) { list.appendChild(el('p', 'adm-empty', 'No password reset requests.')); return; }
+                r.forEach(function (v) {
+                    var card = el('div', 'adm-reset' + (v.id === want.reset ? ' on' : ''));
+                    card.appendChild(el('h3', '', esc(v.name) + ' <span class="adm-tag">' + esc(v.state) + '</span>'));
+                    card.appendChild(el('p', 'adm-line2', esc(v.line)));
+                    card.appendChild(el('p', 'adm-small', 'Asked ' + esc(when(v.at)) + ' · account made ' + esc(day(v.created)) + (v.by ? ' · ' + esc(v.state) + ' by ' + esc(v.by) + ' ' + esc(when(v.decidedAt)) : '')));
+                    if (v.state === 'open') {
+                        var act = el('div', 'adm-act');
+                        var go = function (ok) {
+                            return function () {
+                                S.call('/reset/decide', { id: v.id, ok: ok }).then(function () { note(box, ok ? 'Approved: that device can choose a new password now.' : 'Denied.'); load(); }, function (e) { note(box, errText(e), true); });
+                            };
+                        };
+                        act.appendChild(sureButton('Approve', 'ok', go(true)));
+                        act.appendChild(sureButton('Deny', 'no', go(false)));
+                        card.appendChild(act);
+                    }
+                    list.appendChild(card);
+                });
+            }, function (e) { note(box, errText(e), true); });
+        };
+        load();
+        timers.push(setInterval(function () { if (tab === 'resets' && !document.hidden) load(); }, 30000));
+    }
+
+    // ---------------- Scores (Digitsofpi and Kineto) ----------------
+    var DASH_LEVELS = [];
+    ['1', '2', '3', 'X'].forEach(function (a, k) { for (var i = 1; i <= 4; i++) DASH_LEVELS.push(['dash-' + (k * 4 + i), a + '-' + i]); });
+    function scoresTab() {
+        var box = el('div', 'adm-box');
+        pane.appendChild(box);
+        var st = el('div', 'adm-stats');
+        box.appendChild(st);
+        adm('/status').then(function (j) {
+            [['Accounts', j.players], ['Hidden', j.hidden], ['Runs waiting', j.pending], ['Wumpus going', j.runs], ['Maze going', j.mazeRuns], ['Timed going', j.timedRuns], ['DASH devices', j.playDevices]].forEach(function (r) {
+                st.appendChild(el('div', 'adm-stat', '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>'));
+            });
+        }, function (e) { note(box, errText(e), true); });
+        // DASH's hidden minimums
+        var mins = el('div', 'adm-sub', '<h2>DASH Parkour minimums</h2><p class="adm-small">A time faster than its level&rsquo;s minimum is held for review. Players never see these. Empty: none.</p>');
+        var grid = el('div', 'adm-mins');
+        mins.appendChild(grid);
+        box.appendChild(mins);
+        var loadMins = function () {
+            adm('/min').then(function (j) {
+                var m = j.min || {};
+                grid.innerHTML = '';
+                DASH_LEVELS.forEach(function (L) {
+                    var cell = el('label', 'adm-min', '<span>' + L[1] + '</span>');
+                    var inp = document.createElement('input');
+                    inp.inputMode = 'decimal';
+                    inp.placeholder = 'none';
+                    inp.value = m[L[1]] ? (m[L[1]] / 1000).toFixed(2) : '';
+                    inp.title = 'Seconds';
+                    inp.onchange = function () {
+                        var v = inp.value.trim();
+                        var ms = v ? Math.round(parseFloat(v) * 1000) : 0;
+                        if (v && !(ms > 0)) { note(box, 'Type the minimum in seconds, like 12.34 (or leave it empty).', true); return; }
+                        adm('/min', { board: L[0], ms: ms }).then(function () { note(box, L[1] + (ms ? ': the minimum is ' + (ms / 1000).toFixed(2) + 's now.' : ': no minimum now.')); }, function (e) { note(box, errText(e), true); });
+                    };
+                    cell.appendChild(inp);
+                    cell.appendChild(el('i', '', 's'));
+                    grid.appendChild(cell);
+                });
+            }, function (e) { note(box, errText(e), true); });
+        };
+        loadMins();
+        // a board: the top 100, and removing a score
+        var bsec = el('div', 'adm-sub', '<h2>A board</h2>');
+        var bf = el('form', 'adm-row', '<input type="text" placeholder="Board id, like dash-1, dash-total, wumpus, maze, gp-1, pol-total" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="adm-btn" type="submit">Show</button>');
+        var btab = el('div', 'adm-table');
+        bsec.appendChild(bf);
+        bsec.appendChild(btab);
+        box.appendChild(bsec);
+        var showBoard = function (b) {
+            adm('/board', { b: b }).then(function (j) {
+                btab.innerHTML = '';
+                if (!j.rows.length) { btab.appendChild(el('p', 'adm-empty', 'Nobody on it.')); return; }
+                j.rows.forEach(function (r, i) {
+                    var row = el('div', 'adm-line', '<b>' + (i + 1) + '. ' + esc(r.name) + '</b> <span>' + esc(j.time ? S.time(r.s) : j.dur ? S.dur(r.s) : r.s) + ' · ' + esc(day(r.at)) + (r.hide ? ' · hidden' : '') + '</span>');
+                    if (!/^dash-(a|total)/.test(b)) {
+                        row.appendChild(sureButton('Remove', 'no small', function () {
+                            adm('/remove', { name: r.name, board: b }).then(function () { note(box, 'Removed ' + r.name + ' from ' + b + '.'); showBoard(b); }, function (e) { note(box, errText(e), true); });
+                        }));
+                    }
+                    btab.appendChild(row);
+                });
+            }, function (e) { note(box, errText(e), true); });
+        };
+        bf.onsubmit = function (e) { e.preventDefault(); var b = bf.querySelector('input').value.trim(); if (b) showBoard(b); };
+        // wipe every board
+        var wsec = el('div', 'adm-sub adm-danger', '<h2>Wipe every board</h2><p class="adm-small">Every score and playtime on every board goes, for everyone (accounts and saved progress stay). This can&rsquo;t be undone.</p>');
+        wsec.appendChild(button('Wipe every board…', 'no', function () {
+            var t = prompt('Type WIPE to wipe every board.');
+            if (t !== 'WIPE') return;
+            adm('/wipe', { sure: 'WIPE' }).then(function (j) { note(box, 'Wiped (' + j.n + ' scores).'); }, function (e) { note(box, errText(e), true); });
+        }));
+        box.appendChild(wsec);
+    }
+
+    // ---------------- Pi: dash-party commands ----------------
+    var QUICK = [['Status', 'status'], ['Update', 'update'], ['Restart', 'restart'], ['Fix', 'fix'], ['Errors', 'errors'], ['Log', 'log'], ['Stats', 'stats'], ['History', 'history'], ['Bans', 'bans'], ['Relay', 'turn'], ['Test notice', 'notify test']];
+    function piTab() {
+        var box = el('div', 'adm-box');
+        pane.appendChild(box);
+        box.appendChild(el('p', 'adm-lead', 'Runs <b>dash-party</b> commands on the Pi. Allowed: status, stats, errors, log, history [N], bans, unban NAME, notify [on|off|test], turn [guide|off], fix, restart, update.'));
+        var quick = el('div', 'adm-quick');
+        box.appendChild(quick);
+        var f = el('form', 'adm-row', '<input type="text" placeholder="a command, like: history 12" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="adm-btn ok" type="submit">Run</button>');
+        box.appendChild(f);
+        var st = el('p', 'adm-small');
+        box.appendChild(st);
+        var out = el('pre', 'adm-out');
+        box.appendChild(out);
+        var busy = false, id = '', from = 0, fails = 0, cls = [];
+        var lock = function (on) { busy = on; [].forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = on; }); };
+        var addText = function (t) {
+            t = t.replace(/\r(?!\n)/g, '\n');
+            var parts = t.split(/\x1b\[([0-9;?]*)([A-Za-z])/);
+            for (var i = 0; i < parts.length; i++) {
+                if (i % 3 === 0) {
+                    if (parts[i]) { var s = document.createElement('span'); s.className = cls.join(' '); s.textContent = parts[i]; out.appendChild(s); }
+                } else if (i % 3 === 1) {
+                    if (parts[i + 1] === 'm') {
+                        (parts[i] || '0').split(';').forEach(function (n) {
+                            n = +n;
+                            if (n === 0) cls = [];
+                            else { var m = { 1: 'b', 2: 'd', 31: 'r', 32: 'g', 33: 'y', 36: 'c' }[n]; if (m && cls.indexOf(m) < 0) cls.push(m); }
+                        });
+                    }
+                    i++;
+                }
+            }
+            out.scrollTop = out.scrollHeight;
+        };
+        var poll = function () {
+            if (tab !== 'pi') { lock(false); return; }
+            party('/api/cmdout', { id: id, from: from }).then(function (j) {
+                fails = 0;
+                if (j.text) { addText(j.text); from = j.next; }
+                if (j.done) { lock(false); cls = []; st.textContent = j.code === '0' ? 'Done.' : 'Finished with a problem (code ' + j.code + ').'; return; }
+                st.textContent = j.waiting ? 'Waiting for the Pi to start it…' : 'Running…';
+                timers.push(setTimeout(poll, j.text ? 400 : 1200));
+            }, function (e) {
+                if (e && e.code) { lock(false); st.textContent = errText(e); return; }
+                fails++;
+                st.textContent = 'The server is restarting (normal during an update or restart). Still waiting… (' + fails + ')';
+                if (fails > 150) { lock(false); st.textContent = 'The server didn’t come back. Check the Pi.'; return; }
+                timers.push(setTimeout(poll, 2000));
+            });
+        };
+        var go = function (line) {
+            if (busy) return;
+            if (/^\s*update/.test(line) && !confirm('Update the server now? Parties playing right now get cut off for a few seconds while it restarts.')) return;
+            if (/^\s*restart/.test(line) && !confirm('Restart the server and the tunnel? Parties get cut off for a few seconds.')) return;
+            lock(true);
+            out.textContent = '';
+            st.textContent = 'Sending…';
+            party('/api/cmd', { line: line }).then(function (j) {
+                id = j.id; from = 0; fails = 0; cls = [];
+                addText('$ dash-party ' + line + '\n');
+                poll();
+            }, function (e) { lock(false); st.textContent = errText(e); });
+        };
+        QUICK.forEach(function (q) { quick.appendChild(button(q[0], '', function () { go(q[1]); })); });
+        f.onsubmit = function (e) { e.preventDefault(); var v = f.querySelector('input').value; if (!v.trim()) return; go(v.trim()); f.querySelector('input').value = ''; };
+    }
+
+    // ---------------- Relay: Cloudflare ----------------
+    function relayTab() {
+        var box = el('div', 'adm-box');
+        pane.appendChild(box);
+        box.appendChild(el('p', 'adm-lead', 'For players whose networks block direct links. Cloudflare relays <b>1,000 GB a month for free</b>; the server watches Cloudflare&rsquo;s meter every minute and hard-stops the relay well before that.'));
+        var use = el('div', 'adm-sub', '<h2>Usage</h2>');
+        var useOut = el('p', 'adm-line2', 'Checking…');
+        use.appendChild(useOut);
+        box.appendChild(use);
+        var check = function () {
+            useOut.textContent = 'Checking…';
+            party('/api/cfstatus', {}).then(function (j) { useOut.textContent = j.text || 'OK.'; }, function (e) { useOut.textContent = errText(e); });
+        };
+        use.appendChild(button('Check again', '', check));
+        check();
+        var setup = el('div', 'adm-sub', '<h2>Set it up</h2>' +
+            '<ol class="adm-small"><li>Open <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">Cloudflare: My Profile, API Tokens</a>.</li>' +
+            '<li>Next to <b>Global API Key</b>, press <b>View</b>, type your password, and copy the key.</li>' +
+            '<li>Paste it below with the email you log into Cloudflare with.</li></ol>' +
+            '<p class="adm-small">The server uses the Global API Key once, to make its own token that can only make relay keys and read the usage meter, and then forgets it.</p>');
+        var f = el('form', 'adm-form',
+            '<label>Cloudflare email<input name="e" type="email" autocomplete="off" spellcheck="false"></label>' +
+            '<label>Global API Key<input name="gk" type="password" autocomplete="off" spellcheck="false"></label>' +
+            '<details><summary>Or use an API token you made yourself</summary><p class="adm-small">A custom token with two Account permissions: <b>Calls</b> (or Realtime) Edit and <b>Account Analytics</b> Read.</p>' +
+            '<label>Account ID<input name="a" autocomplete="off" spellcheck="false" placeholder="32 letters and numbers"></label>' +
+            '<label>API token<input name="t" type="password" autocomplete="off" spellcheck="false"></label></details>' +
+            '<label>Limit for any 30 days, in GB (900 if empty; at most 950)<input name="g" inputmode="numeric" autocomplete="off" placeholder="900"></label>' +
+            '<button class="adm-btn ok" type="submit">Set up the relay</button>');
+        setup.appendChild(f);
+        box.appendChild(setup);
+        var v = function (n) { return f.elements[n].value.replace(/\s+/g, ''); };
+        f.onsubmit = function (e) {
+            e.preventDefault();
+            var mine = v('t');
+            if (!mine && (!f.elements.e.value.trim() || !v('gk'))) { note(box, 'Fill in your Cloudflare email and Global API Key.', true); return; }
+            note(box, 'Setting it up with Cloudflare… (this takes up to half a minute)');
+            party('/api/cfset', mine ? { account: v('a'), token: mine, budget: v('g') } : { email: f.elements.e.value.trim(), gkey: v('gk'), budget: v('g') }, 60000).then(function (j) {
+                note(box, j.text || 'Done.');
+                f.reset();
+                check();
+            }, function (er) { note(box, errText(er), true); });
+        };
+    }
+
+    start();
+})();

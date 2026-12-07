@@ -10,7 +10,8 @@
    notice, and once they approve it, this device chooses a new one.
 
    For the games:
-     DKScores.player              { name, pass } or null (this device's account)
+     DKScores.player              { name, pass, role } or null (this device's account; role:
+                                  "dev" for Digitsofpi and Kineto, "helper", or none)
      DKScores.on(fn)              fn(player) whenever the account changes
      DKScores.openNameBox(opts)   the account box, as a pop-up. opts: { color, note,
                                   onDone(player), name (a username to start with, when
@@ -45,11 +46,17 @@
     };
     var listeners = [];
     var player = null;
+    // { name, pass, role }: role is "dev" (Digitsofpi, Kineto), "helper" or absent
+    function norm(p) {
+        var o = { name: String(p.name), pass: !!p.pass };
+        if (p.role === 'dev' || p.role === 'helper') o.role = p.role;
+        return o;
+    }
     try { player = JSON.parse(store.get(ME) || 'null'); } catch (e) {}
 
     function setPlayer(p, key) {
         if (key !== undefined) store.set(KEY, key);
-        player = p ? { name: String(p.name), pass: !!p.pass } : null;
+        player = p ? norm(p) : null;
         store.set(ME, player ? JSON.stringify(player) : null);
         DK.player = player;
         listeners.forEach(function (fn) { try { fn(player); } catch (e) {} });
@@ -59,8 +66,8 @@
         if (e.key !== ME && e.key !== null) return;
         var p = null;
         try { p = JSON.parse(store.get(ME) || 'null'); } catch (er) {}
-        p = p && p.name ? { name: String(p.name), pass: !!p.pass } : null;
-        if (p ? player && p.name === player.name && p.pass === player.pass : !player) return;
+        p = p && p.name ? norm(p) : null;
+        if (p ? player && p.name === player.name && p.pass === player.pass && p.role === player.role : !player) return;
         player = p;
         DK.player = player;
         listeners.forEach(function (fn) { try { fn(player); } catch (er) {} });
@@ -117,7 +124,7 @@
         if (!store.get(KEY)) return Promise.resolve(player);
         return call('/me').then(function (j) {
             if (!j.player) setPlayer(null, null); // (the key was signed out, or the name removed)
-            else if (!player || player.name !== j.player.name || player.pass !== j.player.pass) setPlayer(j.player);
+            else if (!player || player.name !== j.player.name || player.pass !== j.player.pass || player.role !== j.player.role) setPlayer(j.player);
             return player;
         }, function () { return player; });
     }
@@ -411,13 +418,7 @@
             var body;
             if (view === 'login') {
                 body = { name: n, pass: p, mode: 'login' };
-                if (/digitsofpi|kineto/i.test(n.replace(/[^a-z]/gi, ''))) {
-                    var adm = null;
-                    try { adm = localStorage.getItem('dashparkour-mod-key'); } catch (e2) {} // (the key DASH Parkour asked for)
-                    if (adm) body.admin = adm;
-                }
-                if (!p && !body.admin) { fail({ error: 'Type your password.' }); pass.focus(); return; }
-                if (!p) delete body.pass;
+                if (!p) { fail({ error: 'Type your password.' }); pass.focus(); return; }
             } else if (view === 'create') {
                 var np = newPass();
                 if (np === null) return;
