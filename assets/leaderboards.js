@@ -30,7 +30,7 @@
     // kind: how the scores read. time: 12.34s / 1:02.34; dur: 3h 05m; num: as is
     var SETS = {
         'dash-parkour': [
-            { title: 'Speedrun Times', kind: 'time', note: 'Only players who have beaten DASH Parkour show here.', pages: [
+            { title: 'Speedrun Times', kind: 'time', note: 'ONLY players who have BEATEN DASH Parkour show here.', noteBold: true, pages: [
                 { name: 'Area totals', cols: cols(['dash-a1', 'dash-a2', 'dash-a3', 'dash-ax'], ['Area 1', 'Area 2', 'Area 3', 'Area X']),
                   sub: 'Each area’s total is the sum of a player’s best times on its 4 levels.' },
                 dashArea(0), dashArea(1), dashArea(2), dashArea(3),
@@ -109,7 +109,7 @@
             (many ? '<div class="lb-pager"><button type="button" class="lb-arrow" data-step="-1" aria-label="Previous page">' + ARROW_L + '</button>' +
                 '<span class="lb-pname"></span><button type="button" class="lb-arrow" data-step="1" aria-label="Next page">' + ARROW_R + '</button></div>' : '') +
             '</div>' +
-            (set.note ? '<p class="lb-note">' + esc(set.note) + '</p>' : '') +
+            (set.note ? '<p class="lb-note">' + (set.noteBold ? '<strong>' + esc(set.note) + '</strong>' : esc(set.note)) + '</p>' : '') +
             '<p class="lb-sub" hidden></p>' +
             '<div class="lb-me" aria-live="polite"></div>' +
             '<div class="lb-tables"></div>';

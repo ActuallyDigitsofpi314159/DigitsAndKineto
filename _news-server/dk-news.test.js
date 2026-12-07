@@ -253,3 +253,9 @@ test('the website registry: upcoming games, release days and the old placeholder
     win.location.search = '?preview=released';
     assert.equal(R.isUpcoming(g('2099-01-01', 'p/'), now), false);
 });
+
+test('a post with publishAt is left out until then', () => {
+    const src = "window.DK_UPDATES = [{ title: 'Later', date: '2026-12-07', publishAt: '2026-12-07T07:00:00-06:00' }, { title: 'Now', date: '2026-12-01' }];";
+    assert.deepEqual(news.readPosts(src, Date.parse('2026-12-07T06:59:00-06:00')).map(p => p.id), ['now']);
+    assert.deepEqual(news.readPosts(src, Date.parse('2026-12-07T07:00:00-06:00')).map(p => p.id), ['later', 'now']);
+});

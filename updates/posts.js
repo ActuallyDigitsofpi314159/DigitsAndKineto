@@ -14,7 +14,8 @@
            { label: 'Play on Khan Academy', url: 'https://www.khanacademy.org/...' }
        ],
        email: false,                          // optional — don't email this post to subscribers
-       emailSubject: 'Subject line'           // optional — email subject (default: the title)
+       emailSubject: 'Subject line',          // optional — email subject (default: the title)
+       publishAt: '2026-12-07T07:00:00-06:00' // optional — hidden (and not emailed) until then
    },
 
    Tips
@@ -28,6 +29,16 @@
      Fixing a typo during those 30 minutes is fine: the newest version is sent.
    ========================================================================== */
 window.DK_UPDATES = [
+    {
+        title: 'New Feature: Leaderboards!',
+        date: '2026-12-07',
+        publishAt: '2026-12-07T07:00:00-06:00',   // shows (and is emailed) from 7:00 am Central
+        description: "A brand-new, full-scale addition has been made to the DK Website: Leaderboards! Compete against other users to claim the top spot in any game. This covers speedruns, win streaks, and much more!\n\nAccounts: You will log in to a DK Account. This uses a username and password. If you've played DASH Parkour Multiplayer before, it will be filled in automatically. You can change this if you'd like. This is the start of accounts full functionality, changes will be rolled out in stages. Things may break, and accounts are subject to change.\n\nImportant Note: All previous game records have been reset to prevent cheating. From now on, your times will be saved permanently to our servers and go through a robust anticheat. Top leaderboard times may take some time as they have to be manually reviewed and accepted. Submitting an illegitimate speedrun will cause you to get banned!",
+        image: 'images/leaderboards.jpg',
+        links: [
+            { label: 'See the leaderboards', url: '../leaderboard/' }
+        ]
+    },
     {
         title: 'DASH Parkour: Mega Multiplayer',
         date: '2026-11-24',

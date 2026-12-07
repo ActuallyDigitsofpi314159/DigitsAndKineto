@@ -6,7 +6,10 @@
     'use strict';
 
     var listEl = document.getElementById('post-list');
-    var posts = (window.DK_UPDATES || []).slice();
+    // (a post with publishAt, e.g. '2026-12-07T07:00:00-06:00', shows from then on)
+    var posts = (window.DK_UPDATES || []).filter(function (p) {
+        return !p.publishAt || !(Date.parse(p.publishAt) > Date.now());
+    });
 
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
         'August', 'September', 'October', 'November', 'December'];

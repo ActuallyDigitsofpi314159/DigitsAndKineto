@@ -141,12 +141,14 @@ function slugify(s) {
 }
 
 // posts.js is our own file: run it in an empty context to read window.DK_UPDATES.
-function readPosts(source) {
+// A post with publishAt (e.g. '2026-12-07T07:00:00-06:00') is left out until then, as on
+// the website: it's found (and emailed) once that time has come.
+function readPosts(source, now = Date.now()) {
     const context = { window: {} };
     vm.runInNewContext(source, context, { timeout: 1000 });
     const list = context.window.DK_UPDATES;
     if (!Array.isArray(list)) throw new Error('posts.js did not set window.DK_UPDATES.');
-    const posts = JSON.parse(JSON.stringify(list));
+    const posts = JSON.parse(JSON.stringify(list)).filter(p => !p.publishAt || !(Date.parse(p.publishAt) > now));
     posts.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const used = {};
     posts.forEach((post, i) => {
@@ -325,7 +327,7 @@ class News {
     }
 
     async posts() {
-        return readPosts(await this.getText(this.cfg.repoRaw + 'updates/posts.js'));
+        return readPosts(await this.getText(this.cfg.repoRaw + 'updates/posts.js'), this.now());
     }
 
     async games(post) {

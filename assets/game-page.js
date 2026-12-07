@@ -155,7 +155,9 @@
         var postsScript = document.createElement('script');
         postsScript.src = ROOT + 'updates/posts.js';
         postsScript.onload = function () {
-            var all = (window.DK_UPDATES || []).slice();
+            var all = (window.DK_UPDATES || []).filter(function (p) { // (publishAt: not before then)
+                return !p.publishAt || !(Date.parse(p.publishAt) > Date.now());
+            });
             // The same order and #ids as the Updates page (newest first).
             all.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
             var used = {}, mine = [];
