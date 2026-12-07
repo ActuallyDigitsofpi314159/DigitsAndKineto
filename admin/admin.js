@@ -340,7 +340,7 @@
             ifr.src = '../dash-parkour/?review=' + encodeURIComponent(v.id) + '&embed=1';
             fr.appendChild(ifr);
             V.appendChild(fr);
-            V.appendChild(el('p', 'adm-tip', 'Click the game once to start. Space: play or pause. Left and right: 2 seconds back or on. The slider on the bar sets the speed (0.25x to 6x).'));
+            V.appendChild(el('p', 'adm-tip', 'Space: play or pause. Left and right: 2 seconds back or on. The slider on the bar sets the speed (0.25x to 6x).'));
         } else {
             V.appendChild(el('p', 'adm-empty', 'There’s no replay for this game.'));
         }
