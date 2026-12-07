@@ -50,6 +50,7 @@
     function norm(p) {
         var o = { name: String(p.name), pass: !!p.pass };
         if (p.role === 'dev' || p.role === 'helper') o.role = p.role;
+        if (p.email) o.email = String(p.email);
         return o;
     }
     try { player = JSON.parse(store.get(ME) || 'null'); } catch (e) {}
@@ -67,7 +68,7 @@
         var p = null;
         try { p = JSON.parse(store.get(ME) || 'null'); } catch (er) {}
         p = p && p.name ? norm(p) : null;
-        if (p ? player && p.name === player.name && p.pass === player.pass && p.role === player.role : !player) return;
+        if (p ? player && p.name === player.name && p.pass === player.pass && p.role === player.role && p.email === player.email : !player) return;
         player = p;
         DK.player = player;
         listeners.forEach(function (fn) { try { fn(player); } catch (er) {} });
@@ -124,7 +125,7 @@
         if (!store.get(KEY)) return Promise.resolve(player);
         return call('/me').then(function (j) {
             if (!j.player) setPlayer(null, null); // (the key was signed out, or the name removed)
-            else if (!player || player.name !== j.player.name || player.pass !== j.player.pass || player.role !== j.player.role) setPlayer(j.player);
+            else if (!player || player.name !== j.player.name || player.pass !== j.player.pass || player.role !== j.player.role || (player.email || '') !== (j.player.email || '')) setPlayer(j.player);
             return player;
         }, function () { return player; });
     }
@@ -136,7 +137,11 @@
     //             password "Forgot your password? REQUEST RESET": pressed, the button goes
     //             dark, REQUEST PENDING, and Digits and Kineto get a phone notice to
     //             approve or deny it
-    //   create    username, password and the password again
+    //   create    username, password and the password again, email, and "Also send me
+    //             D&K updates" (checked; then also "I'm 13 or older, or a parent said
+    //             it's OK": the news service subscribes the address, and Mailrelay sends
+    //             its confirmation email)
+    //   email     add or change the account's email (with the password)
     //   me        signed in: change password, change username, sign out
     //   pass      a new password (an account from before passwords must choose one)
     //   rename    a new username (the scores stay)
@@ -149,6 +154,8 @@
     var RESET = 'dk.scores.reset';
     var CONTACT = 'hello@digitsandkineto.com';
     var PASS_MIN = 8, PASS_MAX = 64;
+    var NEWS_URL = 'https://news.digitsandkineto.com';
+    var EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     function css() {
         if (document.getElementById('dk-scores-css')) return;
         var s = document.createElement('style');
@@ -175,6 +182,9 @@
             '.dkn .dkn-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}' +
             '.dkn .dkn-link{background:none;border:0;padding:0;color:#b9bdcc;text-decoration:underline;font-weight:500;font-size:12px;letter-spacing:0;flex:none}' +
             '.dkn .dkn-link:hover{color:#fff}' +
+            '.dkn label.dkn-check{display:flex;gap:8px;align-items:flex-start;font-weight:500;line-height:1.35;margin:10px 0 0;cursor:pointer}' +
+            '.dkn .dkn-check input{width:auto;flex:none;margin:1px 0 0;padding:0;accent-color:var(--dkn,#e0e0e0)}' +
+            '.dkn p.dkn-small{margin:8px 0 0;font-size:11px;line-height:1.4;color:#8d92a8}' +
             '.dkn .dkn-forgot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px;font-size:12px;color:#8d92a8}' +
             '.dkn .dkn-forgot button{flex:none;padding:5px 10px;border-radius:7px;font-size:11px;background:#23263a;color:#e6e8f0}' +
             '.dkn .dkn-forgot button:hover:not(:disabled){background:#2e3250}' +
@@ -234,6 +244,16 @@
         var pass = el('input', { type: 'password', maxlength: String(PASS_MAX) });
         var pass2L = el('label', { text: 'Password again' });
         var pass2 = el('input', { type: 'password', maxlength: String(PASS_MAX), autocomplete: 'new-password' });
+        // (the account's email, and at sign-up the updates)
+        var emailL = el('label', { text: 'Email' });
+        var email = el('input', { type: 'email', maxlength: '254', autocomplete: 'email', spellcheck: 'false', autocapitalize: 'off', placeholder: 'you@example.com' });
+        var upd = el('input', { type: 'checkbox' });
+        upd.checked = true;
+        var updL = el('label', { 'class': 'dkn-check' }, [upd, el('span', { text: 'Also send me D&K updates (news and new games)' })]);
+        var age = el('input', { type: 'checkbox' });
+        var ageL = el('label', { 'class': 'dkn-check' }, [age, el('span', { text: 'I\'m 13 or older, or a parent said it\'s OK.' })]);
+        var priv = el('p', { 'class': 'dkn-small', text: 'We only use this email to reset your password, and for D&K updates if you leave that box checked. We never show it to anyone. Questions? ' + CONTACT });
+        upd.addEventListener('change', function () { show(ageL, view === 'create' && upd.checked); });
         var go = el('button', { 'class': 'dkn-go', type: 'submit' });
         // (a forgotten password: the request, under the password)
         var bReset = el('button', { type: 'button', onclick: function () { if (!busy) forgot(); } });
@@ -247,7 +267,7 @@
         name.value = player ? player.name : String(opts.name || old).replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
 
         var form = el('form', { onsubmit: submit, novalidate: '' }, [
-            nameL, name, passL, pass, forgotRow, pass2L, pass2,
+            nameL, name, emailL, email, priv, passL, pass, forgotRow, pass2L, pass2, updL, ageL,
             el('div', { 'class': 'dkn-row' }, [bPass, bOut]),
             err,
             el('div', { 'class': 'dkn-row' }, [closeBtn, go]),
@@ -266,7 +286,7 @@
             busy = false;
             go.disabled = false;
             if (!keepMsg) { err.className = 'dkn-err'; err.textContent = ''; }
-            var f = { name: false, pass: false, pass2: false, acts: false, go: true, forgot: false };
+            var f = { name: false, pass: false, pass2: false, acts: false, go: true, forgot: false, email: false, upd: false };
             var lines = [];
             var who = reset ? reset.name : '';
             pass.value = ''; pass2.value = '';
@@ -283,14 +303,17 @@
             } else if (v === 'create') {
                 title.textContent = 'Create a D&K account';
                 lead.textContent = 'One account for every D&K game. Scores only go on the leaderboards with an account.';
-                f.name = f.pass = f.pass2 = true;
+                f.name = f.pass = f.pass2 = f.email = f.upd = true;
                 pass.placeholder = PASS_MIN + ' or more characters';
+                email.value = ''; upd.checked = true; age.checked = false;
                 go.textContent = 'CREATE ACCOUNT';
                 lines.push(link('Have an account? Log in', function () { setView('login'); focus(); }));
             } else if (v === 'me') {
                 title.textContent = 'Your D&K account';
-                lead.textContent = 'Signed in as ' + player.name + ' in every D&K game on this device.';
+                lead.textContent = 'Signed in as ' + player.name + ' in every D&K game on this device.' +
+                    (player.email ? ' Email: ' + player.email + '.' : ' Add your email so you can reset your password if you forget it.');
                 f.acts = true; f.go = false;
+                lines.push(link(player.email ? 'Change email' : 'Add your email', function () { setView('email'); focus(); }));
                 lines.push(link('Change username', function () { setView('rename'); focus(); }));
             } else if (v === 'pass') {
                 title.textContent = player.pass ? 'Change your password' : 'Choose a password';
@@ -299,6 +322,15 @@
                 passL.textContent = 'New password';
                 go.textContent = 'SAVE';
                 lines.push(player.pass ? link('Back', function () { setView('me'); }) : link('Sign out', function () { signOut(); setView('login'); }));
+            } else if (v === 'email') {
+                title.textContent = player.email ? 'Change your email' : 'Add your email';
+                lead.textContent = 'For resetting the password of ' + player.name + ' if you forget it.';
+                f.email = f.pass = true;
+                email.value = player.email || '';
+                pass.setAttribute('autocomplete', 'current-password');
+                passL.textContent = 'Your password';
+                go.textContent = 'SAVE';
+                lines.push(link('Back', function () { setView('me'); }));
             } else if (v === 'rename') {
                 title.textContent = 'Change your username';
                 lead.textContent = 'Your scores and progress stay with your account.';
@@ -321,6 +353,8 @@
             show(nameL, f.name); show(name, f.name);
             show(passL, f.pass); show(pass, f.pass);
             show(pass2L, f.pass2); show(pass2, f.pass2);
+            show(emailL, f.email); show(email, f.email);
+            show(updL, f.upd); show(ageL, f.upd && upd.checked); show(priv, f.email);
             show(forgotRow, f.forgot);
             resetBtn();
             show(bPass.parentNode, f.acts);
@@ -348,7 +382,7 @@
         name.addEventListener('input', resetBtn);
         function focus() {
             setTimeout(function () {
-                var first = [name, pass, pass2].filter(function (i) { return i.style.display !== 'none'; })[0];
+                var first = (view === 'email' ? [email, pass] : [name, pass, pass2]).filter(function (i) { return i.style.display !== 'none'; })[0];
                 if (first) first.focus(); else if (go.style.display !== 'none') go.focus();
             }, 30);
         }
@@ -422,7 +456,16 @@
             } else if (view === 'create') {
                 var np = newPass();
                 if (np === null) return;
-                body = { name: n, pass: np, mode: 'create' };
+                var em = email.value.trim();
+                if (!EMAIL_OK.test(em)) { fail({ error: em ? 'That email address doesn\'t look right.' : 'Type your email address (for resetting your password).' }); email.focus(); return; }
+                if (upd.checked && !age.checked) { fail({ error: 'For D&K updates, tick "I\'m 13 or older, or a parent said it\'s OK", or uncheck the updates box.' }); age.focus(); return; }
+                body = { name: n, pass: np, mode: 'create', email: em };
+                var wantsNews = upd.checked;
+            } else if (view === 'email') {
+                var em2 = email.value.trim();
+                if (!EMAIL_OK.test(em2)) { fail({ error: 'That email address doesn\'t look right.' }); email.focus(); return; }
+                if (!p) { fail({ error: 'Type your password.' }); pass.focus(); return; }
+                body = { email: em2, pass: p };
             } else if (view === 'pass' || view === 'approved') {
                 var np2 = newPass();
                 if (np2 === null) return;
@@ -441,6 +484,7 @@
                     setPlayer(j.player, j.key !== undefined ? j.key : undefined);
                     if (player && !player.pass) { setView('pass'); focus(); return; }
                     done((making ? 'Account created. You\'re ' : 'Logged in. You\'re ') + player.name + '.');
+                    if (making && wantsNews) subscribe(body.email);
                 }, function (e) {
                     fail(e);
                     if (e && e.data && e.data.none) err.textContent += ' New here? Create an account.';
@@ -457,9 +501,27 @@
                     if (e && e.data && e.data.gone) { dropReset(); setView(player ? 'me' : 'login'); }
                     fail(e);
                 });
+            } else if (view === 'email') {
+                call('/email', body).then(function (j) { setPlayer(j.player); done('Email saved.'); }, fail);
             } else if (view === 'rename') {
                 call('/name', body).then(function (j) { setPlayer(j.player); done('Saved. You\'re ' + player.name + ' now.'); }, fail);
             }
+        }
+        // the updates box was left checked: the same sign-up as the Updates page (the
+        // account is made either way; Mailrelay emails a link to confirm)
+        function subscribe(address) {
+            var say = function (text) { if (!dead && err.textContent) err.textContent += ' ' + text; };
+            fetch(NEWS_URL + '/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: address, age: true, website: '' })
+            }).then(function (r) {
+                return r.json().catch(function () { return {}; }).then(function (d) {
+                    if (r.status === 200 && d.result === 'already') say('You\'re already getting D&K updates.');
+                    else if (r.status === 200) say('Check your inbox to confirm the D&K updates.');
+                    else say('(The updates sign-up didn\'t go through. You can subscribe on the Updates page.)');
+                });
+            }, function () { say('(The updates sign-up didn\'t go through. You can subscribe on the Updates page.)'); });
         }
         // (the account changed somewhere else: another game, another tab's sign-out)
         function onPlayer() { if (!busy && sig() !== seenAs) start(); }

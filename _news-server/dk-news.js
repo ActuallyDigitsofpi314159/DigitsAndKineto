@@ -211,71 +211,40 @@ function longDate(str) {
     return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : '';
 }
 
-function textColorOn(color) {
-    // White text unless the button color is light.
-    const m = /rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(color) ||
-        (/^#([0-9a-f]{6})$/i.test(color) ? [0, parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)] : null);
-    if (!m) return '#ffffff';
-    const lum = 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3];
-    return lum > 170 ? '#14101f' : '#ffffff';
-}
-
 // Builds the email from a post. `games` maps folder name -> readGame() result.
+// [2026-12-07] Plain, like a letter (Digits): no banner, picture, colours or buttons,
+// only text and ordinary links, so it looks less like an ad to Gmail's tabs.
 function buildEmail(post, games, cfg, preview) {
     const updates = cfg.site + '/updates/';
     const postUrl = updates + '#' + post.id;
-    const image = post.image ? safeUrl(post.image, updates) : '';
     const paragraphs = String(post.description || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
     const plainText = paragraphs.join(' ').replace(/\s+/g, ' ');
-    const font = "font-family:'Segoe UI',Helvetica,Arial,sans-serif;";
+    const text = "font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222222;";
+    const link = 'color:#1a5fb4;';
+    const p = inner => '<p style="margin:0 0 14px;' + text + '">' + inner + '</p>';
 
     let html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
         '<title>' + esc(post.title) + '</title></head>' +
-        '<body style="margin:0;padding:0;background:#eef0f6;">' +
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f6;"><tr><td align="center" style="padding:24px 12px;">' +
-        '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;">';
-
+        '<body style="margin:0;padding:16px;background:#ffffff;"><div style="max-width:600px;">';
     if (preview) {
-        html += '<tr><td style="background:#fff4d6;padding:14px 24px;' + font + 'font-size:14px;color:#4a3800;">' +
-            '<strong>Preview for the team.</strong> This goes to all subscribers at ' + esc(preview.sendAt) + '. ' +
-            '<a href="' + esc(preview.cancelUrl) + '" style="color:#b3261e;font-weight:700;">Cancel this email</a></td></tr>';
+        html += p('<strong>Preview for the team.</strong> This goes to all subscribers at ' + esc(preview.sendAt) + '. ' +
+            '<a href="' + esc(preview.cancelUrl) + '" style="color:#b3261e;font-weight:bold;">Cancel this email</a>') + '<hr style="border:0;border-top:1px solid #dddddd;margin:0 0 14px;">';
     }
-    html += '<tr><td style="background:#0b0d16;padding:16px 24px;' + font + 'font-size:15px;font-weight:700;letter-spacing:1px;color:#ffffff;">' +
-        'DK <span style="color:#fd3a40;">Digital</span> &middot; Updates</td></tr>';
-    if (image) {
-        html += '<tr><td><a href="' + esc(postUrl) + '"><img src="' + esc(image) + '" width="600" alt="" style="display:block;width:100%;height:auto;border:0;"></a></td></tr>';
-    }
-    html += '<tr><td style="padding:24px 24px 8px;' + font + 'color:#16181f;">';
-    if (post.date) html += '<div style="font-size:13px;color:#6a7084;margin-bottom:6px;">' + esc(longDate(post.date)) + '</div>';
-    html += '<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;color:#16181f;">' + esc(post.title) + '</h1>';
-    paragraphs.forEach(p => {
-        html += '<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#2b2f3a;">' + esc(p).replace(/\n/g, '<br>') + '</p>';
-    });
-    html += '</td></tr>';
+    html += p('<strong>' + esc(post.title) + '</strong>' + (post.date ? '<br><span style="color:#666666;">' + esc(longDate(post.date)) + '</span>' : ''));
+    paragraphs.forEach(para => { html += p(esc(para).replace(/\n/g, '<br>')); });
 
     const gameList = (Array.isArray(post.games) ? post.games : []).map(slug => games[slug]).filter(Boolean);
-    gameList.forEach(game => {
-        html += '<tr><td style="padding:4px 24px 12px;">' +
-            '<table role="presentation" cellpadding="0" cellspacing="0"><tr>' +
-            (game.cover ? '<td style="padding-right:14px;"><a href="' + esc(game.page) + '"><img src="' + esc(game.cover) + '" width="64" height="64" alt="" style="display:block;border-radius:10px;border:0;"></a></td>' : '') +
-            '<td style="border-radius:999px;background:' + esc(game.color) + ';">' +
-            '<a href="' + esc(game.page) + '" style="display:inline-block;padding:12px 22px;' + font + 'font-size:15px;font-weight:700;color:' + textColorOn(game.color) + ';text-decoration:none;">' + (game.soon ? 'See ' : '&#9654; Play ') + esc(game.title) + '</a>' +
-            '</td></tr></table></td></tr>';
-    });
+    const links = gameList.map(game => ({ label: (game.soon ? 'See ' : 'Play ') + game.title, url: game.page }))
+        .concat((Array.isArray(post.links) ? post.links : []).map(l => ({ label: l.label || l.url, url: safeUrl(l.url, updates) })).filter(l => l.url))
+        .concat([{ label: 'Read it on the website', url: postUrl }]);
+    html += p(links.map(l => '<a href="' + esc(l.url) + '" style="' + link + '">' + esc(l.label) + '</a>').join('<br>'));
+    html += p('Digits &amp; Kineto');
 
-    const links = (Array.isArray(post.links) ? post.links : [])
-        .map(l => ({ label: l.label || l.url, url: safeUrl(l.url, updates) })).filter(l => l.url);
-    html += '<tr><td style="padding:8px 24px 24px;' + font + 'font-size:15px;line-height:1.8;">';
-    links.forEach(l => {
-        html += '<a href="' + esc(l.url) + '" style="color:#2477e0;font-weight:600;">' + esc(l.label) + '</a><br>';
-    });
-    html += '<a href="' + esc(postUrl) + '" style="color:#2477e0;font-weight:600;">Read it on the website</a></td></tr>';
-
-    html += '<tr><td style="border-top:1px solid #e3e6ee;padding:16px 24px;' + font + 'font-size:12px;line-height:1.6;color:#6a7084;">' +
+    html += '<p style="margin:24px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#777777;">' +
         "You're getting this because you subscribed to Digits &amp; Kineto updates on " +
-        '<a href="' + esc(cfg.site) + '" style="color:#6a7084;">digitsandkineto.com</a>. ' +
-        '<a href="{{ unsubscribe_url_click }}" style="color:#6a7084;">Unsubscribe</a></td></tr>' +
-        '</table></td></tr></table></body></html>';
+        '<a href="' + esc(cfg.site) + '" style="color:#777777;">digitsandkineto.com</a>. ' +
+        '<a href="{{ unsubscribe_url_click }}" style="color:#777777;">Unsubscribe</a></p>' +
+        '</div></body></html>';
 
     return {
         subject: (preview ? '[Preview] ' : '') + String(post.emailSubject || post.title || 'Digits & Kineto update'),

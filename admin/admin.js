@@ -8,9 +8,8 @@
                 plays it inside the page), then Approve or Deny
      Online     the party server's status and every party with its players: Kick
    Digitsofpi and Kineto only:
-     Players    find an account: ban, helper, hide, rename, erase its DASH runs; the
-                banned usernames (unban)
-     Helpers    appoint a helper (a username), or take it away
+     Players    find an account: ban, make helper (5 clicks), hide, rename, erase its
+                DASH runs; the helpers; the banned usernames (unban)
      Resets     password reset requests: approve or deny
      Scores     the scores server: counts, DASH's hidden minimums, a board (remove a
                 score), and wiping every board
@@ -101,24 +100,26 @@
     function errText(e) {
         return (e && e.error) || 'That didn’t work.';
     }
-    // a button that asks once more before it does something ("Ban: sure?")
-    function sureButton(label, cls, go) {
+    // a button that asks before it does something ("Ban: sure?"). checks: how many
+    // more clicks it takes after the first (1 unless said: Make helper 5, Wipe 20);
+    // 4 seconds without one and it starts over
+    function sureButton(label, cls, go, checks) {
         var b = el('button', 'adm-btn ' + (cls || ''), esc(label));
         b.type = 'button';
-        var armed = false, t = 0;
+        checks = checks || 1;
+        var left = 0, t = 0;
+        var reset = function () { left = 0; b.textContent = label; b.classList.remove('armed'); };
         b.onclick = function () {
-            if (!armed) {
-                armed = true;
-                b.textContent = label + ': sure?';
+            clearTimeout(t);
+            if (!left) left = checks + 1;
+            left--;
+            if (left) {
+                b.textContent = label + ': sure?' + (checks > 1 ? ' (' + left + ' more click' + (left === 1 ? '' : 's') + ')' : '');
                 b.classList.add('armed');
-                clearTimeout(t);
-                t = setTimeout(function () { armed = false; b.textContent = label; b.classList.remove('armed'); }, 4000);
+                t = setTimeout(reset, 4000);
                 return;
             }
-            clearTimeout(t);
-            armed = false;
-            b.classList.remove('armed');
-            b.textContent = label;
+            reset();
             go(b);
         };
         return b;
@@ -178,7 +179,6 @@
         ['runs', 'Runs', ''],
         ['online', 'Online', ''],
         ['players', 'Players', 'dev'],
-        ['helpers', 'Helpers', 'dev'],
         ['resets', 'Resets', 'dev'],
         ['scores', 'Scores', 'dev'],
         ['pi', 'Pi', 'dev'],
@@ -222,7 +222,7 @@
             b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
         pane.innerHTML = '';
-        ({ runs: runsTab, online: onlineTab, players: playersTab, helpers: helpersTab, resets: resetsTab, scores: scoresTab, pi: piTab, relay: relayTab })[name]();
+        ({ runs: runsTab, online: onlineTab, players: playersTab, resets: resetsTab, scores: scoresTab, pi: piTab, relay: relayTab })[name]();
     }
 
     // ---------------- Runs: watch, approve, deny ----------------
@@ -451,6 +451,8 @@
         box.appendChild(f);
         var table = el('div', 'adm-table');
         box.appendChild(table);
+        var helpersBox = el('div', 'adm-sub');
+        box.appendChild(helpersBox);
         var bannedBox = el('div', 'adm-sub');
         box.appendChild(bannedBox);
         var find = function () {
@@ -480,6 +482,23 @@
         };
         banned();
         box.reloadBanned = banned;
+        // who the helpers are (Make helper / Remove helper are on each player above)
+        var helpers = function () {
+            adm('/helpers').then(function (j) {
+                helpersBox.innerHTML = '<h2>Helpers</h2><p class="adm-small">Helpers can watch runs and approve or deny them, and kick players (on the Online tab, or with /kick in DASH Parkour, where their name shows ADMIN). They can&rsquo;t ban, and they don&rsquo;t get the developer tools.</p>';
+                var h = j.helpers || [];
+                if (!h.length) { helpersBox.appendChild(el('p', 'adm-empty', 'No helpers yet. Find a player above and click Make helper.')); return; }
+                h.forEach(function (x) {
+                    var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>since ' + esc(day(x.since)) + '</span>');
+                    row.appendChild(sureButton('Remove helper', 'no', function () {
+                        adm('/helper', { name: x.name, on: false }).then(function (r) { note(box, r.text); helpers(); find(); }, function (e) { note(box, errText(e), true); });
+                    }));
+                    helpersBox.appendChild(row);
+                });
+            }, function () {});
+        };
+        helpers();
+        box.reloadHelpers = helpers;
     }
     function playerRow(p, box, reload) {
         var row = el('div', 'adm-player');
@@ -490,8 +509,8 @@
         var bad = function (e) { note(box, errText(e), true); };
         if (p.role !== 'dev') {
             act.appendChild(sureButton(p.role === 'helper' ? 'Remove helper' : 'Make helper', '', function () {
-                adm('/helper', { name: p.name, on: p.role !== 'helper' }).then(function (j) { note(box, j.text); reload(); }, bad);
-            }));
+                adm('/helper', { name: p.name, on: p.role !== 'helper' }).then(function (j) { note(box, j.text); reload(); box.reloadHelpers(); }, bad);
+            }, p.role === 'helper' ? 1 : 5));
             act.appendChild(sureButton(p.hide ? 'Show on boards' : 'Hide from boards', '', function () {
                 adm('/hide', { name: p.name, on: !p.hide }).then(done(p.hide ? p.name + ' shows on the boards again.' : p.name + ' is hidden from the boards.'), bad);
             }));
@@ -513,38 +532,6 @@
         }
         row.appendChild(act);
         return row;
-    }
-
-    // ---------------- Helpers (Digitsofpi and Kineto) ----------------
-    function helpersTab() {
-        var box = el('div', 'adm-box');
-        pane.appendChild(box);
-        box.appendChild(el('p', 'adm-lead', 'Helpers can watch runs and approve or deny them, and kick players (here on the Online tab, or with /kick in DASH Parkour, where their name shows ADMIN). They can&rsquo;t ban, and they don&rsquo;t get the developer tools.'));
-        var f = el('form', 'adm-row', '<input type="text" placeholder="Appoint a helper: their username" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="adm-btn ok" type="submit">Appoint</button>');
-        box.appendChild(f);
-        var list = el('div', 'adm-sub');
-        box.appendChild(list);
-        var load = function () {
-            adm('/helpers').then(function (j) {
-                list.innerHTML = '<h2>Helpers</h2>';
-                var h = j.helpers || [];
-                if (!h.length) { list.appendChild(el('p', 'adm-empty', 'No helpers yet.')); return; }
-                h.forEach(function (x) {
-                    var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>since ' + esc(day(x.since)) + '</span>');
-                    row.appendChild(sureButton('Remove', 'no', function () {
-                        adm('/helper', { name: x.name, on: false }).then(function (r) { note(box, r.text); load(); }, function (e) { note(box, errText(e), true); });
-                    }));
-                    list.appendChild(row);
-                });
-            }, function (e) { note(box, errText(e), true); });
-        };
-        f.onsubmit = function (e) {
-            e.preventDefault();
-            var n = f.querySelector('input').value.trim();
-            if (!n) return;
-            adm('/helper', { name: n, on: true }).then(function (r) { note(box, r.text); f.querySelector('input').value = ''; load(); }, function (er) { note(box, errText(er), true); });
-        };
-        load();
     }
 
     // ---------------- Resets (Digitsofpi and Kineto) ----------------
@@ -649,11 +636,11 @@
         bf.onsubmit = function (e) { e.preventDefault(); var b = bf.querySelector('input').value.trim(); if (b) showBoard(b); };
         // wipe every board
         var wsec = el('div', 'adm-sub adm-danger', '<h2>Wipe every board</h2><p class="adm-small">Every score and playtime on every board goes, for everyone (accounts and saved progress stay). This can&rsquo;t be undone.</p>');
-        wsec.appendChild(button('Wipe every board…', 'no', function () {
+        wsec.appendChild(sureButton('Wipe every board', 'no', function () {
             var t = prompt('Type WIPE to wipe every board.');
             if (t !== 'WIPE') return;
             adm('/wipe', { sure: 'WIPE' }).then(function (j) { note(box, 'Wiped (' + j.n + ' scores).'); }, function (e) { note(box, errText(e), true); });
-        }));
+        }, 20));
         box.appendChild(wsec);
     }
 

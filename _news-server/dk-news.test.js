@@ -66,7 +66,7 @@ test('post ids match the Updates page, including duplicates', () => {
 test('the real posts.js parses', () => {
     const posts = news.readPosts(fs.readFileSync(path.join(ROOT, 'updates/posts.js'), 'utf8'));
     assert.ok(posts.length >= 2);
-    assert.equal(posts[0].id, 'dash-parkour-mega-multiplayer');
+    assert.ok(posts.every(p => p.id && p.title)); // (the newest changes with every post)
 });
 
 test('the first check only remembers existing posts', async () => {
@@ -96,7 +96,8 @@ test('a new post is previewed to the team, then sent 30 minutes later, once', as
     const html = t.api.calls.filter(c => c[0] === 'html')[1][1];
     assert.doesNotMatch(html, /Cancel this email/);
     assert.match(html, /\{\{ unsubscribe_url_click \}\}/);
-    assert.match(html, /https:\/\/digitsandkineto.com\/updates\/images\/ffp.png/);
+    assert.doesNotMatch(html, /<img|ffp\.png/); // plain: no pictures
+    assert.doesNotMatch(html, /background:#(?!ffffff)/);
     assert.match(html, /Play DASH Parkour/);
     assert.match(html, /<p[^>]*>First.<\/p><p[^>]*>Second.<\/p>/);
     assert.match(html, /updates\/#funny-physics-3d-is-out/);
