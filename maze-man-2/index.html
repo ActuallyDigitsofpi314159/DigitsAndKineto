@@ -162,21 +162,29 @@ function toUI(px, py) { return { x: (px - UX) / U, y: (py - UY) / U }; }
    ARCDASH FONT (ported from the KA version)
    ===================================================================== */
 var AD = (function () {
-  var c = null, drawOn = true;
+  // (onePath: a letter's strokes all go into one path, stroked once at the end: a fading
+  // letter's crossing strokes then don't show twice as strong)
+  var c = null, drawOn = true, onePath = false;
   function arc(x, y, w, h, a0, a1) {
     if (!drawOn) return;
-    c.beginPath(); c.ellipse(x, y, Math.abs(w / 2), Math.abs(h / 2), 0, a0 * D2R, a1 * D2R, false); c.stroke();
+    var rx = Math.abs(w / 2), ry = Math.abs(h / 2);
+    if (onePath) { c.moveTo(x + rx * Math.cos(a0 * D2R), y + ry * Math.sin(a0 * D2R)); c.ellipse(x, y, rx, ry, 0, a0 * D2R, a1 * D2R, false); return; }
+    c.beginPath(); c.ellipse(x, y, rx, ry, 0, a0 * D2R, a1 * D2R, false); c.stroke();
   }
   function line(x0, y0, x1, y1) {
     if (!drawOn) return;
+    if (onePath) { c.moveTo(x0, y0); c.lineTo(x1, y1); return; }
     c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
   }
   function ellipse(x, y, w, h) {
     if (!drawOn) return;
-    c.beginPath(); c.ellipse(x, y, Math.abs(w / 2), Math.abs(h / 2), 0, 0, TAU); c.stroke();
+    var rx = Math.abs(w / 2), ry = Math.abs(h / 2);
+    if (onePath) { c.moveTo(x + rx, y); c.ellipse(x, y, rx, ry, 0, 0, TAU); return; }
+    c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.stroke();
   }
   function point(x, y) {
     if (!drawOn) return;
+    if (onePath) { var pp = new Path2D(); pp.arc(x, y, c.lineWidth / 2, 0, TAU); c.fillStyle = c.strokeStyle; c.fill(pp); return; }
     c.beginPath(); c.arc(x, y, c.lineWidth / 2, 0, TAU); c.fillStyle = c.strokeStyle; c.fill();
   }
   function glyph(ch, x, y, s) {
@@ -530,31 +538,14 @@ var AD = (function () {
   }
   function width(txt, s) { var w = 0; for (var i = 0; i < txt.length; i++) w += charW(txt[i], s); return w; }
   // A letter fading in or out: its strokes cross (a line over an arc), and drawn see-through
-  // each crossing showed twice as strong. It's drawn solid on a scratch canvas first, then
-  // copied over in one go at its see-through-ness.
-  var layer = null;
-  function faded(cx, ch, px, y, s, cw) {
-    var cv = cx.canvas, m = cx.getTransform();
-    if (!layer) layer = document.createElement('canvas');
-    if (layer.width !== cv.width || layer.height !== cv.height) { layer.width = cv.width; layer.height = cv.height; }
-    // (the letter's box on the canvas, with room for its strokes)
-    var pad = s * 0.6, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    [[px - pad, y - s * 1.2 - pad], [px + cw + pad, y - s * 1.2 - pad], [px - pad, y + s * 0.6 + pad], [px + cw + pad, y + s * 0.6 + pad]].forEach(function (q) {
-      var X = m.a * q[0] + m.c * q[1] + m.e, Y = m.b * q[0] + m.d * q[1] + m.f;
-      x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y);
-    });
-    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
-    x1 = Math.min(cv.width, Math.ceil(x1)); y1 = Math.min(cv.height, Math.ceil(y1));
-    if (x1 <= x0 || y1 <= y0) return;
-    var g = layer.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(x0, y0, x1 - x0, y1 - y0);
-    g.setTransform(m);
-    g.strokeStyle = cx.strokeStyle; g.fillStyle = cx.fillStyle; g.lineWidth = cx.lineWidth;
-    g.lineCap = cx.lineCap; g.lineJoin = cx.lineJoin;
-    c = g; glyph(ch, px, y, s); c = cx;
-    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
-    cx.drawImage(layer, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-    cx.restore();
+  // each crossing showed twice as strong. Its strokes go into one path, stroked once.
+  // ([2026-12-07] it used to be drawn on a whole-screen scratch canvas and copied over,
+  // which made the game lag)
+  function faded(cx, ch, px, y, s) {
+    cx.beginPath();
+    onePath = true;
+    try { glyph(ch, px, y, s); } finally { onePath = false; }
+    cx.stroke();
   }
   // Draw text. opts.letter(i, n) may return {a, s, dx, dy, r} to animate each letter.
   function text(cx, txt, x, y, s, align, opts) {
@@ -576,7 +567,7 @@ var AD = (function () {
           cx.translate(-mx, -my);
           if (L.a !== undefined) cx.globalAlpha = baseA * clamp(L.a, 0, 1);
         }
-        if (cx.globalAlpha < 0.999) faded(cx, ch, px, y, s, cw);
+        if (cx.globalAlpha < 0.999) faded(cx, ch, px, y, s);
         else glyph(ch, px, y, s);
         cx.restore();
       }

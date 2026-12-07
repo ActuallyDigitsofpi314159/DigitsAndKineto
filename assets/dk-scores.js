@@ -209,6 +209,7 @@
         b.back.remove();
         b.form.destroy();
         if (b.onDone) b.onDone(player);
+        setTimeout(needEmail, 0); // (an account still without an email: its box next)
     }
     function getReset() {
         try {
@@ -258,7 +259,8 @@
         // (a forgotten password: the request, under the password)
         var bReset = el('button', { type: 'button', onclick: function () { if (!busy) forgot(); } });
         var forgotRow = el('div', { 'class': 'dkn-forgot' }, [el('span', { text: 'Forgot your password?' }), bReset]);
-        var closeBtn = inline ? null : el('button', { 'class': 'dkn-plain', type: 'button', text: 'CLOSE', onclick: function () { if (opts.onClose) opts.onClose(); } });
+        var force = !!opts.force; // [2026-12-07] an account without an email: add one first
+        var closeBtn = inline || force ? null : el('button', { 'class': 'dkn-plain', type: 'button', text: 'CLOSE', onclick: function () { if (opts.onClose) opts.onClose(); } });
         // (signed in: what can be done)
         var bPass = el('button', { 'class': 'dkn-plain', type: 'button', text: 'CHANGE PASSWORD', onclick: function () { if (!busy) { setView('pass'); focus(); } } });
         var bOut = el('button', { 'class': 'dkn-plain', type: 'button', text: 'SIGN OUT', onclick: function () { if (!busy) { signOut(); setView('login'); ok('Signed out on this device.'); } } });
@@ -274,7 +276,7 @@
             links
         ]);
         var panel = el('div', { 'class': 'dkn' + (inline ? ' dkn-inline' : ''), role: inline ? 'region' : 'dialog', 'aria-labelledby': tid }, [
-            inline ? null : el('button', { 'class': 'dkn-x', type: 'button', 'aria-label': 'Close', text: '×', onclick: function () { if (opts.onClose) opts.onClose(); } }),
+            inline || force ? null : el('button', { 'class': 'dkn-x', type: 'button', 'aria-label': 'Close', text: '×', onclick: function () { if (opts.onClose) opts.onClose(); } }),
             title, note, lead, form
         ]);
         if (!inline) panel.setAttribute('aria-modal', 'true');
@@ -324,13 +326,13 @@
                 lines.push(player.pass ? link('Back', function () { setView('me'); }) : link('Sign out', function () { signOut(); setView('login'); }));
             } else if (v === 'email') {
                 title.textContent = player.email ? 'Change your email' : 'Add your email';
-                lead.textContent = 'For resetting the password of ' + player.name + ' if you forget it.';
+                lead.textContent = force && !player.email ? 'Every D&K account needs an email now, for resetting its password if you forget it. Add one to your account (' + player.name + ') to keep playing.' : 'For resetting the password of ' + player.name + ' if you forget it.';
                 f.email = f.pass = true;
                 email.value = player.email || '';
                 pass.setAttribute('autocomplete', 'current-password');
                 passL.textContent = 'Your password';
                 go.textContent = 'SAVE';
-                lines.push(link('Back', function () { setView('me'); }));
+                lines.push(force && !player.email ? link('Sign out', function () { signOut(); setView('login'); ok('Signed out on this device.'); }) : link('Back', function () { setView('me'); }));
             } else if (v === 'rename') {
                 title.textContent = 'Change your username';
                 lead.textContent = 'Your scores and progress stay with your account.';
@@ -367,7 +369,8 @@
         function start() {
             reset = getReset();
             if (reset && player && player.name.toLowerCase() === String(reset.name).toLowerCase()) dropReset();
-            if (player) setView(player.pass ? 'me' : 'pass');
+            if (player && force && player.pass && !player.email) setView('email');
+            else if (player) setView(player.pass ? 'me' : 'pass');
             else if (reset) { name.value = reset.name; setView('login'); }
             else setView(opts.name || old ? 'create' : 'login');
             checkReset();
@@ -548,20 +551,23 @@
     // the account box as a pop-up (the games): opts { color, note, onDone(player), name }
     function openNameBox(opts) {
         opts = opts || {};
+        if (box && box.force && player && !player.email) return; // (the email box comes first)
         if (box) close();
-        var f = makeForm({ color: opts.color, note: opts.note, name: opts.name, onClose: function () { close(); } });
+        // (force: an account without an email can't close it until it has one, or signs out)
+        var stuck = function () { return opts.force && player && !player.email; };
+        var f = makeForm({ color: opts.color, note: opts.note, name: opts.name, force: opts.force, onClose: function () { if (!stuck()) close(); } });
         var back = el('div', { 'class': 'dkn-back' }, [f.el]);
         // the game must not see the keys typed here (or the clicks)
         ['keydown', 'keyup', 'keypress'].forEach(function (t) {
             back.addEventListener(t, function (e) {
                 e.stopPropagation();
-                if (t === 'keydown' && e.key === 'Escape') close();
+                if (t === 'keydown' && e.key === 'Escape' && !stuck()) close();
             });
         });
         ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'wheel'].forEach(function (t) {
-            back.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'mousedown' && e.target === back) close(); });
+            back.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'mousedown' && e.target === back && !stuck()) close(); });
         });
-        box = { back: back, onDone: opts.onDone, form: f };
+        box = { back: back, onDone: opts.onDone, form: f, force: !!opts.force };
         document.body.appendChild(back);
         f.focus();
         refresh().then(function () { if (box && box.back === back) f.again(); });
@@ -823,5 +829,14 @@
         nameLine: nameLine,
         sync: sync
     };
-    refresh();
+    // [2026-12-07] accounts made before emails were asked for: add one first (a box that
+    // stays until there is one, or the player signs out), on every page and in every game
+    function needEmail() {
+        if (!player || player.email || !player.pass || !document.body) return;
+        if (box && box.force) return;
+        if (box) return; // (another box is open: after it)
+        openNameBox({ force: true });
+    }
+    listeners.push(function () { setTimeout(needEmail, 0); });
+    refresh().then(function () { setTimeout(needEmail, 0); });
 })();

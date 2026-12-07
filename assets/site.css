@@ -323,6 +323,7 @@ button { font: inherit; }
 /* Small slanted button variant (used inside pages). */
 .slant-btn.slant-sm { height: 42px; flex: 0 0 auto; max-width: none; padding: 0 22px; font-size: 0.92rem; }
 
+.nav-scrollbar { display: none; }
 @media (max-width: 720px) {
     .site-header { flex-wrap: wrap; gap: 14px; padding-top: 16px; }
     .site-logo-mark { width: 52px; height: 52px; border-radius: 12px; }
@@ -339,6 +340,10 @@ button { font: inherit; }
     .slant-btn { flex: 0 0 auto; height: 46px; padding: 0 20px; font-size: 0.92rem; }
     .nav-new { flex: 0 0 auto; }
     .scene-nav { padding-top: 12px; } /* (room for the NEW! badges: the row scrolls, so it clips) */
+    /* the row's own scrollbar (site.js sizes the thumb; phones hide real scrollbars) */
+    .nav-scrollbar { order: 3; flex-basis: 100%; position: relative; height: 4px; margin: -8px 0 0; border-radius: 2px; background: rgba(255, 255, 255, 0.1); display: none; }
+    .nav-scrollbar.is-on { display: block; }
+    .nav-scrollbar span { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 2px; background: rgba(255, 255, 255, 0.55); }
 }
 
 /* ==========================================================================

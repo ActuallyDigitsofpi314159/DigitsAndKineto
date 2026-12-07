@@ -2,6 +2,9 @@
    GAME LIST — edit this file to change the homepage.
 
    featured : folder name of the game shown in the big "featured" spot.
+   latest   : folder names of our newest games, shown in a smaller "NEW" strip
+              attached under the featured one (the featured game stays). Leave it
+              empty ([]) and the strip doesn't show. e.g. latest: ['wumpus-hunt']
    order    : every game, in the order it appears on the homepage.
               - A string is a folder inside /games (it must contain game.js).
               - An object with `placeholder: true` shows a "coming soon" card.
@@ -25,6 +28,7 @@
    ========================================================================== */
 window.DK_GAMES = {
     featured: 'dash-parkour',
+    latest: [],
     order: [
         'dash-parkour',
         'path-of-light',

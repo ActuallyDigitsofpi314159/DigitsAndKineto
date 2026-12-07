@@ -6,8 +6,10 @@
      DKBoards.has(slug)              true if the game (its games/<slug> folder) has boards
      DKBoards.render(el, slug)       draws the game's boards into el
 
-   A board has pages (the small arrows by its title); a page has columns, each
-   one board on the server (its id) with its own ranks. Adding a game's boards:
+   A board has pages (the row of page tabs under its title, scrolling sideways; the
+   first page, the total time, opens first); a page has columns, each one board on
+   the server (its id) with its own ranks. A name shows a DEV or HELPER tag, and
+   the full name and tags on hover when it's cut off. Adding a game's boards:
    add it to SETS below, with the server's board ids (dash-server/scores-server.js).
    ========================================================================== */
 (function () {
@@ -30,11 +32,11 @@
     // kind: how the scores read. time: 12.34s / 1:02.34; dur: 3h 05m; num: as is
     var SETS = {
         'dash-parkour': [
-            { title: 'Speedrun Times', kind: 'time', note: 'ONLY players who have BEATEN DASH Parkour show here.', noteBold: true, pages: [
+            { title: 'Speedrun Times', kind: 'time', pages: [
+                { name: 'Full game', cols: [['dash-total', 'Full game']], sub: 'The sum of a player’s best time on every level.' },
                 { name: 'Area totals', cols: cols(['dash-a1', 'dash-a2', 'dash-a3', 'dash-ax'], ['Area 1', 'Area 2', 'Area 3', 'Area X']),
                   sub: 'Each area’s total is the sum of a player’s best times on its 4 levels.' },
-                dashArea(0), dashArea(1), dashArea(2), dashArea(3),
-                { name: 'Full game', cols: [['dash-total', 'Full game']], sub: 'The sum of a player’s best time on every level.' }
+                dashArea(0), dashArea(1), dashArea(2), dashArea(3)
             ] },
             { title: 'Playtime', kind: 'dur', pages: [
                 { cols: cols(['dash-play', 'dash-play7'], ['All time', 'Last 7 days']) }
@@ -94,7 +96,15 @@
         resizeTimer = setTimeout(function () { live.forEach(function (b) { if (b.el.isConnected) b.fit(); }); }, 150);
     });
 
-    var ARROW_L = '&lsaquo;', ARROW_R = '&rsaquo;';
+    var ROLES = { dev: 'DEV', helper: 'HELPER' };
+    // a name cut off (...): its full name and tags on hover
+    document.addEventListener('mouseover', function (e) {
+        var c = e.target.closest && e.target.closest('.lb-row .cell[data-full]');
+        if (!c) return;
+        var nm = c.querySelector('.nm');
+        if (nm && nm.scrollWidth > nm.clientWidth + 1) c.title = c.getAttribute('data-full');
+        else c.removeAttribute('title');
+    });
     // (the fade between pages: none for those who'd rather no motion)
     var FADE_MS = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
 
@@ -105,16 +115,16 @@
         host.appendChild(b.el);
         var many = set.pages.length > 1;
         b.el.innerHTML =
-            '<div class="lb-board-head"><h3>' + esc(set.title) + '</h3>' +
-            (many ? '<div class="lb-pager"><button type="button" class="lb-arrow" data-step="-1" aria-label="Previous page">' + ARROW_L + '</button>' +
-                '<span class="lb-pname"></span><button type="button" class="lb-arrow" data-step="1" aria-label="Next page">' + ARROW_R + '</button></div>' : '') +
-            '</div>' +
-            (set.note ? '<p class="lb-note">' + (set.noteBold ? '<strong>' + esc(set.note) + '</strong>' : esc(set.note)) + '</p>' : '') +
+            '<div class="lb-board-head"><h3>' + esc(set.title) + '</h3></div>' +
+            (many ? '<div class="lb-pages" role="tablist">' + set.pages.map(function (pg, i) {
+                return '<button type="button" class="lb-page" role="tab" data-page="' + i + '">' + esc(pg.name || 'Page ' + (i + 1)) + '</button>';
+            }).join('') + '</div>' : '') +
+            (set.note ? '<p class="lb-note">' + esc(set.note) + '</p>' : '') +
             '<p class="lb-sub" hidden></p>' +
             '<div class="lb-me" aria-live="polite"></div>' +
             '<div class="lb-tables"></div>';
         var E = {
-            pname: b.el.querySelector('.lb-pname'),
+            pages: b.el.querySelector('.lb-pages'),
             sub: b.el.querySelector('.lb-sub'),
             me: b.el.querySelector('.lb-me'),
             tables: b.el.querySelector('.lb-tables')
@@ -123,27 +133,37 @@
         E.me.addEventListener('click', function (e) {
             if (e.target.closest('.lb-login') && window.DKScores && window.DKScores.openNameBox) window.DKScores.openNameBox({ color: getComputedStyle(E.me).getPropertyValue('--game-color').trim() || undefined });
         });
-        // a page turn: the board fades out, the next page fades in
+        // a page tab: the board fades out, that page fades in
         var turnTimer = 0;
-        b.el.querySelectorAll('[data-step]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var n = set.pages.length;
-                page = (page + Number(btn.getAttribute('data-step')) + n) % n; // (round and round)
-                if (E.pname) E.pname.innerHTML = pageName();
-                b.el.classList.add('is-turning');
-                clearTimeout(turnTimer);
-                turnTimer = setTimeout(b.draw, FADE_MS);
-            });
+        if (E.pages) E.pages.addEventListener('click', function (e) {
+            var btn = e.target.closest('.lb-page');
+            if (!btn) return;
+            var to = Number(btn.getAttribute('data-page'));
+            if (to === page) return;
+            page = to;
+            markPage();
+            b.el.classList.add('is-turning');
+            clearTimeout(turnTimer);
+            turnTimer = setTimeout(b.draw, FADE_MS);
         });
-        function pageName() {
-            var pg = set.pages[page];
-            return esc(pg.name || '') + ' <span class="count">' + (page + 1) + ' / ' + set.pages.length + '</span>';
+        // the open page's tab lit, and scrolled into view in its row
+        function markPage() {
+            if (!E.pages) return;
+            E.pages.querySelectorAll('.lb-page').forEach(function (btn, i) {
+                btn.classList.toggle('is-on', i === page);
+                btn.setAttribute('aria-selected', i === page ? 'true' : 'false');
+                if (i === page) {
+                    var l = btn.offsetLeft - E.pages.offsetLeft, r = l + btn.offsetWidth;
+                    if (l < E.pages.scrollLeft) E.pages.scrollLeft = l - 8;
+                    else if (r > E.pages.scrollLeft + E.pages.clientWidth) E.pages.scrollLeft = r - E.pages.clientWidth + 8;
+                }
+            });
         }
         function shown() { b.el.classList.remove('is-turning'); }
 
         b.draw = function () {
             var pg = set.pages[page], my = ++gen;
-            if (E.pname) E.pname.innerHTML = pageName();
+            markPage();
             E.sub.textContent = pg.sub || '';
             E.sub.hidden = !pg.sub;
             if (!window.DKScores) { E.me.textContent = 'The leaderboards can’t be reached right now.'; shown(); return; }
@@ -188,8 +208,10 @@
                 boards.forEach(function (bd) {
                     var row = bd.rows[r];
                     if (!row) { h += '<div class="cell"></div>'; return; }
-                    h += '<div class="cell' + (row.me ? ' is-me' : '') + '">' +
-                        '<span class="nm">' + esc(row.name) + '</span><span class="tm">' + esc(fmt(set.kind, row.s)) + '</span></div>';
+                    var role = ROLES[row.role] || '';
+                    h += '<div class="cell' + (row.me ? ' is-me' : '') + '" data-full="' + esc(row.name + (role ? ' (' + role + ')' : '')) + '">' +
+                        '<div class="in"><span class="nm">' + esc(row.name) + '</span>' + (role ? '<i class="lb-role ' + esc(row.role) + '">' + role + '</i>' : '') +
+                        '<span class="tm">' + esc(fmt(set.kind, row.s)) + '</span></div></div>';
                 });
                 h += '</div>';
             }
@@ -209,14 +231,12 @@
                 h += '<b>#' + num(me.r) + '</b>' + (pg.cols.length > 1 ? ' in ' + esc(pg.cols[at][1]) : '') +
                     ' &middot; better than <b>' + me.betterThan + '%</b> of ' + num(me.of) + ' player' + (me.of === 1 ? '' : 's');
             }
-            var more = [], notWon = false;
+            var more = [];
             all.forEach(function (bd, k) {
                 var what = pg.cols.length > 1 ? ' on ' + esc(pg.cols[k][1]) : '';
                 if (bd.pending) more.push('<span class="lb-tag">Pending</span> your ' + esc(fmt(set.kind, bd.pending.s)) + what + ': Digits or Kineto watch it first');
                 if (bd.denied) more.push('<span class="lb-tag no">Denied</span> your ' + esc(fmt(set.kind, bd.denied.s)) + what + (bd.denied.why ? ' (' + esc(bd.denied.why) + ')' : ''));
-                if (bd.notWon) notWon = true;
             });
-            if (notWon) more.push('Your times show here once you beat the game.');
             E.me.innerHTML = h + (more.length ? '<span class="lb-more">' + more.join('<br>') + '</span>' : '');
         };
 

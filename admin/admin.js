@@ -11,7 +11,7 @@
      Players    find an account: ban, make helper (5 clicks), hide, rename, erase its
                 DASH runs; the helpers; the banned usernames (unban)
      Resets     password reset requests: approve or deny
-     Scores     the scores server: counts, DASH's hidden minimums, a board (remove a
+     Scores     the scores server: counts, a board (remove a
                 score), and wiping every board
      Pi         the Pi's commands (dash-party status, update, restart, log...)
      Relay      the Cloudflare relay: usage, and setting it up
@@ -282,10 +282,7 @@
                 var b = el('button', 'adm-run' + (r.id === R.sel ? ' on' : ''));
                 b.type = 'button';
                 b.dataset.id = r.id;
-                var flags = '';
-                if (r.under) flags += '<i class="f-under">under its minimum</i>';
-                if (!r.won) flags += '<i class="f-won">hasn’t beaten DASH yet</i>';
-                b.innerHTML = '<b>' + esc(r.what) + '</b> <span class="t">' + esc(S.time(r.ms)) + '</span><br><span class="n">' + esc(r.name) + '</span> <span class="a">' + esc(ago(r.at)) + '</span>' + (flags ? '<br>' + flags : '');
+                b.innerHTML = '<b>' + esc(r.what) + '</b> <span class="t">' + esc(S.time(r.ms)) + '</span><br><span class="n">' + esc(r.name) + '</span> <span class="a">' + esc(ago(r.at)) + '</span>';
                 b.onclick = function () { openRun(r.id); };
                 sec.appendChild(b);
             });
@@ -320,11 +317,7 @@
         head.appendChild(el('h2', '', esc(v.what || v.board) + ' by ' + esc(v.name || '?')));
         head.appendChild(el('p', 'adm-runinfo', esc(bits.join(' · ')) + '<br>Sent ' + esc(when(v.at))));
         var warn = [];
-        if (v.under) warn.push('FASTER THAN THE LEVEL’S MINIMUM' + (v.min ? ' (' + S.time(v.min) + ')' : '') + '!');
-        else if (v.first && v.min) warn.push('Would be #1. The level’s minimum: ' + S.time(v.min));
-        else if (v.first && me.role === 'dev') warn.push('Would be #1. The level has no minimum yet.');
-        else if (v.first) warn.push('Would be #1.');
-        if (!v.won) warn.push('They haven’t beaten the game yet: their times show once they do.');
+        if (v.first) warn.push('Would be #1.');
         if (warn.length) head.appendChild(el('p', 'adm-warn', warn.map(esc).join('<br>')));
         V.appendChild(head);
         var act = el('div', 'adm-act');
@@ -570,8 +563,6 @@
     }
 
     // ---------------- Scores (Digitsofpi and Kineto) ----------------
-    var DASH_LEVELS = [];
-    ['1', '2', '3', 'X'].forEach(function (a, k) { for (var i = 1; i <= 4; i++) DASH_LEVELS.push(['dash-' + (k * 4 + i), a + '-' + i]); });
     function scoresTab() {
         var box = el('div', 'adm-box');
         pane.appendChild(box);
@@ -582,35 +573,6 @@
                 st.appendChild(el('div', 'adm-stat', '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>'));
             });
         }, function (e) { note(box, errText(e), true); });
-        // DASH's hidden minimums
-        var mins = el('div', 'adm-sub', '<h2>DASH Parkour minimums</h2><p class="adm-small">A time faster than its level&rsquo;s minimum is held for review. Players never see these. Empty: none.</p>');
-        var grid = el('div', 'adm-mins');
-        mins.appendChild(grid);
-        box.appendChild(mins);
-        var loadMins = function () {
-            adm('/min').then(function (j) {
-                var m = j.min || {};
-                grid.innerHTML = '';
-                DASH_LEVELS.forEach(function (L) {
-                    var cell = el('label', 'adm-min', '<span>' + L[1] + '</span>');
-                    var inp = document.createElement('input');
-                    inp.inputMode = 'decimal';
-                    inp.placeholder = 'none';
-                    inp.value = m[L[1]] ? (m[L[1]] / 1000).toFixed(2) : '';
-                    inp.title = 'Seconds';
-                    inp.onchange = function () {
-                        var v = inp.value.trim();
-                        var ms = v ? Math.round(parseFloat(v) * 1000) : 0;
-                        if (v && !(ms > 0)) { note(box, 'Type the minimum in seconds, like 12.34 (or leave it empty).', true); return; }
-                        adm('/min', { board: L[0], ms: ms }).then(function () { note(box, L[1] + (ms ? ': the minimum is ' + (ms / 1000).toFixed(2) + 's now.' : ': no minimum now.')); }, function (e) { note(box, errText(e), true); });
-                    };
-                    cell.appendChild(inp);
-                    cell.appendChild(el('i', '', 's'));
-                    grid.appendChild(cell);
-                });
-            }, function (e) { note(box, errText(e), true); });
-        };
-        loadMins();
         // a board: the top 100, and removing a score
         var bsec = el('div', 'adm-sub', '<h2>A board</h2>');
         var bf = el('form', 'adm-row', '<input type="text" placeholder="Board id, like dash-1, dash-total, wumpus, maze, gp-1, pol-total" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="adm-btn" type="submit">Show</button>');

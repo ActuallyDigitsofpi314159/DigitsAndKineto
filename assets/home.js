@@ -50,6 +50,22 @@
         featuredEl.classList.remove('is-loading');
     }
 
+    // our newest games: a smaller strip attached under the featured one (games.js `latest`)
+    function renderLatest(games) {
+        var el = document.getElementById('featured-new');
+        if (!el) return;
+        if (!games || !games.length) { el.hidden = true; featuredEl.classList.remove('has-new'); return; }
+        el.innerHTML = '<span class="new-tag">NEW</span>' + games.map(function (game) {
+            var soon = soonOf(game);
+            return '<a class="new-game" href="' + esc(game.page) + '" style="--game-color:' + esc(game.color) + '">' +
+                '<img src="' + esc(game.cover) + '" alt="" width="56" height="56">' +
+                '<span class="new-title">' + esc(game.title) + '</span>' +
+                '<span class="new-play">' + (soon ? esc(soon) : 'Play') + '</span></a>';
+        }).join('');
+        el.hidden = false;
+        featuredEl.classList.add('has-new');
+    }
+
     function cardHTML(game, i) {
         if (game.placeholder) {
             var soon = game.soon || 'Coming soon';
@@ -99,6 +115,7 @@
     window.DKGames.loadAll('games/').then(function (result) {
         data = result;
         renderFeatured(result.featured);
+        renderLatest(result.latest);
         renderGrid();
     });
 })();

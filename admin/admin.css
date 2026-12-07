@@ -46,8 +46,7 @@
 .adm-form details { margin: 12px 0 0; color: var(--text-2); font-size: 14px; }
 .adm-form summary { cursor: pointer; }
 .adm-form button { margin-top: 14px; }
-@media (pointer: coarse) { .adm-row input, .adm-form input, .adm-min input { font-size: 16px; } }
-
+@media (pointer: coarse) { .adm-row input, .adm-form input, 
 /* ---- Runs ---- */
 .adm-runs { display: grid; grid-template-columns: 290px 1fr; gap: 16px; align-items: start; }
 .adm-runlist { max-height: 78vh; overflow: auto; padding-right: 4px; }
@@ -61,8 +60,6 @@
 .adm-run .n { color: var(--text); }
 .adm-run .a { color: var(--text-3); font-size: 12px; }
 .adm-run i { display: inline-block; font-style: normal; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 7px; margin: 4px 4px 0 0; }
-.adm-run .f-under { background: rgba(255, 154, 0, 0.2); color: #ffd27a; }
-.adm-run .f-won { background: rgba(255, 255, 255, 0.1); color: var(--text-2); }
 .adm-runinfo { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .adm-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 74vh; margin-top: 10px; border-radius: 12px; overflow: hidden; border: 2px solid #ff9a00; background: #000; }
 .adm-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -102,11 +99,6 @@
 .adm-reset { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
 .adm-reset.on { border-color: #ff9a00; }
 .adm-reset h3 { margin: 0; font: 700 16px var(--font-head); }
-.adm-mins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 560px; }
-.adm-min { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-.adm-min span { width: 30px; color: var(--text-2); font-weight: 700; }
-.adm-min input { width: 100%; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid #3a3f55; background: #0a0b12; color: #fff; font: 14px var(--font-mono); }
-.adm-min i { font-style: normal; color: var(--text-3); }
 .adm-danger { border: 1px solid rgba(198, 40, 40, 0.5); border-radius: 12px; padding: 12px; }
 
 /* ---- Pi ---- */

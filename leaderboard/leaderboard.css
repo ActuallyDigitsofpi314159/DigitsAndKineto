@@ -55,30 +55,27 @@
 }
 .search:focus-within svg { color: #fff; transform: rotate(-12deg) scale(1.1); }
 
-/* ---- game tabs: the open one in the middle, the rest fading out both ways ---- */
+/* ---- game tabs: a row that scrolls sideways, the open one lit ---- */
 .lb-tabs { display: flex; align-items: flex-end; gap: 10px; }
 .lb-tabs > .lb-arrow { margin-bottom: 8px; }
-/* the open tab exactly in the middle; the others on each side, cut off at the edges */
 .lb-tab-strip {
     flex: 1 1 auto;
     min-width: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: end;
-    column-gap: 4px;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    /* (no scroll bar: it would sit between the tabs and the panel; swipe, or the arrows) */
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    /* the open tab's lower edge covers the panel's */
+    position: relative;
+    z-index: 2;
+    margin-bottom: -2px;
 }
-.lb-tab-side { display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow: hidden; }
-.lb-tab-side.is-left {
-    justify-content: flex-end;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%);
-    mask-image: linear-gradient(90deg, transparent, #000 45%);
-}
-.lb-tab-side.is-right {
-    justify-content: flex-start;
-    -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent);
-    mask-image: linear-gradient(90deg, #000 55%, transparent);
-}
-.lb-tab-side .lb-tab { flex: 0 0 auto; }
+.lb-tab-strip::-webkit-scrollbar { display: none; }
+.lb-tab { flex: 0 0 auto; }
 .lb-tab {
     padding: 12px 22px 10px;
     border: 2px solid transparent;
@@ -90,9 +87,9 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     white-space: nowrap;
+    flex: 0 0 auto;
     color: var(--text-2);
-    /* the further from the open tab, the fainter: the list goes round */
-    opacity: calc(0.62 - var(--d, 1) * 0.17);
+    opacity: 0.55;
     background: none;
     cursor: pointer;
     transition: opacity 0.2s ease, color 0.2s ease;
@@ -105,7 +102,6 @@
     background: rgba(16, 19, 31, 0.92);
     position: relative;
     z-index: 2;
-    margin-bottom: -2px;
     padding-bottom: 12px;
     cursor: default;
 }

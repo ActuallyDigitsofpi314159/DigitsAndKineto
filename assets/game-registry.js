@@ -61,12 +61,14 @@
     }
 
     // Loads every folder in window.DK_GAMES.order (relative to gamesDir).
-    // Resolves to { featured: game|null, list: [game | placeholder, ...] }.
+    // Resolves to { featured: game|null, list: [game | placeholder, ...], latest: [game, ...] }.
     function loadAll(gamesDir) {
         var config = window.DK_GAMES || { order: [] };
         var order = config.order || [];
         var folders = order.filter(function (e) { return typeof e === 'string'; });
         if (config.featured && folders.indexOf(config.featured) === -1) folders.push(config.featured);
+        var latest = (config.latest || []).filter(function (e) { return typeof e === 'string'; });
+        latest.forEach(function (f) { if (folders.indexOf(f) === -1) folders.push(f); });
 
         return Promise.all(folders.map(function (f) {
             return games[f] ? true : loadScript(gamesDir + encodeURIComponent(f) + '/game.js');
@@ -80,7 +82,8 @@
                                 soon: comingText(entry.release) });
                 }
             });
-            return { featured: games[config.featured] || null, list: list };
+            return { featured: games[config.featured] || null, list: list,
+                     latest: latest.map(function (f) { return games[f]; }).filter(Boolean) };
         });
     }
 

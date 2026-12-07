@@ -9,11 +9,11 @@
     // Scene buttons, left to right. `href` is relative to the site root.
     // Leave `href` empty to show a locked "coming soon" button.
     var NAV = [
-        { id: 'converter', label: 'DK Converter', href: 'dkconverter/' },
         { id: 'about',     label: 'About Us',      href: 'about/' },
         { id: 'updates',   label: 'Updates',      href: 'updates/' },
         { id: 'leaderboard', label: 'Leaderboard', href: 'leaderboard/', isNew: true },
-        { id: 'account',   label: 'Account',      href: 'account/', isNew: true }
+        { id: 'account',   label: 'Account',      href: 'account/', isNew: true },
+        { id: 'converter', label: 'DK Converter', href: 'dkconverter/' }
     ];
 
     // The NEW! badges show until Wednesday Dec 9, 2026, 11 pm (US Central time)
@@ -48,8 +48,9 @@
             // a small red NEW! on the corner (outside the button, which clips what it holds)
             html += item.isNew && Date.now() < NEW_UNTIL ? '<span class="nav-new" style="--i:' + i + '">' + btn + '<span class="new-badge" aria-label="new">NEW!</span></span>' : btn;
         });
-        html += '</nav>';
+        html += '</nav><div class="nav-scrollbar" aria-hidden="true"><span></span></div>';
         header.innerHTML = html;
+        navScrollbar(header);
 
         header.querySelectorAll('.slant-btn.is-locked').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -59,6 +60,27 @@
             });
             btn.addEventListener('animationend', function () { btn.classList.remove('wobble'); });
         });
+    }
+
+    // Phones: the buttons scroll sideways, and a thin bar under them shows where you are
+    // (phones hide their own scrollbars)
+    function navScrollbar(header) {
+        var nav = header.querySelector('.scene-nav'), bar = header.querySelector('.nav-scrollbar');
+        if (!nav || !bar) return;
+        var thumb = bar.firstChild;
+        function update() {
+            var over = nav.scrollWidth - nav.clientWidth;
+            bar.classList.toggle('is-on', over > 2);
+            if (over <= 2) return;
+            var w = nav.clientWidth / nav.scrollWidth;
+            thumb.style.width = (w * 100) + '%';
+            thumb.style.left = ((nav.scrollLeft / over) * (1 - w) * 100) + '%';
+        }
+        nav.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+        update();
+        setTimeout(update, 600); // (after the buttons slide in)
     }
 
     // Fade out, then navigate. Exported so scripts can use it for JS navigation.

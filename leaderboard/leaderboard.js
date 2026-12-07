@@ -21,16 +21,19 @@
     var CURVE = '<svg viewBox="0 0 70 52" aria-hidden="true"><path d="M4 44 C 30 46, 52 34, 58 8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>' +
         '<path d="M47 14 L58 6 L63 19" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-    // the open tab exactly in the middle, three more each way (round and round), the
-    // outer ones cut off at the edges
-    function tab(d) {
-        var n = games.length, i = ((open + d) % n + n) % n, g = games[i], far = Math.abs(d);
-        return '<button type="button" class="lb-tab' + (d === 0 ? ' is-on' : '') + '" data-i="' + i + '"' +
-            (d === 0 ? ' aria-current="true" style="--game-color: ' + esc(g.color) + '"' : ' style="--d: ' + far + '"') + '>' + esc(g.title) + '</button>';
-    }
+    // every game's tab in a row that scrolls sideways; the open one lit and scrolled
+    // to the middle
     function drawTabs() {
-        strip.innerHTML = '<div class="lb-tab-side is-left">' + tab(-3) + tab(-2) + tab(-1) + '</div>' + tab(0) +
-            '<div class="lb-tab-side is-right">' + tab(1) + tab(2) + tab(3) + '</div>';
+        strip.innerHTML = games.map(function (g, i) {
+            return '<button type="button" class="lb-tab' + (i === open ? ' is-on' : '') + '" data-i="' + i + '"' +
+                (i === open ? ' aria-current="true"' : '') + ' style="--game-color: ' + esc(g.color) + '">' + esc(g.title) + '</button>';
+        }).join('');
+        var on = strip.querySelector('.lb-tab.is-on');
+        if (on && strip.scrollWidth > strip.clientWidth) {
+            var to = on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
+            try { strip.scrollTo({ left: to, behavior: strip.dataset.drawn ? 'smooth' : 'auto' }); } catch (e) { strip.scrollLeft = to; }
+        }
+        strip.dataset.drawn = '1';
     }
 
     // another game: the tabs move at once, and the open tab's top and the panel's edge

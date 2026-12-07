@@ -28,9 +28,35 @@
     letter-spacing: -0.01em;
     color: var(--text);
 }
-.lb-pager { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-weight: 600; font-size: 0.9rem; }
-.lb-pager .lb-arrow { width: 32px; height: 32px; margin: 0; font-size: 1.1rem; border-radius: 9px; }
-.lb-pager .count { color: var(--text-3); font-weight: 500; margin-left: 4px; }
+/* the board's pages: a row of tabs, scrolling sideways when they don't fit */
+.lb-pages {
+    display: flex;
+    gap: 6px;
+    margin-top: 12px;
+    padding-bottom: 6px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+    -webkit-overflow-scrolling: touch;
+}
+.lb-pages::-webkit-scrollbar { height: 5px; }
+.lb-pages::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); border-radius: 3px; }
+.lb-page {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 999px;
+    background: rgba(8, 10, 18, 0.6);
+    color: var(--text-2);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+.lb-page:hover { color: #fff; border-color: rgba(255, 255, 255, 0.6); }
+.lb-page.is-on { color: #fff; border-color: var(--game-color, #fff); background: color-mix(in srgb, var(--game-color, var(--dk-red)) 22%, transparent); cursor: default; }
 .lb-note, .lb-sub { margin: 6px 0 0; font-size: 0.85rem; color: var(--text-3); }
 .lb-sub[hidden] { display: none; }
 .lb-me {
@@ -84,7 +110,21 @@
 .lb-row > div { padding: 7px 12px; min-width: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 0.9rem; }
 .lb-row:nth-child(odd) { background: rgba(255, 255, 255, 0.025); }
 .lb-row .rk { color: var(--text-3); font-variant-numeric: tabular-nums; justify-content: flex-end; }
-.lb-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e7eaf3; }
+/* a score: the name, its tag, the score; in a narrow column the tag and score go under the name */
+.lb-row .cell { display: block; container-type: inline-size; }
+.lb-row .in { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lb-row .nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e7eaf3; }
+.lb-row .in .tm { margin-left: auto; }
+@container (max-width: 190px) {
+    .lb-row .in { flex-wrap: wrap; row-gap: 1px; }
+    .lb-row .nm { flex: 1 0 100%; }
+    .lb-row .in .tm { order: 1; margin-left: 0; }
+    .lb-row .in .lb-role { order: 2; }
+}
+/* DEV (Digits and Kineto) and HELPER, by the name */
+.lb-role { flex: 0 0 auto; font-style: normal; font-size: 0.6rem; font-weight: 800; letter-spacing: 0.08em; line-height: 1; padding: 3px 5px; border-radius: 5px; }
+.lb-role.dev { background: rgba(253, 58, 64, 0.22); color: #ff8a8e; }
+.lb-role.helper { background: rgba(44, 138, 255, 0.22); color: #8cc2ff; }
 .lb-row .tm { flex: 0 0 auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 0.85rem; }
 .lb-row.top1 .rk { color: #ffd54a; font-weight: 700; }
 .lb-row.top2 .rk { color: #d6dbe6; font-weight: 700; }
@@ -96,6 +136,8 @@
 /* Phones and portrait screens: the name above the score */
 @media (orientation: portrait) and (max-width: 900px) {
     .lb-board-head h3 { font-size: 1.25rem; }
+    .lb-page { padding: 6px 11px; font-size: 0.78rem; }
+    .lb-role { font-size: 0.52rem; padding: 2px 4px; }
     .lb-cols { grid-template-columns: 26px repeat(var(--cols), minmax(0, 1fr)); }
     .lb-colhead > div { padding: 8px 6px; font-size: 0.7rem; letter-spacing: 0.06em; }
     .lb-row > div { padding: 6px; flex-direction: column; gap: 0; font-size: 0.8rem; }
