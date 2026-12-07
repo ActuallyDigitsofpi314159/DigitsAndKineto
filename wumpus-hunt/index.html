@@ -655,7 +655,7 @@ function resetRooms() {
   rooms = [];
   for (let i = 1; i <= N; i++) {
     rooms[i] = [];
-    for (let j = 1; j <= N; j++) rooms[i][j] = { shown: false, type: "basic", stepCount: 0, reveal: 0 };
+    for (let j = 1; j <= N; j++) rooms[i][j] = { shown: false, type: "basic", stepCount: 0, reveal: 0, kn: 0 };
   }
 }
 resetRooms();
@@ -1296,11 +1296,25 @@ function movePredator() {
 function updatePlayerRoom() {
   if (wumpusAt(playerLocX, playerLocY) >= 0) inWumpus = true;
   if (isPit(playerLocX, playerLocY)) inPit = true;
-  // (with the server, a room shows once its colour is known: at once if it was seen before)
-  if (!SRV.on || (SRV.types[playerLocX + "," + playerLocY] && !batAnim)) rooms[playerLocX][playerLocY].shown = true;
+  // (with the server too: at once, grey until its colour comes; not while a bat flies,
+  // which holds the room it drops you in)
+  if (!SRV.on || !batAnim) rooms[playerLocX][playerLocY].shown = true;
   if (haveStepped) rooms[playerLocX][playerLocY].stepCount++;
 }
 
+// A room's ring. With the leaderboard server, a room's colour is only known once the
+// server has checked the step into it (so nobody can read it early): until then the ring is
+// grey, then the right colour fades in. (Predator: the colours change as the Wumpus moves,
+// so they're unknown again while a step is being checked.)
+function ringAt(i, j, x, y, d, a) {
+  const r = rooms[i][j];
+  let known = true;
+  if (SRV.on) known = !!SRV.types[i + "," + j] && !(mode === "predator" && (SRV.queue.length || (SRV.busy && SRV.act === "m")));
+  r.kn = !SRV.on ? 1 : known ? Math.min(1, r.kn + dt * 6) : 0; // (offline: as it always was)
+  if (r.kn < 1) { strokeWeight(5); stroke(185); noFill(); setAlpha(a * (1 - r.kn)); ellipse(x, y, d, d); }
+  if (r.kn > 0) { ringStyle(roomType(i, j)); setAlpha(a * r.kn); ellipse(x, y, d, d); }
+  setAlpha(1);
+}
 function ringStyle(type) {
   strokeWeight(5);
   stroke(0, 100, 255);
@@ -1417,16 +1431,10 @@ function sceneGame() {
       r.reveal = Math.min(1, r.reveal + dt * 4);
       const e = easeOut3(r.reveal);
       if (blindfoldMode) {
-        if (i === playerLocX && j === playerLocY) {
-          ringStyle(roomType(i, j)); setAlpha(e);
-          ellipse(pvx * 65 - 30, pvy * 65 - 30, 50, 50);
-          setAlpha(1);
-        }
+        // (your room's ring moves with you)
+        if (i === playerLocX && j === playerLocY) ringAt(i, j, pvx * 65 - 30, pvy * 65 - 30, 50, e);
       } else {
-        ringStyle(roomType(i, j)); setAlpha(e);
-        const d = 50 * (0.7 + 0.3 * e);
-        ellipse(i * 65 - 30, j * 65 - 30, d, d);
-        setAlpha(1);
+        ringAt(i, j, i * 65 - 30, j * 65 - 30, 50 * (0.7 + 0.3 * e), e);
       }
     }
   }
@@ -1437,12 +1445,8 @@ function sceneGame() {
     for (const d of dirs) {
       const nx = playerLocX + d[0], ny = playerLocY + d[1];
       if (nx < 1 || nx > N || ny < 1 || ny > N) continue;
-      // (their colours come with the server's answer: not while it's still checking a step)
-      if (SRV.on && (batAnim || SRV.queue.length || !SRV.types[nx + "," + ny])) continue;
-      ringStyle(roomType(nx, ny));
-      setAlpha(0.6 * easeOut3(rooms[playerLocX][playerLocY].reveal));
-      ellipse((pvx + d[0]) * 65 - 30, (pvy + d[1]) * 65 - 30, 44, 44);
-      setAlpha(1);
+      if (SRV.on && batAnim) continue; // (not while a bat carries you off)
+      ringAt(nx, ny, (pvx + d[0]) * 65 - 30, (pvy + d[1]) * 65 - 30, 44, 0.6 * easeOut3(rooms[playerLocX][playerLocY].reveal));
     }
   }
 
