@@ -156,6 +156,7 @@
     var PASS_MIN = 8, PASS_MAX = 64;
     var NEWS_URL = 'https://news.digitsandkineto.com';
     var EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    var SKIP_KEY = 'dk.scores.emailSkip'; // (this visit: the email box was skipped)
     function css() {
         if (document.getElementById('dk-scores-css')) return;
         var s = document.createElement('style');
@@ -204,7 +205,13 @@
             // (PLAY AS GUEST, under a game's box)
             '.dkn .dkn-guest{display:block;width:100%;margin-top:14px;padding:12px;background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);font-size:15px;letter-spacing:.1em}' +
             '.dkn .dkn-guest:hover{box-shadow:inset 0 0 0 1.5px #fff}' +
-            '.dkn p.dkn-guest-note{text-align:center}';
+            '.dkn p.dkn-guest-note{text-align:center}' +
+            // (the email's SKIP, at the right of its label)
+            '.dkn .dkn-labelrow{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}' +
+            '.dkn .dkn-labelrow label{margin-bottom:5px}' +
+            '.dkn .dkn-skip{flex:none;margin-bottom:5px;padding:6px 16px;border-radius:10px;font-size:12.5px;letter-spacing:.1em;background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}' +
+            '.dkn p.dkn-nomail{margin:10px 0 0;font-size:12px;color:#a9b1c6}' +
+            '.dkn p.dkn-nomail .dkn-link{font-size:12px}';
         document.head.appendChild(s);
     }
     function el(tag, attrs, kids) {
@@ -270,7 +277,15 @@
         var age = el('input', { type: 'checkbox' });
         var ageL = el('label', { 'class': 'dkn-check' }, [age, el('span', { text: 'I\'m 13 or older, or a parent said it\'s OK.' })]);
         var priv = el('p', { 'class': 'dkn-small', text: 'We only use this email to reset your password, and for D&K updates if you leave that box checked. We never show it to anyone. Questions? ' + CONTACT });
-        upd.addEventListener('change', function () { show(ageL, view === 'create' && upd.checked); });
+        upd.addEventListener('change', function () { show(ageL, view === 'create' && upd.checked && !skipMail); });
+        // [2026-12-07] SKIP: no email (at sign-up, or the box asking an older account for one)
+        var skipMail = false;
+        var skipBtn = el('button', { 'class': 'dkn-skip', type: 'button', text: 'SKIP', onclick: function () { if (!busy) skipEmail(); } });
+        var emailHead = el('div', { 'class': 'dkn-labelrow' }, [emailL, skipBtn]);
+        var noMail = el('p', { 'class': 'dkn-small dkn-nomail' }, [
+            el('span', { text: 'No email: if you forget your password, Digits & Kineto reset it for you (Forgot your password?). ' }),
+            el('button', { 'class': 'dkn-link', type: 'button', text: 'Add an email after all', onclick: function () { skipMail = false; setView('create', true); email.focus(); } })
+        ]);
         var go = el('button', { 'class': 'dkn-go', type: 'submit' });
         // (a forgotten password: the request, under the password)
         var bReset = el('button', { type: 'button', onclick: function () { if (!busy) forgot(); } });
@@ -285,7 +300,7 @@
         name.value = player ? player.name : String(opts.name || old).replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
 
         var form = el('form', { onsubmit: submit, novalidate: '' }, [
-            nameL, name, emailL, email, priv, passL, pass, forgotRow, pass2L, pass2, updL, ageL,
+            nameL, name, emailHead, email, priv, noMail, passL, pass, forgotRow, pass2L, pass2, updL, ageL,
             el('div', { 'class': 'dkn-row' }, [bPass, bOut]),
             err,
             el('div', { 'class': 'dkn-row' }, [closeBtn, go]),
@@ -329,7 +344,7 @@
                 lead.textContent = 'There\'s no account called ' + (name.value.trim() || 'that') + ' yet. To make it yours, add these:';
                 f.name = f.pass = f.pass2 = f.email = f.upd = true;
                 pass.placeholder = PASS_MIN + ' or more characters';
-                email.value = ''; upd.checked = true; age.checked = false;
+                if (!keepMsg) { email.value = ''; upd.checked = true; age.checked = false; }
                 go.textContent = 'CREATE ACCOUNT';
                 lines.push(link('Back (I have an account)', function () { setView('login'); focus(); }));
             } else if (v === 'me') {
@@ -348,7 +363,7 @@
                 lines.push(player.pass ? link('Back', function () { setView('me'); }) : link('Sign out', function () { signOut(); setView('login'); }));
             } else if (v === 'email') {
                 title.textContent = player.email ? 'Change your email' : 'Add your email';
-                lead.textContent = force && !player.email ? 'Every D&K account needs an email now, for resetting its password if you forget it. Add one to your account (' + player.name + ') to keep playing.' : 'For resetting the password of ' + player.name + ' if you forget it.';
+                lead.textContent = force && !player.email ? 'Add an email to your account (' + player.name + '), so you can reset your password if you ever forget it. No email? Press SKIP.' : 'For resetting the password of ' + player.name + ' if you forget it.';
                 f.email = f.pass = true;
                 email.value = player.email || '';
                 pass.setAttribute('autocomplete', 'current-password');
@@ -377,8 +392,12 @@
             show(nameL, f.name); show(name, f.name);
             show(passL, f.pass); show(pass, f.pass);
             show(pass2L, f.pass2); show(pass2, f.pass2);
-            show(emailL, f.email); show(email, f.email);
-            show(updL, f.upd); show(ageL, f.upd && upd.checked); show(priv, f.email);
+            if (v !== 'create' && v !== 'email') skipMail = false;
+            var mail = f.email && !(v === 'create' && skipMail);
+            show(emailHead, mail); show(email, mail); show(priv, mail);
+            show(skipBtn, v === 'create' || (v === 'email' && force && !player.email));
+            show(noMail, v === 'create' && skipMail);
+            show(updL, f.upd && !skipMail); show(ageL, f.upd && !skipMail && upd.checked);
             show(forgotRow, f.forgot);
             resetBtn();
             show(bPass.parentNode, f.acts);
@@ -465,6 +484,19 @@
                 checkReset();
             }, function (e) { fail(e); resetBtn(); });
         }
+        function skipEmail() {
+            if (view === 'create') {
+                skipMail = true;
+                var p0 = pass.value, p1 = pass2.value;
+                setView('create', true);
+                pass.value = p0; pass2.value = p1;
+                err.textContent = '';
+                return;
+            }
+            // (the box asking an older account for one: not again on this visit)
+            try { sessionStorage.setItem(SKIP_KEY, '1'); } catch (e) {}
+            if (opts.onClose) opts.onClose();
+        }
         function newPass() {
             var p = pass.value;
             if (p.length < PASS_MIN || p.length > PASS_MAX) { fail({ error: 'A password is ' + PASS_MIN + ' to ' + PASS_MAX + ' characters.' }); pass.focus(); return null; }
@@ -483,11 +515,12 @@
             } else if (view === 'create') {
                 var np = newPass();
                 if (np === null) return;
-                var em = email.value.trim();
-                if (!EMAIL_OK.test(em)) { fail({ error: em ? 'That email address doesn\'t look right.' : 'Type your email address (for resetting your password).' }); email.focus(); return; }
-                if (upd.checked && !age.checked) { fail({ error: 'For D&K updates, tick "I\'m 13 or older, or a parent said it\'s OK", or uncheck the updates box.' }); age.focus(); return; }
+                var em = skipMail ? '' : email.value.trim();
+                if (!skipMail && !EMAIL_OK.test(em)) { fail({ error: em ? 'That email address doesn\'t look right.' : 'Type your email address (for resetting your password), or press SKIP.' }); email.focus(); return; }
+                if (!skipMail && upd.checked && !age.checked) { fail({ error: 'For D&K updates, tick "I\'m 13 or older, or a parent said it\'s OK", or uncheck the updates box.' }); age.focus(); return; }
                 body = { name: n, pass: np, mode: 'create', email: em };
-                var wantsNews = upd.checked;
+                if (skipMail) { try { sessionStorage.setItem(SKIP_KEY, '1'); } catch (e) {} } // (not asked again this visit)
+                var wantsNews = upd.checked && !skipMail;
             } else if (view === 'email') {
                 var em2 = email.value.trim();
                 if (!EMAIL_OK.test(em2)) { fail({ error: 'That email address doesn\'t look right.' }); email.focus(); return; }
@@ -585,7 +618,7 @@
         if (box && box.force && player && !player.email) return; // (the email box comes first)
         if (box) close();
         // (force: an account without an email can't close it until it has one, or signs out)
-        var stuck = function () { return opts.force && player && !player.email; };
+        var stuck = function () { return opts.force && player && !player.email && !skipped(); };
         var f = makeForm({ color: opts.color, note: opts.note, name: opts.name, force: opts.force, guest: opts.guest, onClose: function () { if (!stuck()) close(); } });
         var back = el('div', { 'class': 'dkn-back' }, [f.el]);
         // the game must not see the keys typed here (or the clicks)
@@ -862,8 +895,9 @@
     };
     // [2026-12-07] accounts made before emails were asked for: add one first (a box that
     // stays until there is one, or the player signs out), on every page and in every game
+    function skipped() { try { return sessionStorage.getItem(SKIP_KEY) === '1'; } catch (e) { return false; } }
     function needEmail() {
-        if (!player || player.email || !player.pass || !document.body) return;
+        if (!player || player.email || !player.pass || !document.body || skipped()) return;
         if (box && box.force) return;
         if (box) return; // (another box is open: after it)
         openNameBox({ force: true });
