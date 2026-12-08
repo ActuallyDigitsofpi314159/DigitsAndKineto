@@ -144,6 +144,7 @@ All in `dash-sfx.js`. Every effect has a minimum gap so it can't machine-gun.
 | Name | Context | When | Variations |
 |---|---|---|---|
 | `fireball` / `spikeWall` / `thornShot` / `poisonSpray` / `vortexZap` | Game | Each vortex attack | `poisonSpray`: random bubbles |
+| `fireBurst` / `spikeBreak` / `zapFizz` / `thornBreak` / `poisonPop` | Game | A vortex attack breaking (a fireball puffs out, the spike wall bursts, a beam fizzles, the thorns crack, a poison ball pops) | Quiet, as many can sound at once; `spikeBreak` (only ever one) is fuller |
 | `vortexAlarm` | Game | The vortex starts collapsing (stabilize now) | |
 | `touchpoint` | Game | Touching a touchpoint | Each one plays the next note of the Dash motif |
 | `vortexBreak` | Game | A vortex life is broken | |

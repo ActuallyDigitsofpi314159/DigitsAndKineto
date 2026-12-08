@@ -1391,6 +1391,8 @@ var P = { x: 1.5, y: 1.5, a: 0, pitch: 0, vx: 0, vy: 0, bob: 0, bobAmt: 0 };
 var world = null;
 var fadeBlack = 1;                     // screen fade from black (start of game / back to menu)
 function setScene(s) { scene = s; st = 0; }
+// [2026-12-08] playtime (in a maze, not paused), deaths and mazes entered, for the leaderboard's stats
+var mzPlay = window.DKScores && DKScores.playtime ? DKScores.playtime('maze', function () { return scene === 'game' && !game.paused; }) : null;
 
 // Title screen world (same layout as KA)
 var titleWorld = worldFromText([
@@ -1518,6 +1520,7 @@ function pauseBtnHit(px, py) { var r = pauseBtnRect(); return isTouch && px > r.
 
 // data: the level as the leaderboard server made it (else it's made here, and doesn't count)
 function loadLevel(lv, data) {
+  if (mzPlay) mzPlay.count('mazes');
   if (data) { world = worldFromServer(data); level = data.level; simRand = seededRand(data.seed); }
   else { level = lv; world = generateLevel(lv); simRand = Math.random; MZ.on = false; }
   P.x = world.spawn.x; P.y = world.spawn.y; P.a = world.spawn.a; P.pitch = 0; P.vx = P.vy = 0;
@@ -1968,6 +1971,7 @@ var btnRetry = new Button('Try Again', 190, 458, 220, 48);
 var btnMenuD = new Button('Main Menu', 190, 516, 220, 44, { secondary: true, size: 18 });
 function startDeath() {
   setScene('dead');
+  if (mzPlay) mzPlay.count('deaths');
   MZ.counted = MZ.on;
   MZ.on = false;
   mzPrefetch();

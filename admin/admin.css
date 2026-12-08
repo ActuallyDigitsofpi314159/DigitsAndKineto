@@ -119,3 +119,6 @@
 .adm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .adm-out { margin: 8px 0 0; background: #06070b; border: 1px solid #262a38; border-radius: 12px; padding: 12px 14px; min-height: 240px; max-height: 60vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 13px/1.45 var(--font-mono); }
 .adm-out .b { font-weight: 700; } .adm-out .d { opacity: 0.6; } .adm-out .r { color: #ff6b6b; } .adm-out .g { color: #5ee08a; } .adm-out .y { color: #ffd166; } .adm-out .c { color: #6cd3ff; }
+
+/* [2026-12-08] Players: 20 show, the rest scroll */
+.adm-players { overflow-y: auto; overscroll-behavior: contain; }

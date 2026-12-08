@@ -473,6 +473,8 @@ function polEv(e, pos, extra) {
 }
 function polPos() { return [playerX, playerY, playerZ]; }
 // Play: a go from the first level
+// [2026-12-08] playtime (in a level, not paused or dead) and deaths, for the leaderboard's stats
+PL.play = window.DKScores && DKScores.playtime ? DKScores.playtime("pol", function () { return scene === "game" && !dead && !PL.paused; }) : null;
 function polGo() {
   PL.lvT0 = TIME; PL.cpAt = millis();
   PL.go = currentLevel === 0 && !!PL.tm && !PL.tm.off;
@@ -1121,7 +1123,7 @@ function draw() {
     onGround = onSurface;
  
     if ((keys[32] || DKTouch.jumpHeld) && onGround) { isJumping = true; onGround = false; jumpSpeed = -8; DKAudio.sfx("jump"); } // jump
-    if (playerY > fallResetY)  dead = true; // fell into the void
+    if (playerY > fallResetY && !dead) { dead = true; if (PL.play) PL.play.count("deaths"); } // fell into the void
  
     // did we reach the goal?
     if (goal && scene === "game" && checkHorizontalCollision(playerX, playerY, playerZ, goal)) {

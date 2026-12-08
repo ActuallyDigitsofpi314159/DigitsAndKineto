@@ -29,7 +29,17 @@
         return { name: 'Area ' + a, cols: c, sub: k === 3 ? 'X-4’s time includes the final chase.' : '' };
     }
 
-    // kind: how the scores read. time: 12.34s / 1:02.34; dur: 3h 05m; num: as is
+    // [2026-12-08] every game's second board: playtime and deaths (all time and the last 7
+    // days), and a page of the game's own (Wumpus Hunt's rooms, Maze Man 2's mazes)
+    function stats(g, extra) {
+        var pages = [
+            { name: 'Playtime', kind: 'dur', cols: cols([g + '-play', g + '-play7'], ['All time', 'Last 7 days']) },
+            { name: 'Deaths', kind: 'num', cols: cols([g + '-deaths', g + '-deaths7'], ['All time', 'Last 7 days']) }
+        ];
+        if (extra) pages.push(extra);
+        return { title: 'Playtime & Stats', kind: 'num', pages: pages };
+    }
+    // kind: how the scores read (a page can have its own). time: 12.34s / 1:02.34; dur: 3h 05m; num: as is
     var SETS = {
         'dash-parkour': [
             { title: 'Speedrun Times', kind: 'time', pages: [
@@ -38,27 +48,29 @@
                   sub: 'Each area’s total is the sum of a player’s best times on its 4 levels.' },
                 dashArea(0), dashArea(1), dashArea(2), dashArea(3)
             ] },
-            { title: 'Playtime', kind: 'dur', pages: [
-                { cols: cols(['dash-play', 'dash-play7'], ['All time', 'Last 7 days']) }
-            ] }
+            stats('dash')
         ],
         'generic': [
             { title: 'Speedrun Times', kind: 'time', pages: [
                 { name: 'Total', cols: [['gp-total', 'Total time']], sub: 'The sum of a player’s best level times, once all 9 levels have one.' },
                 levels('gp-', 1, 3), levels('gp-', 4, 6), levels('gp-', 7, 9)
-            ] }
+            ] },
+            stats('gp')
         ],
         'path-of-light': [
             { title: 'Speedrun Times', kind: 'time', pages: [
                 { name: 'Total', cols: [['pol-total', 'Total time']], sub: 'One go, start to finish.' },
                 levels('pol-', 1, 3), levels('pol-', 4, 6), levels('pol-', 7, 9)
-            ] }
+            ] },
+            stats('pol')
         ],
         'maze-man-2': [
-            { title: 'Highest Level Reached', kind: 'num', pages: [{ cols: [['maze', 'Level']] }] }
+            { title: 'Highest Level Reached', kind: 'num', pages: [{ cols: [['maze', 'Level']] }] },
+            stats('maze', { name: 'Mazes entered', kind: 'num', cols: [['maze-mazes', 'All time']] })
         ],
         'wumpus-hunt': [
-            { title: 'Longest Win Streak', kind: 'num', pages: [{ cols: [['wumpus', 'Points']] }] }
+            { title: 'Longest Win Streak', kind: 'num', pages: [{ cols: [['wumpus', 'Points']] }] },
+            stats('wumpus', { name: 'Rooms entered', kind: 'num', cols: [['wumpus-rooms', 'All time']] })
         ]
     };
 
@@ -71,7 +83,7 @@
         var S = window.DKScores;
         if (kind === 'time') return S.time(v);
         if (kind === 'dur') return S.dur(v);
-        return String(v);
+        return num(v);
     }
     function num(n) { return Number(n).toLocaleString('en-US'); }
 
@@ -211,7 +223,7 @@
                     var role = ROLES[row.role] || '';
                     h += '<div class="cell' + (row.me ? ' is-me' : '') + '" data-full="' + esc(row.name + (role ? ' (' + role + ')' : '')) + '">' +
                         '<div class="in"><span class="nm">' + esc(row.name) + '</span>' + (role ? '<i class="lb-role ' + esc(row.role) + '">' + role + '</i>' : '') +
-                        '<span class="tm">' + esc(fmt(set.kind, row.s)) + '</span></div></div>';
+                        '<span class="tm">' + esc(fmt(data.pg.kind || set.kind, row.s)) + '</span></div></div>';
                 });
                 h += '</div>';
             }
@@ -234,8 +246,8 @@
             var more = [];
             all.forEach(function (bd, k) {
                 var what = pg.cols.length > 1 ? ' on ' + esc(pg.cols[k][1]) : '';
-                if (bd.pending) more.push('<span class="lb-tag">Pending</span> your ' + esc(fmt(set.kind, bd.pending.s)) + what + ': Digits or Kineto watch it first');
-                if (bd.denied) more.push('<span class="lb-tag no">Denied</span> your ' + esc(fmt(set.kind, bd.denied.s)) + what + (bd.denied.why ? ' (' + esc(bd.denied.why) + ')' : ''));
+                if (bd.pending) more.push('<span class="lb-tag">Pending</span> your ' + esc(fmt(pg.kind || set.kind, bd.pending.s)) + what + ': Digits or Kineto watch it first');
+                if (bd.denied) more.push('<span class="lb-tag no">Denied</span> your ' + esc(fmt(pg.kind || set.kind, bd.denied.s)) + what + (bd.denied.why ? ' (' + esc(bd.denied.why) + ')' : ''));
             });
             E.me.innerHTML = h + (more.length ? '<span class="lb-more">' + more.join('<br>') + '</span>' : '');
         };

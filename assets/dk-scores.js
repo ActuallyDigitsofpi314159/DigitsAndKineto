@@ -24,8 +24,10 @@
      DKScores.beacon(path, body)  a last request as the page closes (no answer)
      DKScores.timed(game)         a timed game's go with the server (see below)
      DKScores.time(ms)            a time as the boards show it: 12.34s, 1:02.34
-     DKScores.playtime(game, fn)  counts time played (DASH Parkour): fn() says if the
-                                  player is playing right now (see below)
+     DKScores.playtime(game, fn)  counts time played (every game): fn() says if the
+                                  player is playing right now (see below). The object it
+                                  gives has .count(what, n): deaths, and Wumpus Hunt's
+                                  rooms and Maze Man 2's mazes, sent with the time
      DKScores.dur(ms)             a length of time as the boards show it: 3h 05m
      DKScores.nameLine()          the line a game shows for the account: "Playing as NAME",
                                   "Keep NAME for your D&K account?" (a DASH Parkour
@@ -821,14 +823,16 @@
         };
         return tm;
     }
-    // ---------------- playtime (DASH Parkour) ----------------
+    // ---------------- playtime (every game), and deaths and the like ----------------
     // The game says, whenever asked, if the player is playing a level right now (no menu
     // open). Time counts while that's true, the page is in view, and a key (or the screen,
     // on a phone) was pressed in the last 2 minutes. Every 10 seconds the time is sent;
     // the server adds no more than the real time that went by.
     var IDLE_MS = 120000, TICK_MS = 10000;
     function playtime(game, isPlaying) {
-        var pt = { game: game, ms: 0, total: null, counted: false, off: false };
+        var pt = { game: game, ms: 0, total: null, counted: false, off: false, c: {} };
+        // [2026-12-08] a death (or a room, a maze): sent with the next check-in
+        pt.count = function (what, n) { pt.c[what] = (pt.c[what] || 0) + (n === undefined ? 1 : n); };
         var lastInput = 0, lastAt = 0, sending = false, sentAt = Date.now();
         var input = function () { lastInput = Date.now(); };
         ['keydown', 'pointerdown', 'touchstart'].forEach(function (t) { window.addEventListener(t, input, true); });
@@ -838,11 +842,13 @@
             try { return !!isPlaying(); } catch (e) { return false; }
         }
         function send() {
-            if (sending || pt.ms < 500) return;
-            var ms = Math.round(pt.ms);
+            var cs = pt.c, any = Object.keys(cs).length > 0;
+            if (sending || (pt.ms < 500 && !any)) return;
+            var ms = pt.ms < 500 ? 0 : Math.round(pt.ms);
             sending = true;
             sentAt = Date.now();
-            call('/play/tick', { game: game, ms: ms }, 8000).then(function (j) {
+            pt.c = {};
+            call('/play/tick', any ? { game: game, ms: ms, c: cs } : { game: game, ms: ms }, 8000).then(function (j) {
                 sending = false;
                 pt.ms = Math.max(0, pt.ms - ms);
                 pt.total = j.all;
@@ -852,6 +858,7 @@
                 // (offline: kept a little while, but no more than the server would take)
                 pt.ms = Math.min(pt.ms, 15000);
                 if (e && e.code === 400) pt.off = true;
+                else for (var w in cs) pt.c[w] = (pt.c[w] || 0) + cs[w]; // (counts: kept for the next try)
             });
         }
         setInterval(function () {

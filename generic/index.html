@@ -1318,6 +1318,9 @@ var currentLevel = 1;
 // the player is about once a second, and when the goal is touched. Its answer is the
 // leaderboard time. Offline, the game plays the same; the time just doesn't count.
 var GPS = { loading: false, done: true, cpAt: 0, result: null };
+// [2026-12-08] playtime (a level going, not paused) and deaths, for the leaderboard's stats
+var GP_PLAY = window.DKScores && DKScores.playtime ? DKScores.playtime('gp', function () { return !GPS.done && !GPS.loading && !gamePaused; }) : null;
+function gpDied() { if (GP_PLAY) GP_PLAY.count('deaths'); }
 function gpTm() { return window.GP_TM || null; }
 function gpPos() { return [player.position.x, player.position.y, player.position.z]; }
 function gpEv(e, pos, extra) {
@@ -2129,6 +2132,7 @@ function animate(){
                         player.position.set(0, 5, 0);
                         velocityY = 0;
                         levelStartTime = performance.now();
+                        gpDied();
                         gpSpawn();
                         continue;
                     }
@@ -2205,6 +2209,7 @@ function animate(){
             velocityY = 0;
             grounded = false;
             levelStartTime = performance.now();
+            gpDied();
             gpSpawn();
         }
         

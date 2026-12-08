@@ -465,6 +465,11 @@ function saveUnlocks() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(unl
 // and a room shows only once its colour is known (a moment later). If the server says
 // something happened (a bat, a pitfall, the Wumpus), the game goes with that. Offline (or when a streak
 // began offline) the game plays as before, and that streak doesn't count.
+// [2026-12-08] No more grey rooms: the server sends the whole cave with the round (packed,
+// so it can't be read at a glance), and the game plays it here at once, with the same rules
+// and the same dice as the server (SH below). The server still judges every step and shot,
+// one after another behind the game (SRV.out); if it ever saw something else, the streak
+// stops counting.
 const SRV = {
   on: false,          // this round is played against the server
   run: "", token: "", round: 0, seq: 0,
@@ -481,18 +486,125 @@ const SRV = {
   streak: 0,          // the streak the server counted
   recorded: false,    // it ended and went on the board (a new best for this name)
   offline: false,     // this streak doesn't count (it began, or went on, without the server)
-  note: ""            // why not (the title screen says it)
+  note: "",          // why not (the title screen says it)
+  sh: null,           // [2026-12-08] this round's cave, from the server (null: an older server)
+  out: []             // the steps and shots played here, still to be judged: [a, d, pos, over, hit]
+};
+// ---- [2026-12-08] the cave as the server has it (dash-server/scores-wumpus.js, the same rules) ----
+const SH = {
+  DIRS: { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] },
+  unpack(txt, runId) {
+    const bin = atob(txt), k = String(runId) || "x";
+    let out = "";
+    for (let i = 0; i < bin.length; i++) out += String.fromCharCode(bin.charCodeAt(i) ^ k.charCodeAt(i % k.length) ^ ((i * 151) & 255));
+    const a = JSON.parse(out);
+    return { w: a[0].map(function (q) { return { x: q[0], y: q[1], alive: true }; }), p: a[1].map(function (q) { return { x: q[0], y: q[1] }; }),
+      b: a[2].map(function (q) { return { x: q[0], y: q[1] }; }), rs: a[3] };
+  },
+  rnd(c) {
+    let t = (c.rs = (c.rs + 0x6d2b79f5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  },
+  key(x, y) { return x + "," + y; },
+  isPit(c, x, y) { return c.p.some(function (q) { return q.x === x && q.y === y; }); },
+  wumpusAt(c, x, y) { return c.w.findIndex(function (q) { return q.alive && q.x === x && q.y === y; }); },
+  batAt(c, x, y) { return c.b.findIndex(function (q) { return q.x === x && q.y === y; }); },
+  inside(c, x, y) { return x >= 1 && x <= c.N && y >= 1 && y <= c.N; },
+  roomType(c, i, j) {
+    let nearW = false, nearP = false;
+    for (const w of c.w) {
+      if (!w.alive) continue;
+      const d = Math.abs(i - w.x) + Math.abs(j - w.y);
+      if (c.mode === "predator" ? d <= 2 : d >= 1 && d <= 2) nearW = true;
+    }
+    for (const q of c.p) if (Math.abs(i - q.x) + Math.abs(j - q.y) === 1) nearP = true;
+    return nearW ? (nearP ? "combo" : "red") : nearP ? "green" : "basic";
+  },
+  movePredator(c) {
+    const w = c.w[0];
+    const opts = Object.values(SH.DIRS).map(function (dd) { return [w.x + dd[0], w.y + dd[1]]; }).filter(function (o) { return SH.inside(c, o[0], o[1]) && !SH.isPit(c, o[0], o[1]); });
+    if (!opts.length) return;
+    let pick;
+    if (SH.rnd(c) < PREDATOR_CHASE) {
+      const dist = function (o) { return Math.abs(o[0] - c.px) + Math.abs(o[1] - c.py); };
+      const best = Math.min.apply(null, opts.map(dist));
+      const bestOpts = opts.filter(function (o) { return dist(o) === best; });
+      pick = bestOpts[Math.floor(SH.rnd(c) * bestOpts.length)];
+    } else {
+      pick = opts[Math.floor(SH.rnd(c) * opts.length)];
+    }
+    w.x = pick[0]; w.y = pick[1];
+    if (w.x === c.px && w.y === c.py) c.over = "caught";
+  },
+  act(c, a, d) {
+    const dir = SH.DIRS[d];
+    const out = { moved: false, carried: [], hit: false, over: "", won: false };
+    if (a === "s") {
+      const k = SH.wumpusAt(c, c.px + dir[0], c.py + dir[1]);
+      if (k < 0) c.over = "miss";
+      else { c.w[k].alive = false; c.killed++; out.hit = true; if (c.killed >= c.w.length) c.won = true; }
+    } else {
+      const nx = c.px + dir[0], ny = c.py + dir[1];
+      if (SH.inside(c, nx, ny)) {
+        c.px = nx; c.py = ny; out.moved = true;
+        const k = SH.key(nx, ny);
+        c.shown[k] = true;
+        c.steps[k] = (c.steps[k] || 0) + 1;
+        if (SH.wumpusAt(c, nx, ny) >= 0) c.over = "wumpus";
+        else if (SH.isPit(c, nx, ny)) c.over = "pit";
+        else if (c.mode === "predator") SH.movePredator(c);
+        if (!c.over && SH.batAt(c, c.px, c.py) >= 0 && (c.steps[SH.key(c.px, c.py)] || 0) > 1) out.bat = [c.px, c.py, SH.roomType(c, c.px, c.py)];
+        for (let n = 0; n < 20 && !c.over && SH.batAt(c, c.px, c.py) >= 0 && (c.steps[SH.key(c.px, c.py)] || 0) > 1; n++) {
+          c.px = Math.round(1 + SH.rnd(c) * (c.N - 1));
+          c.py = Math.round(1 + SH.rnd(c) * (c.N - 1));
+          c.shown[SH.key(c.px, c.py)] = true;
+          out.carried.push([c.px, c.py]);
+          if (SH.wumpusAt(c, c.px, c.py) >= 0) c.over = "wumpus";
+          else if (SH.isPit(c, c.px, c.py)) c.over = "pit";
+        }
+      }
+    }
+    out.over = c.over;
+    out.won = c.won;
+    return out;
+  },
+  view(c) {
+    const blind = c.mode === "blind" || c.mode === "predator";
+    const rooms = [];
+    const add = function (x, y, withBat) { rooms.push([x, y, SH.roomType(c, x, y), withBat && SH.batAt(c, x, y) >= 0 ? 1 : 0]); };
+    if (blind) {
+      add(c.px, c.py, true);
+      if (c.mode === "predator") for (const dd of Object.values(SH.DIRS)) if (SH.inside(c, c.px + dd[0], c.py + dd[1])) add(c.px + dd[0], c.py + dd[1], false);
+    } else {
+      for (const k of Object.keys(c.shown)) { const xy = k.split(",").map(Number); add(xy[0], xy[1], true); }
+    }
+    return { n: c.N, pos: [c.px, c.py], rooms: rooms, killed: c.killed, total: c.w.length };
+  }
 };
 function srvReady() { return !!window.DKScores; }
+// [2026-12-08] playtime (in a cave), deaths and rooms entered, for the leaderboard's stats
+const WPLAY = window.DKScores && DKScores.playtime ? DKScores.playtime("wumpus", function () { return scene === "game"; }) : null;
+function countRoom() { if (WPLAY) WPLAY.count("rooms"); }
 function srvStartRound() {
-  SRV.on = false;
-  SRV.wait = null;
-  if (winStreak === 0) { SRV.offline = false; SRV.run = ""; SRV.token = ""; SRV.round = 0; SRV.streak = 0; SRV.note = ""; }
-  if (!srvReady() || SRV.offline) return;
-  const body = { mode: mode };
-  if (SRV.run) { body.run = SRV.run; body.token = SRV.token; body.round = SRV.round + 1; }
-  const w = SRV.wait = { state: "pending" };
-  DKScores.call("/wumpus/start", body, 5000).then(function (j) { w.state = "ok"; w.j = j; }, function (e) { w.state = "fail"; w.e = e; });
+  // ([2026-12-08] the last round's steps are judged first: its win has to count before the next)
+  const w = SRV.wait = { state: "pending" }, t0 = Date.now();
+  const go = function () {
+    if (SRV.wait !== w) return;
+    if (SRV.on && SRV.sh && (SRV.out.length || SRV.busy)) {
+      if (Date.now() - t0 < 12000) return void setTimeout(go, 80);
+      SRV.offline = true; // (the server didn't answer in time: this streak won't count)
+    }
+    SRV.on = false;
+    SRV.sh = null; SRV.out = [];
+    if (winStreak === 0) { SRV.offline = false; SRV.run = ""; SRV.token = ""; SRV.round = 0; SRV.streak = 0; SRV.note = ""; }
+    if (!srvReady() || SRV.offline) { SRV.wait = null; return; }
+    const body = { mode: mode };
+    if (SRV.run) { body.run = SRV.run; body.token = SRV.token; body.round = SRV.round + 1; }
+    DKScores.call("/wumpus/start", body, 5000).then(function (j) { w.state = "ok"; w.j = j; }, function (e) { w.state = "fail"; w.e = e; });
+  };
+  go();
 }
 // right after newRound(): the server's cave replaces the one made here
 function srvApplyStart() {
@@ -523,7 +635,70 @@ function srvApplyStart() {
   playerLocX = j.pos[0]; playerLocY = j.pos[1];
   pvx = playerLocX; pvy = playerLocY;
   SRV.at = j.pos.slice(0);
+  SRV.sh = null; SRV.out = [];
+  if (j.cave) {
+    try {
+      const c = SH.unpack(j.cave, j.run);
+      SRV.sh = { mode: mode, N: j.n, w: c.w, p: c.p, b: c.b, rs: c.rs, px: j.pos[0], py: j.pos[1], steps: {}, shown: {}, killed: 0, over: "", won: false };
+      SRV.sh.shown[SH.key(j.pos[0], j.pos[1])] = true;
+    } catch (e) { SRV.sh = null; }
+  }
   srvView(j);
+}
+// [2026-12-08] a step or shot played here at once (the server judges it behind: srvPump)
+function srvPlay(a, d) {
+  const c = SRV.sh, wasAt = [c.px, c.py];
+  const did = SH.act(c, a, d);
+  SRV.out.push([a, d, [c.px, c.py], did.over, did.hit]);
+  srvPump();
+  const j = SH.view(c);
+  if (a === "m" && did.carried.length) {
+    // the bat flies off with you: you're in its room (in its colour) until it lands
+    srvView(j, did.carried);
+    const room = did.bat ? [did.bat[0], did.bat[1]] : srvMoved(wasAt, d);
+    if (did.bat) SRV.types[did.bat[0] + "," + did.bat[1]] = did.bat[2];
+    rooms[room[0]][room[1]].shown = true;
+    playerLocX = room[0]; playerLocY = room[1];
+    SRV.carry = j.pos; SRV.after = did.over || ""; SRV.drop = did.carried.slice(0);
+    batAnim = true; batFrames = 0;
+    return did;
+  }
+  srvView(j);
+  if (a === "m") {
+    playerLocX = j.pos[0]; playerLocY = j.pos[1];
+    if (did.over) srvOver(did.over);
+  }
+  return did;
+}
+// the server judges the steps and shots one after another; it should see just what the
+// game did (if not, something's wrong: this streak stops counting)
+function srvPump() {
+  if (SRV.busy || !SRV.out.length || !SRV.on) return;
+  const o = SRV.out[0], run = SRV.run;
+  SRV.busy = true; SRV.act = o[0]; SRV.retry = 0;
+  const body = { run: SRV.run, token: SRV.token, seq: SRV.seq, a: o[0], d: o[1] };
+  const send = function () {
+    if (SRV.run !== run || !SRV.on) return;
+    DKScores.call("/wumpus/act", body, 6000).then(function (j) {
+      if (SRV.run !== run || !SRV.on) return;
+      SRV.busy = false; SRV.retry = 0;
+      SRV.out.shift();
+      SRV.seq = j.seq; SRV.streak = j.streak;
+      if (j.recorded !== undefined) SRV.recorded = !!j.recorded;
+      const did = j.did || {};
+      if (j.pos[0] !== o[2][0] || j.pos[1] !== o[2][1] || (did.over || "") !== (o[3] || "") || !!did.hit !== !!o[4]) {
+        return srvLost("That streak stopped counting: the leaderboard server saw something else");
+      }
+      srvPump();
+    }, function (e) {
+      if (SRV.run !== run || !SRV.on) return;
+      if (e && e.code === 409 && e.data && e.data.ended) return srvLost("That streak ended: the game was left alone too long");
+      if (e && (e.code === 404 || e.code === 400 || e.code === 409)) return srvLost();
+      SRV.retry++;                                  // offline, or the server is busy: again
+      setTimeout(send, Math.min(5000, 700 * SRV.retry));
+    });
+  };
+  send();
 }
 // hold: rooms not to show yet (where a bat is taking you)
 function srvView(j, hold) {
@@ -1149,6 +1324,15 @@ function onKeyPressed(k) {
     if (k >= 37 && k <= 40) dirPressed = k;
   }
   if (!canMove()) return;
+  if (SRV.on && SRV.sh) {
+    if (SRV.out.length >= 40) return; // (not too far ahead of the server)
+    const d = k === LEFT ? "l" : k === RIGHT ? "r" : k === UP ? "u" : k === DOWN ? "d" : "";
+    if (!d || !SH.inside(SRV.sh, SRV.sh.px + SH.DIRS[d][0], SRV.sh.py + SH.DIRS[d][1])) return;
+    haveStepped = true;
+    countRoom();
+    srvPlay("m", d);
+    return;
+  }
   if (SRV.on) {
     if (SRV.queue.length >= 8 || (SRV.busy && SRV.act === "s")) return; // (not too far ahead of the server)
     let d = "";
@@ -1161,6 +1345,7 @@ function onKeyPressed(k) {
     const np = srvMoved([playerLocX, playerLocY], d);
     playerLocX = np[0]; playerLocY = np[1];
     haveStepped = true;
+    countRoom();
     SRV.queue.push(d);
     srvNext();
     return;
@@ -1172,6 +1357,7 @@ function onKeyPressed(k) {
   else if (k === DOWN && playerLocY < N) playerLocY++;
   if (ox !== playerLocX || oy !== playerLocY) {
     haveStepped = true;
+    countRoom();
     if (mode === "predator") predatorStep = true;
   }
 }
@@ -1309,7 +1495,7 @@ function updatePlayerRoom() {
 function ringAt(i, j, x, y, d, a) {
   const r = rooms[i][j];
   let known = true;
-  if (SRV.on) known = !!SRV.types[i + "," + j] && !(mode === "predator" && (SRV.queue.length || (SRV.busy && SRV.act === "m")));
+  if (SRV.on && !SRV.sh) known = !!SRV.types[i + "," + j] && !(mode === "predator" && (SRV.queue.length || (SRV.busy && SRV.act === "m")));
   r.kn = !SRV.on ? 1 : known ? Math.min(1, r.kn + dt * 6) : 0; // (offline: as it always was)
   if (r.kn < 1) { strokeWeight(5); stroke(185); noFill(); setAlpha(a * (1 - r.kn)); ellipse(x, y, d, d); }
   if (r.kn > 0) { ringStyle(roomType(i, j)); setAlpha(a * r.kn); ellipse(x, y, d, d); }
@@ -1601,13 +1787,18 @@ function sceneGame() {
     const fire = function (dir, tx, ty) {
       arrowDir = dir; arrowX = tx; arrowY = ty; arrowProg = 0; arrowShot = true;
       arrowResolved = false; hitIndex = wumpusAt(tx, ty);
-      if (SRV.on) { hitIndex = -2; SRV.aimAt = [tx, ty]; srvAct("s", dir[0]); } // (-2: the server's answer is on its way)
+      if (SRV.on && SRV.sh) {
+        // (known at once: the server judges it behind)
+        const did = srvPlay("s", dir[0]);
+        hitIndex = -1;
+        if (did.hit) { const k = wumpAlive.indexOf(true); wumpX[k] = tx; wumpY[k] = ty; hitIndex = k; }
+      } else if (SRV.on) { hitIndex = -2; SRV.aimAt = [tx, ty]; srvAct("s", dir[0]); } // (-2: the server's answer is on its way)
     };
     const want = keys[UP] || dirPressed === UP ? "up" : keys[DOWN] || dirPressed === DOWN ? "down" :
       keys[LEFT] || dirPressed === LEFT ? "left" : keys[RIGHT] || dirPressed === RIGHT ? "right" : "";
     if (want) SRV.shot = want;
     // (a step still being checked by the server: the shot goes the moment it's done)
-    if (SRV.shot && !(SRV.on && (SRV.busy || SRV.queue.length))) {
+    if (SRV.shot && !(SRV.on && !SRV.sh && (SRV.busy || SRV.queue.length))) {
       const d = SRV.shot; SRV.shot = "";
       fire(d, playerLocX + (d === "left" ? -1 : d === "right" ? 1 : 0), playerLocY + (d === "up" ? -1 : d === "down" ? 1 : 0));
     }
@@ -1914,7 +2105,10 @@ function sceneInstruction() {
 
 function updateTransition() {
   tProg = Math.min(1, tProg + dt / 1.5);
-  if (!tSwapped && tProg >= 0.5 && tScene === "game" && SRV.wait && SRV.wait.state === "pending") tProg = 0.5;
+  // (the screen stays covered until the server's cave is here: [2026-12-08] this held at 0.5,
+  // then the >= 0.5 below started the round anyway, so on a slow connection it went offline)
+  const held = !tSwapped && tProg >= 0.5 && tScene === "game" && SRV.wait && SRV.wait.state === "pending";
+  if (held) tProg = 0.5;
   // fast in/out, lingers a little while covering the screen
   const e = tProg + 0.1 * Math.sin(2 * Math.PI * tProg);
   const sz = Math.max(VW, VH) + 120;
@@ -1922,7 +2116,7 @@ function updateTransition() {
   const cx = (VL + VR) / 2 + k * sz, cy = (VT + VB) / 2 - k * sz;
   transition(cx - sz / 2, cy - sz / 2, sz);
 
-  if (!tSwapped && tProg >= 0.5) {
+  if (!tSwapped && tProg >= 0.5 && !held) {
     tSwapped = true;
     resetRoundState();
     scene = tScene;
@@ -2041,7 +2235,8 @@ function soundWatch() {
   if (scene === "title" || scene === "instruction") DKAudio.music("wumpus-title");
   else if (scene === "game") DKAudio.music("wumpus-cave");
   else if (enter && scene === "gameWin") { DKAudio.music(null); DKAudio.sfx("hit"); }
-  else if (enter && scene === "gameOver") { DKAudio.music(null); DKAudio.sfx(deathCause === "wumpus" ? "wumpus-eaten" : "lose"); } // eaten: the original game's tune
+  else if (enter && scene === "gameOver" && WPLAY) WPLAY.count("deaths");
+  if (enter && scene === "gameOver") { DKAudio.music(null); DKAudio.sfx(deathCause === "wumpus" ? "wumpus-eaten" : "lose"); } // eaten: the original game's tune
   // win screen: the dead Wumpus thuds down, then the victory fanfare
   const landed = scene === "gameWin" && deadWumpY <= -272;
   if (landed && !snd.landed) { DKAudio.sfx("land", 1); DKAudio.sfx("victory"); }

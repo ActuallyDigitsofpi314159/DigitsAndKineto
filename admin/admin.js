@@ -256,11 +256,18 @@
         R.games.forEach(function (g) { g.runs.forEach(function (r) { r.game = g.game; a.push(r); }); });
         return a;
     }
+    // [2026-12-08] the player fetches the runs waiting ahead of time, so switching is quick
+    function prefetch() {
+        if (!R.ifrReady || !R.ifr || !R.games) return;
+        var ids = allRuns().filter(function (r) { return /^dash-/.test(r.board); }).map(function (r) { return r.id; });
+        if (ids.length) R.ifr.contentWindow.postMessage({ dkv: 'prefetch', ids: ids }, location.origin);
+    }
     function loadRuns(first) {
         adm('/pending').then(function (j) {
             R.games = j.games || [];
             drawRunList();
             var all = allRuns();
+            prefetch();
             var has = all.some(function (r) { return r.id === R.sel; });
             if (!has && R.sel && first) {
                 // (a link to a run that isn't waiting any more)
@@ -312,7 +319,7 @@
             var ifr = R.ifr = document.createElement('iframe');
             ifr.title = 'The run, played back in DASH Parkour';
             ifr.allow = 'autoplay; fullscreen';
-            ifr.src = '../dash-parkour/?review=' + encodeURIComponent(id) + '&embed=1';
+            ifr.src = '../dash-parkour/?review=' + encodeURIComponent(id) + '&embed=1' + (/audiotest/.test(location.search) ? '&audiotest' : '');
             R.ifrId = id;
             fr.appendChild(ifr);
             box.appendChild(fr);
@@ -340,6 +347,7 @@
         if (!R.ifr || e.source !== R.ifr.contentWindow || e.origin !== location.origin || !e.data) return;
         if (e.data.dkv === 'hello') {
             R.ifrReady = true;
+            prefetch();
             if (R.ifrId && e.data.id !== R.ifrId) R.ifr.contentWindow.postMessage({ dkv: 'run', id: R.ifrId }, location.origin);
         }
     });
@@ -405,7 +413,9 @@
                 });
             };
         };
-        act.appendChild(sureButton('Approve', 'ok', decide(true)));
+        // ([2026-12-08] a helper's own run: another helper, Digits or Kineto approves it)
+        if (v.own) act.appendChild(el('p', 'adm-small', 'This is your own run: another helper, Digits or Kineto can approve it.'));
+        else act.appendChild(sureButton('Approve', 'ok', decide(true)));
         act.appendChild(sureButton('Deny', 'no', decide(false)));
     }
     // the next run to watch: the next one of the same game (or the first of all)
@@ -491,7 +501,7 @@
         pane.appendChild(box);
         var f = el('form', 'adm-row', '<input id="adm-q" type="search" placeholder="Find a username (or leave empty for the newest)" autocomplete="off" spellcheck="false"><button class="adm-btn" type="submit">Find</button>');
         box.appendChild(f);
-        var table = el('div', 'adm-table');
+        var table = el('div', 'adm-table adm-players');
         box.appendChild(table);
         var helpersBox = el('div', 'adm-sub');
         box.appendChild(helpersBox);
@@ -500,10 +510,14 @@
         var find = function () {
             var q = f.querySelector('input').value.trim();
             adm('/players', { q: q }).then(function (j) {
-                var rows = (j.players || []).slice().sort(function (a, b) { return b.at - a.at; }).slice(0, 60);
+                var rows = (j.players || []).slice().sort(function (a, b) { return b.at - a.at; });
                 table.innerHTML = '';
+                table.style.maxHeight = '';
                 if (!rows.length) { table.appendChild(el('p', 'adm-empty', 'Nobody found.')); return; }
                 rows.forEach(function (p) { table.appendChild(playerRow(p, box, find)); });
+                // [2026-12-08] 20 players show; the rest scroll (so Helpers and Banned stay in sight)
+                var kids = table.children;
+                if (kids.length > 20) table.style.maxHeight = (kids[20].offsetTop - kids[0].offsetTop) + 'px';
             }, function (e) { note(box, errText(e), true); });
         };
         f.onsubmit = function (e) { e.preventDefault(); find(); };
