@@ -160,35 +160,51 @@
         if (document.getElementById('dk-scores-css')) return;
         var s = document.createElement('style');
         s.id = 'dk-scores-css';
+        // [2026-12-07] the website's look: its fonts (loaded here for the games' pages
+        // too), the outlined red-and-blue title, rounded fields, the purple button
+        if (!document.querySelector('link[href*="Luckiest+Guy"]')) {
+            var fl = document.createElement('link');
+            fl.rel = 'stylesheet';
+            fl.href = 'https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@500;700&display=swap';
+            document.head.appendChild(fl);
+        }
         s.textContent =
-            '.dkn-back{position:fixed;inset:0;z-index:2147483000;background:rgba(6,7,13,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}' +
-            '.dkn{position:relative;width:min(360px,100%);background:#10121c;color:#f2f3f7;border:3px solid var(--dkn,#e0e0e0);border-radius:14px;padding:20px 20px 16px;box-shadow:0 12px 40px rgba(0,0,0,.5);text-align:left;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box}' +
-            '.dkn.dkn-inline{width:100%;box-shadow:none}' +
-            '.dkn h2{margin:0 0 4px;font:700 20px "Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif;color:#fff}' +
-            '.dkn p{margin:0 0 12px;font-size:13px;line-height:1.4;color:#b9bdcc}' +
-            '.dkn .dkn-note{color:var(--dkn,#e0e0e0);font-weight:600}' +
-            '.dkn label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;color:#d7d9e2}' +
-            '.dkn input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #3a3f55;background:#0a0b12;color:#fff;font-size:15px;font-family:inherit}' +
-            '.dkn input:focus{outline:2px solid var(--dkn,#e0e0e0);outline-offset:1px}' +
+            '.dkn-back{position:fixed;inset:0;z-index:2147483000;background:rgba(6,7,13,.72);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}' +
+            '.dkn{position:relative;width:min(390px,100%);margin:auto;background:linear-gradient(180deg,rgba(28,32,52,.98),#10131f 70%);color:#f4f6fb;border:1.5px solid rgba(255,255,255,.18);border-radius:18px;padding:26px 24px 20px;box-shadow:-6px 0 28px rgba(253,58,64,.18),6px 0 28px rgba(44,138,255,.18),0 18px 50px rgba(0,0,0,.55);text-align:left;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box;overflow:hidden}' +
+            '.dkn:before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#fd3a40,#b828a0,#2c8aff)}' +
+            '.dkn.dkn-inline{width:100%}' +
+            '.dkn h2{margin:0 0 6px;font:400 27px/1.1 "Luckiest Guy","Lilita One",Impact,sans-serif;letter-spacing:.04em;color:#fff;-webkit-text-stroke:1px #000;paint-order:stroke fill;text-shadow:-2px 2px 0 #fd3a40,2px 2px 0 #2c8aff;padding-right:26px}' +
+            '.dkn p{margin:0 0 12px;font-size:13.5px;line-height:1.45;color:#a9b1c6}' +
+            '.dkn .dkn-note{color:#fff;font-weight:600;border-left:3px solid var(--dkn,#fd3a40);padding-left:9px}' +
+            '.dkn label{display:block;font-size:12.5px;font-weight:700;margin:12px 0 5px;color:#dfe3ee}' +
+            '.dkn input{width:100%;box-sizing:border-box;height:44px;padding:0 13px;border-radius:12px;border:1.5px solid rgba(255,255,255,.18);background:rgba(8,10,18,.8);color:#f4f6fb;font-size:15px;font-family:inherit;outline:none;transition:border-color .2s,box-shadow .25s,background .2s}' +
+            '.dkn input::placeholder{color:#6f7891}' +
+            '.dkn input:focus{border-color:rgba(255,255,255,.55);background:rgba(12,15,26,.95);box-shadow:-4px 0 16px rgba(253,58,64,.3),4px 0 16px rgba(44,138,255,.3)}' +
             '@media (pointer:coarse){.dkn input{font-size:16px}}' + // (iOS zooms the page in on a smaller one)
-            '.dkn .dkn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}' +
-            '.dkn button{flex:1;padding:9px 10px;border-radius:8px;border:0;font-weight:700;font-size:14px;font-family:inherit;letter-spacing:.02em;white-space:nowrap;cursor:pointer}' +
+            '.dkn .dkn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}' +
+            '.dkn button{flex:1;padding:11px 12px;border-radius:12px;border:0;font:700 14px "Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap;cursor:pointer;transition:filter .2s,transform .15s}' +
+            '.dkn button:hover:not(:disabled){filter:brightness(1.15)}' +
+            '.dkn button:active:not(:disabled){transform:scale(.97)}' +
             '.dkn button:disabled{opacity:.6;cursor:default}' +
-            '.dkn .dkn-go{background:var(--dkn,#e0e0e0);color:#0a0b12}' +
-            '.dkn .dkn-plain{background:#23263a;color:#e6e8f0}' +
-            '.dkn .dkn-x{position:absolute;top:8px;right:8px;flex:none;width:30px;height:30px;padding:0;background:transparent;color:#b9bdcc;font-size:20px;line-height:30px}' +
-            '.dkn .dkn-err{min-height:18px;margin:8px 0 0;font-size:13px;color:#ff8a7a}' +
+            '.dkn .dkn-go{background:#3f2fa6;color:#fff;box-shadow:0 4px 0 #241a6b}' +
+            '.dkn .dkn-plain{background:transparent;color:#dfe3ee;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18)}' +
+            '.dkn .dkn-x{position:absolute;top:12px;right:10px;flex:none;width:32px;height:32px;padding:0;background:transparent;color:#a9b1c6;font:400 22px/32px system-ui,sans-serif}' +
+            '.dkn .dkn-x:hover{color:#fff}' +
+            '.dkn .dkn-err{min-height:18px;margin:10px 0 0;font-size:13px;color:#ff8a7a}' +
             '.dkn .dkn-ok{color:#8be59a}' +
-            '.dkn .dkn-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}' +
-            '.dkn .dkn-link{background:none;border:0;padding:0;color:#b9bdcc;text-decoration:underline;font-weight:500;font-size:12px;letter-spacing:0;flex:none}' +
+            '.dkn .dkn-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}' +
+            '.dkn .dkn-link{background:none;border:0;padding:0;color:#a9a2f7;text-decoration:underline;font:500 12.5px "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:0;flex:none;box-shadow:none}' +
             '.dkn .dkn-link:hover{color:#fff}' +
-            '.dkn label.dkn-check{display:flex;gap:8px;align-items:flex-start;font-weight:500;line-height:1.35;margin:10px 0 0;cursor:pointer}' +
-            '.dkn .dkn-check input{width:auto;flex:none;margin:1px 0 0;padding:0;accent-color:var(--dkn,#e0e0e0)}' +
-            '.dkn p.dkn-small{margin:8px 0 0;font-size:11px;line-height:1.4;color:#8d92a8}' +
-            '.dkn .dkn-forgot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px;font-size:12px;color:#8d92a8}' +
-            '.dkn .dkn-forgot button{flex:none;padding:5px 10px;border-radius:7px;font-size:11px;background:#23263a;color:#e6e8f0}' +
-            '.dkn .dkn-forgot button:hover:not(:disabled){background:#2e3250}' +
-            '.dkn .dkn-forgot button.is-pending,.dkn .dkn-forgot button.is-pending:disabled{background:#07080d;color:#6c7088;box-shadow:inset 0 0 0 1px #23263a;opacity:1}';
+            '.dkn label.dkn-check{display:flex;gap:8px;align-items:flex-start;font-weight:500;line-height:1.35;margin:12px 0 0;cursor:pointer}' +
+            '.dkn .dkn-check input{width:auto;height:auto;flex:none;margin:1px 0 0;padding:0;accent-color:#3f2fa6;box-shadow:none}' +
+            '.dkn p.dkn-small{margin:8px 0 0;font-size:11px;line-height:1.4;color:#6f7891}' +
+            '.dkn .dkn-forgot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px;font-size:12px;color:#6f7891}' +
+            '.dkn .dkn-forgot button{flex:none;padding:6px 11px;border-radius:9px;font-size:11px;background:#23263a;color:#e6e8f0}' +
+            '.dkn .dkn-forgot button.is-pending,.dkn .dkn-forgot button.is-pending:disabled{background:#07080d;color:#6c7088;box-shadow:inset 0 0 0 1px #23263a;opacity:1}' +
+            // (PLAY AS GUEST, under a game's box)
+            '.dkn .dkn-guest{display:block;width:100%;margin-top:14px;padding:12px;background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);font-size:15px;letter-spacing:.1em}' +
+            '.dkn .dkn-guest:hover{box-shadow:inset 0 0 0 1.5px #fff}' +
+            '.dkn p.dkn-guest-note{text-align:center}';
         document.head.appendChild(s);
     }
     function el(tag, attrs, kids) {
@@ -275,9 +291,12 @@
             el('div', { 'class': 'dkn-row' }, [closeBtn, go]),
             links
         ]);
+        // (opts.guest: a game asking at its start, PLAY AS GUEST under it closes it)
+        var guest = opts.guest && !inline && !force ? el('button', { 'class': 'dkn-guest', type: 'button', text: 'PLAY AS GUEST', onclick: function () { if (opts.onClose) opts.onClose(); } }) : null;
+        var guestSmall = guest ? el('p', { 'class': 'dkn-small dkn-guest-note', text: 'As a guest your progress stays on this device and your times don\'t go on the leaderboards.' }) : null;
         var panel = el('div', { 'class': 'dkn' + (inline ? ' dkn-inline' : ''), role: inline ? 'region' : 'dialog', 'aria-labelledby': tid }, [
             inline || force ? null : el('button', { 'class': 'dkn-x', type: 'button', 'aria-label': 'Close', text: '×', onclick: function () { if (opts.onClose) opts.onClose(); } }),
-            title, note, lead, form
+            title, note, lead, form, guest, guestSmall
         ]);
         if (!inline) panel.setAttribute('aria-modal', 'true');
         if (opts.color) panel.style.setProperty('--dkn', opts.color);
@@ -291,25 +310,28 @@
             var f = { name: false, pass: false, pass2: false, acts: false, go: true, forgot: false, email: false, upd: false };
             var lines = [];
             var who = reset ? reset.name : '';
-            pass.value = ''; pass2.value = '';
+            var keepPass = v === 'create' && view === 'create' && opts._keep;
+            pass.value = keepPass ? opts._keep : ''; pass2.value = '';
+            opts._keep = '';
             pass.placeholder = '';
             passL.textContent = 'Password';
             pass.setAttribute('autocomplete', 'new-password');
             if (v === 'login') {
-                title.textContent = 'Log in to your D&K account';
-                lead.textContent = 'One account for every D&K game. Scores only go on the leaderboards with an account.';
+                // [2026-12-07] signing up and logging in are one: a username you have logs
+                // in, a new one goes on to 'create' (the server says there's no such account)
+                title.textContent = 'Sign up or log in';
+                lead.textContent = 'One D&K account for every game. Type a username and a password: if the account is yours you\'re logged in, and a new username makes a new account.';
                 f.name = f.pass = f.forgot = true;
                 pass.setAttribute('autocomplete', 'current-password');
-                go.textContent = 'LOG IN';
-                lines.push(link('New here? Create an account', function () { setView('create'); focus(); }));
+                go.textContent = 'CONTINUE';
             } else if (v === 'create') {
-                title.textContent = 'Create a D&K account';
-                lead.textContent = 'One account for every D&K game. Scores only go on the leaderboards with an account.';
+                title.textContent = 'Create your account';
+                lead.textContent = 'There\'s no account called ' + (name.value.trim() || 'that') + ' yet. To make it yours, add these:';
                 f.name = f.pass = f.pass2 = f.email = f.upd = true;
                 pass.placeholder = PASS_MIN + ' or more characters';
                 email.value = ''; upd.checked = true; age.checked = false;
                 go.textContent = 'CREATE ACCOUNT';
-                lines.push(link('Have an account? Log in', function () { setView('login'); focus(); }));
+                lines.push(link('Back (I have an account)', function () { setView('login'); focus(); }));
             } else if (v === 'me') {
                 title.textContent = 'Your D&K account';
                 lead.textContent = 'Signed in as ' + player.name + ' in every D&K game on this device.' +
@@ -365,6 +387,8 @@
             links.innerHTML = '';
             lines.forEach(function (l) { links.appendChild(l); });
             show(links, lines.length > 0);
+            show(guest, !player); show(guestSmall, !player);
+            show(closeBtn, !guest || !!player); // (PLAY AS GUEST closes it instead)
         }
         function start() {
             reset = getReset();
@@ -372,7 +396,7 @@
             if (player && force && player.pass && !player.email) setView('email');
             else if (player) setView(player.pass ? 'me' : 'pass');
             else if (reset) { name.value = reset.name; setView('login'); }
-            else setView(opts.name || old ? 'create' : 'login');
+            else setView('login');
             checkReset();
         }
         // the reset button: REQUEST RESET, or (asked for the username typed) REQUEST PENDING
@@ -489,8 +513,14 @@
                     done((making ? 'Account created. You\'re ' : 'Logged in. You\'re ') + player.name + '.');
                     if (making && wantsNews) subscribe(body.email);
                 }, function (e) {
+                    if (!making && e && e.data && e.data.none) {
+                        // (a new username: on to making the account, the password kept)
+                        opts._keep = p;
+                        setView('create');
+                        setTimeout(function () { (pass.value ? pass2 : pass).focus(); }, 30);
+                        return;
+                    }
                     fail(e);
-                    if (e && e.data && e.data.none) err.textContent += ' New here? Create an account.';
                 });
             } else if (view === 'pass') {
                 call('/pass', body).then(function (j) { setPlayer(j.player); done('Password saved.'); }, fail);
@@ -548,14 +578,15 @@
         return f;
     }
 
-    // the account box as a pop-up (the games): opts { color, note, onDone(player), name }
+    // the account box as a pop-up (the games): opts { color, note, onDone(player), name,
+    // guest (PLAY AS GUEST under it, for a game asking at its start) }
     function openNameBox(opts) {
         opts = opts || {};
         if (box && box.force && player && !player.email) return; // (the email box comes first)
         if (box) close();
         // (force: an account without an email can't close it until it has one, or signs out)
         var stuck = function () { return opts.force && player && !player.email; };
-        var f = makeForm({ color: opts.color, note: opts.note, name: opts.name, force: opts.force, onClose: function () { if (!stuck()) close(); } });
+        var f = makeForm({ color: opts.color, note: opts.note, name: opts.name, force: opts.force, guest: opts.guest, onClose: function () { if (!stuck()) close(); } });
         var back = el('div', { 'class': 'dkn-back' }, [f.el]);
         // the game must not see the keys typed here (or the clicks)
         ['keydown', 'keyup', 'keypress'].forEach(function (t) {

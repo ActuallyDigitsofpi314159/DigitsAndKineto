@@ -222,10 +222,15 @@
             b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
         pane.innerHTML = '';
+        var pg = document.querySelector('.adm-page');
+        if (pg) pg.classList.toggle('is-wide', name === 'runs'); // (the runs: as big as the window allows)
         ({ runs: runsTab, online: onlineTab, players: playersTab, resets: resetsTab, scores: scoresTab, pi: piTab, relay: relayTab })[name]();
     }
 
     // ---------------- Runs: watch, approve, deny ----------------
+    // The run plays in ONE DASH Parkour kept in the page (R.ifr): the next run goes to it
+    // as a message, so the game starts up only once (moving or replacing the frame would
+    // start it all over again).
     var R = { games: [], sel: '', busy: false };
     function runsTab() {
         var wrap = el('div', 'adm-runs');
@@ -236,6 +241,12 @@
         pane.appendChild(wrap);
         R.list = list;
         R.view = view;
+        R.head = el('div', 'adm-runhead-box');
+        view.appendChild(R.head);
+        R.frameBox = null;
+        R.ifr = null;
+        R.ifrId = '';
+        R.ifrReady = false;
         if (want.run) { R.sel = want.run; want.run = ''; }
         loadRuns(true);
         timers.push(setInterval(function () { if (tab === 'runs' && !document.hidden) loadRuns(false); }, 60000));
@@ -253,8 +264,7 @@
             var has = all.some(function (r) { return r.id === R.sel; });
             if (!has && R.sel && first) {
                 // (a link to a run that isn't waiting any more)
-                R.view.innerHTML = '';
-                R.view.appendChild(el('p', 'adm-empty', 'That run has been dealt with already (or is too old).'));
+                viewMsg('That run has been dealt with already (or is too old).');
                 R.sel = '';
             } else if (!has && all.length) {
                 openRun(all[0].id);
@@ -262,8 +272,7 @@
                 openRun(R.sel);
             } else if (!all.length) {
                 R.sel = '';
-                R.view.innerHTML = '';
-                R.view.appendChild(el('p', 'adm-empty', 'Nothing to review right now.'));
+                viewMsg('Nothing to review right now.');
             }
         }, function (e) {
             R.list.innerHTML = '';
@@ -289,10 +298,55 @@
             L.appendChild(sec);
         });
     }
+    // a line instead of a run (the player stays, hidden)
+    function viewMsg(text) {
+        R.head.innerHTML = '';
+        R.head.appendChild(el('p', 'adm-empty', esc(text)));
+        if (R.frameBox) R.frameBox.hidden = true;
+    }
+    // the run in the player: started with it the first time, then sent to it
+    function showFrame(id) {
+        if (!R.frameBox) {
+            var box = R.frameBox = el('div', 'adm-framebox');
+            var fr = el('div', 'adm-frame');
+            var ifr = R.ifr = document.createElement('iframe');
+            ifr.title = 'The run, played back in DASH Parkour';
+            ifr.allow = 'autoplay; fullscreen';
+            ifr.src = '../dash-parkour/?review=' + encodeURIComponent(id) + '&embed=1';
+            R.ifrId = id;
+            fr.appendChild(ifr);
+            box.appendChild(fr);
+            var tools = el('div', 'adm-frametools');
+            tools.appendChild(el('p', 'adm-tip', 'Space: play or pause. Left and right: 2 seconds back or on. The slider on the bar sets the speed (0.25x to 6x).'));
+            var big = el('button', 'adm-btn ghost small', 'Full screen');
+            big.type = 'button';
+            big.onclick = function () {
+                var go = fr.requestFullscreen || fr.webkitRequestFullscreen;
+                if (go) go.call(fr);
+                try { ifr.focus(); } catch (e) {}
+            };
+            tools.appendChild(big);
+            box.appendChild(tools);
+            R.view.appendChild(box);
+            return;
+        }
+        R.frameBox.hidden = false;
+        if (R.ifrId === id) return;
+        R.ifrId = id;
+        if (R.ifrReady) R.ifr.contentWindow.postMessage({ dkv: 'run', id: id }, location.origin);
+        // (not listening yet: it asks for the run once it is, see the message below)
+    }
+    window.addEventListener('message', function (e) {
+        if (!R.ifr || e.source !== R.ifr.contentWindow || e.origin !== location.origin || !e.data) return;
+        if (e.data.dkv === 'hello') {
+            R.ifrReady = true;
+            if (R.ifrId && e.data.id !== R.ifrId) R.ifr.contentWindow.postMessage({ dkv: 'run', id: R.ifrId }, location.origin);
+        }
+    });
     function openRun(id) {
         R.sel = id;
         [].forEach.call(R.list.querySelectorAll('.adm-run'), function (b) { b.classList.toggle('on', b.dataset.id === id); });
-        var V = R.view;
+        var V = R.head;
         V.innerHTML = '<p class="adm-wait">Getting the run&hellip;</p>';
         var run = allRuns().filter(function (r) { return r.id === id; })[0];
         adm('/run', { id: id, nodata: true }).then(function (v) {
@@ -302,11 +356,12 @@
             if (R.sel !== id) return;
             V.innerHTML = '';
             V.appendChild(el('p', 'adm-note bad', esc(errText(e))));
+            if (R.frameBox) R.frameBox.hidden = true;
             if (e && e.data && e.data.gone) loadRuns(false);
         });
     }
     function drawRun(v, run) {
-        var V = R.view;
+        var V = R.head;
         V.innerHTML = '';
         var head = el('div', 'adm-runhead');
         var place = 1;
@@ -326,16 +381,10 @@
         head.appendChild(msg);
         // the run itself: DASH Parkour plays it (the speed slider is on its bar)
         if (/^dash-/.test(v.board)) {
-            var fr = el('div', 'adm-frame');
-            var ifr = document.createElement('iframe');
-            ifr.title = 'The run, played back in DASH Parkour';
-            ifr.allow = 'autoplay; fullscreen';
-            ifr.src = '../dash-parkour/?review=' + encodeURIComponent(v.id) + '&embed=1';
-            fr.appendChild(ifr);
-            V.appendChild(fr);
-            V.appendChild(el('p', 'adm-tip', 'Space: play or pause. Left and right: 2 seconds back or on. The slider on the bar sets the speed (0.25x to 6x).'));
+            showFrame(v.id);
         } else {
             V.appendChild(el('p', 'adm-empty', 'There’s no replay for this game.'));
+            if (R.frameBox) R.frameBox.hidden = true;
         }
         var decide = function (ok) {
             return function (b) {
@@ -375,7 +424,7 @@
             R.sel = pick ? pick.id : '';
             drawRunList();
             if (pick) openRun(pick.id);
-            else { R.view.innerHTML = ''; R.view.appendChild(el('p', 'adm-empty', 'All done: nothing else to review.')); }
+            else viewMsg('All done: nothing else to review.');
             loadRuns(false);
         }, 1400);
     }
