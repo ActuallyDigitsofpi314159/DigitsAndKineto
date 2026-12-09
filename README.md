@@ -12,7 +12,8 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 | `/games/<folder>/` | Game page (banner, description, play button, share menu, play count) | `games/<folder>/game.js` |
 | `/dash-parkour/` | DASH Parkour 1.1, the playable game | `dash-parkour/index.html` |
 | `/dashparkour/` | Old address; forwards to `/dash-parkour/` | (leave as-is) |
-| `/leaderboard/` | Leaderboard: every game's boards in tabs (the scores come from party.digitsandkineto.com/scores) | `leaderboard/`, `assets/leaderboards.js` |
+| `/leaderboard/` | Leaderboard: every game's boards in tabs (the scores come from party.digitsandkineto.com/scores). The search finds games, boards, pages and players (from the scores server's `/api/find`) and opens the result with it lit up; arrow keys and Enter work too | `leaderboard/`, `assets/leaderboards.js` |
+| `/admin/` | Admin page for Digitsofpi, Kineto and helpers (signed in with their D&K accounts): Runs, Online, Stats, and for Digits and Kineto also Players (with each player's details and a world map), Resets, Reports, Scores and Pi. Opens a run, reset or report straight from a phone notice with `?run=ID`, `?reset=ID` or `?report=ID`. See `dash-server/README.md` in the Dash-Parkour repo | `admin/` |
 | `/account/` | Account: log in, create a D&K account, change the password or username, sign out. `?reset=ID` (the link in a password reset phone notice) lets Digits or Kineto approve or deny it with a DASH admin key | `account/`, `assets/dk-scores.js` |
 | `/about/` | About Us: logo, intro, and our story as a timeline | `about/index.html` |
 | `/updates/` | Blog posts / dev updates | `updates/posts.js` |
@@ -26,7 +27,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
   - `home.css` / `home.js`: homepage
   - `game-registry.js`, `game-page.css`, `game-page.js`: game pages
   - `dk-scores.js`: the D&K accounts (one account box for every game and the Account page: a username and a password, 8 or more characters; one log-in per browser counts for every game; a forgotten password is reset once Digits or Kineto approve it), the scores server, and progress kept with the account. See the notes at its top
-  - `leaderboards.js` + `leaderboards.css`: each game's leaderboards, drawn the same on the Leaderboard page and at the bottom of its game page. A game's boards are listed in `SETS` at the top of `leaderboards.js` (by its `games/<folder>` name), with the scores server's board ids
+  - `leaderboards.js` + `leaderboards.css`: each game's leaderboards, drawn the same on the Leaderboard page and at the bottom of its game page. A game's boards are listed in `SETS` at the top of `leaderboards.js` (by its `games/<folder>` name), with the scores server's board ids. Digitsofpi's and Kineto's names are "alive" everywhere on the boards (`ALIVE` in `leaderboards.js`: red and blue, glowing, the letters swaying; Digits's push away from the mouse, Kineto's pull towards it), and lazerman1 has his laser under his name
   - `about.css`: About page · `updates.css` / `updates.js`: Updates page
   - `ads.js` + `ads.css`: the ad spots (see "Ads" below)
   - `touch-controls.js`: the on-screen joystick, jump button and drag-to-look shared by the 3D games (Path of Light, Maze Man 2, Generic Platformer). The stick stays fixed in the bottom-left corner.
@@ -38,6 +39,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 - `website-art/`: original art and design outlines (banner, logo, PDF outlines). Pages don't load these files.
 - `_sound-test/`: the DASH Parkour sound test (every song, boss state and sound effect). It's for the team: Jekyll skips folders starting with `_`, so it isn't published. Open it through a local server from the repo root (`python3 -m http.server 8000`, then `localhost:8000/_sound-test/`).
   - `scary-larry/`: the Maze Man 2 Larry (also DASH Parkour's Scary Larry skin) saved as stand-alone drawing code for later use
+- `admin/world.svg`: the world map on the admin page's Players tab, made from Natural Earth's 1:110m land (public domain)
 - `logo.svg`: the DK logo (header, About page, browser tab icon)
 - Browser tab icons: every page uses `logo.svg` unless it sets its own. Wumpus Hunt and Maze Man 2 draw theirs from the game's own sprite code (the Wumpus, Larry), Generic Platformer and Path of Light use `assets/img/favicon-generic.svg` and `assets/img/favicon-path-of-light.svg`, and DASH Parkour has its icon built in.
 - `CNAME`: the custom domain, digitsandkineto.com
