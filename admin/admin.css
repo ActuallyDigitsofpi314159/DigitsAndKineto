@@ -113,6 +113,9 @@
 .adm-reset { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
 .adm-reset.on { border-color: #ff9a00; }
 .adm-reset h3 { margin: 0; font: 700 16px var(--font-head); }
+/* [2026-12-09] a report: what the player wrote */
+.adm-said { margin: 8px 0; padding: 8px 10px; background: rgba(255, 255, 255, 0.04); border-radius: 8px; max-height: 260px; overflow-y: auto; font-family: var(--font-mono, monospace); font-size: 13px; }
+.adm-said p { margin: 2px 0; overflow-wrap: anywhere; }
 .adm-danger { border: 1px solid rgba(198, 40, 40, 0.5); border-radius: 12px; padding: 12px; }
 
 /* ---- Pi ---- */

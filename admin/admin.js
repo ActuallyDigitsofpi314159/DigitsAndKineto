@@ -11,6 +11,7 @@
      Players    find an account: ban, make helper (5 clicks), hide, rename, erase its
                 DASH runs; the helpers; the banned usernames (unban)
      Resets     password reset requests: approve or deny
+     Reports    [2026-12-09] a helper's /report in DASH: the player and their chat lines; ban or dismiss
      Scores     the scores server: counts, a board (remove a
                 score), and wiping every board
      Pi         the Pi's commands (dash-party status, update, restart, log...)
@@ -18,6 +19,7 @@
 
    ?run=ID     opens that run (the link in the phone notice)
    ?reset=ID   opens the Resets tab with that request
+   ?report=ID  opens the Reports tab with that report
    Everything is checked on the Pi: this page only shows what the account may do.
    (Testing on this computer: localStorage "dk.party.api" = "http://127.0.0.1:8787")
    ========================================================================== */
@@ -33,7 +35,7 @@
     var PARTY = 'https://party.digitsandkineto.com';
     try { PARTY = localStorage.getItem('dk.party.api') || PARTY; } catch (e) {}
     var qs = new URLSearchParams(location.search);
-    var want = { run: qs.get('run') || '', reset: qs.get('reset') || '' };
+    var want = { run: qs.get('run') || '', reset: qs.get('reset') || '', report: qs.get('report') || '' };
 
     var me = null;       // { name, role }
     var tab = '';
@@ -180,6 +182,7 @@
         ['online', 'Online', ''],
         ['players', 'Players', 'dev'],
         ['resets', 'Resets', 'dev'],
+        ['reports', 'Reports', 'dev'],
         ['scores', 'Scores', 'dev'],
         ['pi', 'Pi', 'dev'],
         ['relay', 'Relay', 'dev']
@@ -211,7 +214,7 @@
         host.appendChild(bar);
         pane = el('div', 'adm-pane');
         host.appendChild(pane);
-        show(want.reset && me.role === 'dev' ? 'resets' : 'runs');
+        show(want.reset && me.role === 'dev' ? 'resets' : want.report && me.role === 'dev' ? 'reports' : 'runs');
     }
     function show(name) {
         stopTimers();
@@ -224,7 +227,7 @@
         pane.innerHTML = '';
         var pg = document.querySelector('.adm-page');
         if (pg) pg.classList.toggle('is-wide', name === 'runs'); // (the runs: as big as the window allows)
-        ({ runs: runsTab, online: onlineTab, players: playersTab, resets: resetsTab, scores: scoresTab, pi: piTab, relay: relayTab })[name]();
+        ({ runs: runsTab, online: onlineTab, players: playersTab, resets: resetsTab, reports: reportsTab, scores: scoresTab, pi: piTab, relay: relayTab })[name]();
     }
 
     // ---------------- Runs: watch, approve, deny ----------------
@@ -624,6 +627,47 @@
         };
         load();
         timers.push(setInterval(function () { if (tab === 'resets' && !document.hidden) load(); }, 30000));
+    }
+
+    // ---------------- Reports (Digitsofpi and Kineto) ----------------
+    function reportsTab() {
+        var box = el('div', 'adm-box');
+        pane.appendChild(box);
+        box.appendChild(el('p', 'adm-small', 'A helper (or Digits or Kineto) typed <b>/report NAME</b> in DASH Parkour: the player and what they wrote in that chat. Ban takes their D&amp;K account and its times, and nobody can use that username again.'));
+        var list = el('div', '');
+        box.appendChild(list);
+        var load = function () {
+            adm('/reports').then(function (j) {
+                list.innerHTML = '';
+                var r = j.reports || [];
+                if (!r.length) { list.appendChild(el('p', 'adm-empty', 'No reports.')); return; }
+                r.forEach(function (v) {
+                    var card = el('div', 'adm-reset' + (v.id === want.report ? ' on' : ''));
+                    card.appendChild(el('h3', '', esc(v.name) + ' <span class="adm-tag">' + esc(v.state) + '</span>' + (v.account ? '' : ' <span class="adm-tag">no account</span>')));
+                    var said = el('div', 'adm-said');
+                    if (!v.lines.length) said.appendChild(el('p', 'adm-empty', 'Nothing they wrote was in that chat.'));
+                    v.lines.forEach(function (x) { said.appendChild(el('p', '', esc(x))); });
+                    card.appendChild(said);
+                    card.appendChild(el('p', 'adm-small', 'Reported by ' + esc(v.by) + ' ' + esc(when(v.at)) + (v.party ? ' · party ' + esc(v.party) : '') + (v.decidedBy ? ' · ' + esc(v.state) + ' by ' + esc(v.decidedBy) + ' ' + esc(when(v.decidedAt)) : '')));
+                    if (v.state === 'open') {
+                        var act = el('div', 'adm-act');
+                        var go = function (ban) {
+                            return function () {
+                                adm('/report', { id: v.id, ban: ban }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); });
+                            };
+                        };
+                        if (v.account) act.appendChild(sureButton('Ban', 'no', go(true)));
+                        act.appendChild(sureButton('Dismiss', '', go(false)));
+                        card.appendChild(act);
+                    }
+                    list.appendChild(card);
+                });
+                var on = list.querySelector('.adm-reset.on');
+                if (on) { on.scrollIntoView({ block: 'center' }); want.report = ''; }
+            }, function (e) { note(box, errText(e), true); });
+        };
+        load();
+        timers.push(setInterval(function () { if (tab === 'reports' && !document.hidden) load(); }, 30000));
     }
 
     // ---------------- Scores (Digitsofpi and Kineto) ----------------
