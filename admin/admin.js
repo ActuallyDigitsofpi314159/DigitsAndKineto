@@ -7,6 +7,9 @@
                 each game's oldest run first): watch the run right here (DASH Parkour
                 plays it inside the page), then Approve or Deny
      Online     the party server's status and every party with its players: Kick
+     Stats      [2026-12-09] every number, only to look at: right now, players by day and
+                hour (what dash-party stats shows), accounts and the boards, playtime by
+                game, and the Cloudflare relay's usage
    Digitsofpi and Kineto only:
      Players    find an account: ban, make helper (5 clicks), hide, rename, erase its
                 DASH runs; the helpers; the banned usernames (unban). [2026-12-09] Click a
@@ -17,8 +20,8 @@
      Reports    [2026-12-09] a helper's /report in DASH: the player and their chat lines; ban or dismiss
      Scores     the scores server: counts, a board (remove a
                 score), and wiping every board
-     Pi         the Pi's commands (dash-party status, update, restart, log...)
-     Relay      the Cloudflare relay: usage, and setting it up
+     Pi         the Pi's commands (dash-party status, update, restart, log...), and
+                setting up the Cloudflare relay (its usage: on Stats)
 
    ?run=ID     opens that run (the link in the phone notice)
    ?reset=ID   opens the Resets tab with that request
@@ -183,12 +186,12 @@
     var TABS = [
         ['runs', 'Runs', ''],
         ['online', 'Online', ''],
+        ['stats', 'Stats', ''],
         ['players', 'Players', 'dev'],
         ['resets', 'Resets', 'dev'],
         ['reports', 'Reports', 'dev'],
         ['scores', 'Scores', 'dev'],
-        ['pi', 'Pi', 'dev'],
-        ['relay', 'Relay', 'dev']
+        ['pi', 'Pi', 'dev']
     ];
     var bar, pane;
     function dash() {
@@ -230,7 +233,7 @@
         pane.innerHTML = '';
         var pg = document.querySelector('.adm-page');
         if (pg) pg.classList.toggle('is-wide', name === 'runs'); // (the runs: as big as the window allows)
-        ({ runs: runsTab, online: onlineTab, players: playersTab, resets: resetsTab, reports: reportsTab, scores: scoresTab, pi: piTab, relay: relayTab })[name]();
+        ({ runs: runsTab, online: onlineTab, stats: statsTab, players: playersTab, resets: resetsTab, reports: reportsTab, scores: scoresTab, pi: piTab })[name]();
     }
 
     // ---------------- Runs: watch, approve, deny ----------------
@@ -502,6 +505,78 @@
         timers.push(setInterval(function () { if (tab === 'online' && !document.hidden) load(); }, 15000));
     }
 
+    // ---------------- [2026-12-09] Stats: every number, only to look at ----------------
+    // (the party server: right now, and players by day and hour, as dash-party stats; the
+    // scores server: accounts, boards, playtime; the Cloudflare relay's usage)
+    function statsTab() {
+        var box = el('div', 'adm-box adm-statspage');
+        pane.appendChild(box);
+        var sec = function (title, sub) {
+            var d = el('div', 'adm-sub', '<h2>' + esc(title) + '</h2>' + (sub ? '<p class="adm-small">' + sub + '</p>' : ''));
+            var body = el('div', '', '<p class="adm-wait">Loading&hellip;</p>');
+            d.appendChild(body);
+            box.appendChild(d);
+            return body;
+        };
+        var tiles = function (into, rows) {
+            var t = el('div', 'adm-stats');
+            rows.forEach(function (r) { if (r) t.appendChild(el('div', 'adm-stat', '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>' + (r[2] ? '<i>' + esc(r[2]) + '</i>' : ''))); });
+            into.appendChild(t);
+        };
+        var table = function (into, head, rows) {
+            var t = el('table', 'adm-stable');
+            t.innerHTML = '<thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+                rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>';
+            var w = el('div', 'adm-stablewrap');
+            w.appendChild(t);
+            into.appendChild(w);
+        };
+        var when2 = function (t) { return t ? when(t) : 'never'; };
+        var bad = function (into) { return function (e) { into.innerHTML = ''; into.appendChild(el('p', 'adm-note bad', esc(errText(e)))); }; };
+        var nowB = sec('Right now'), daysB = sec('Players by day', 'A player counts after a minute of play that day (quick visits are left out). From the party server (what <b>dash-party stats</b> shows).'),
+            hoursB = sec('Busiest hours', 'Players online on average, by hour (the Pi&rsquo;s time).'),
+            acctB = sec('Accounts and leaderboards'), gamesB = sec('Playtime by game', 'A player counts with a minute or more.'),
+            relayB = sec('Cloudflare relay', 'For players whose networks block direct links (1,000 GB a month free; setting it up: the Pi tab).');
+        var load = function () {
+            party('/api/staff').then(function (j) {
+                var st = j.status || {};
+                nowB.innerHTML = '';
+                tiles(nowB, [['Players online', st.online], ['In parties', st.inParties], ['Parties open', st.parties], ['Playing a level', st.playing], ['Parties since start', st.made], ['Server up', dur(st.up)], ['Pi up', dur(st.piUp)], ['Pi load', st.load || '?'], ['Server memory', (st.mem || '?') + ' MB']]);
+                if (st.maint) nowB.appendChild(el('p', 'adm-warn', 'Maintenance: ' + esc(st.maint)));
+                var ps = j.parties || [];
+                if (ps.length) nowB.appendChild(el('p', 'adm-small', ps.map(function (p) { return esc(p.name) + ' (' + p.n + '/' + p.max + (p.playing ? ', playing' : '') + ')'; }).join(' · ') + ' &nbsp;<span>(kick: the Online tab)</span>'));
+            }, bad(nowB));
+            party('/api/stats').then(function (j) {
+                daysB.innerHTML = '';
+                tiles(daysB, [['Most at once ever', j.peak && j.peak.n, when2(j.peak && j.peak.at)], ['Most in multiplayer at once', j.mpPeak && j.mpPeak.n, when2(j.mpPeak && j.mpPeak.at)], ['Different players', j.totalPlayers, 'since ' + day(j.since)]]);
+                table(daysB, ['Day', 'Players', 'New', 'Multiplayer', 'Most at once', 'Parties', 'Joins', 'Links that failed'], (j.days || []).slice().reverse().slice(0, 14).map(function (d) {
+                    return [d.day, d.players, d.newPlayers, d.mpPlayers, d.peak, d.parties, d.joins, d.linkFails];
+                }));
+                hoursB.innerHTML = '';
+                var hrs = j.hours || [], most = Math.max.apply(null, hrs.concat([0.1]));
+                var bars = el('div', 'adm-hours');
+                hrs.forEach(function (v, h) {
+                    bars.appendChild(el('div', 'adm-hour', '<i style="height:' + Math.round(v / most * 100) + '%" title="' + esc(v) + ' on average"></i><span>' + (h % 3 === 0 ? (h < 10 ? '0' : '') + h : '') + '</span>'));
+                });
+                hoursB.appendChild(bars);
+            }, function (e) { bad(daysB)(e); bad(hoursB)(e); });
+            adm('/stats').then(function (j) {
+                acctB.innerHTML = '';
+                tiles(acctB, [['Accounts', j.accounts], ['With an email', j.withEmail], ['Beat DASH', j.beatDash], ['Helpers', j.helpers], ['Hidden from boards', j.hidden], ['Banned names', j.banned], ['Runs waiting', j.waiting], ['Reports open', j.reportsOpen], ['Games going', j.going.wumpus + j.going.maze + j.going.timed], ['Game errors (since restart)', j.oops]]);
+                table(acctB, ['Day', 'New accounts'], j.days.slice().reverse().map(function (d) { return [d.day, d.accounts]; }));
+                var bd = j.boards.slice().sort(function (a, b) { return b.n - a.n; });
+                if (bd.length) table(acctB, ['Board', 'Players on it'], bd.map(function (b) { return [b.game + ' · ' + b.what, b.n]; }));
+                gamesB.innerHTML = '';
+                table(gamesB, ['Game', 'Playtime', 'Last 7 days', 'Players', 'Last 7 days', 'Deaths'], j.games.slice().sort(function (a, b) { return b.playMs - a.playMs; }).map(function (g) {
+                    return [g.name, durMs(g.playMs), durMs(g.play7Ms), g.players, g.players7, g.deaths];
+                }));
+            }, function (e) { bad(acctB)(e); bad(gamesB)(e); });
+            party('/api/cfstatus', {}).then(function (j) { relayB.innerHTML = ''; relayB.appendChild(el('p', 'adm-line2', esc(j.text || 'OK.'))); }, bad(relayB));
+        };
+        load();
+        timers.push(setInterval(function () { if (tab === 'stats' && !document.hidden) load(); }, 60000));
+    }
+
     // ---------------- Players (Digitsofpi and Kineto) ----------------
     function playersTab() {
         var box = el('div', 'adm-box');
@@ -607,7 +682,7 @@
 
     // [2026-12-09] one player in full: email, playtime by game, the last addresses (where,
     // and the other accounts on them), and a small map of them
-    function dur(ms) {
+    function durMs(ms) {
         var m = Math.round(ms / 60000);
         if (ms < 60000) return Math.floor(ms / 1000) + 's';
         return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm' : m + 'm';
@@ -640,7 +715,7 @@
             var facts = [
                 ['Email', j.email ? esc(j.email) : '<i>none</i>'],
                 ['Joined', esc(day(j.at))],
-                ['Playtime', esc(dur(j.playMs)) + (j.games.length ? '' : ' (none yet)')],
+                ['Playtime', esc(durMs(j.playMs)) + (j.games.length ? '' : ' (none yet)')],
                 ['Board scores', esc(j.boards)],
                 ['Devices', esc(j.devices) + (j.won ? ' · beat DASH' : '')]
             ];
@@ -652,7 +727,7 @@
                 var gl = el('div', 'adm-pd-games');
                 j.games.forEach(function (g) {
                     var pct = j.playMs ? Math.round(g.ms / j.playMs * 100) : 0;
-                    gl.appendChild(el('div', 'adm-pd-game', '<span>' + esc(g.name) + '</span><i style="--w:' + pct + '%"></i><b>' + esc(dur(g.ms)) + '</b>'));
+                    gl.appendChild(el('div', 'adm-pd-game', '<span>' + esc(g.name) + '</span><i style="--w:' + pct + '%"></i><b>' + esc(durMs(g.ms)) + '</b>'));
                 });
                 detail.appendChild(gl);
             }
@@ -894,23 +969,18 @@
         };
         QUICK.forEach(function (q) { quick.appendChild(button(q[0], '', function () { go(q[1]); })); });
         f.onsubmit = function (e) { e.preventDefault(); var v = f.querySelector('input').value; if (!v.trim()) return; go(v.trim()); f.querySelector('input').value = ''; };
+        relaySetup();
     }
 
-    // ---------------- Relay: Cloudflare ----------------
-    function relayTab() {
+    // ---------------- the Cloudflare relay: setting it up (under the Pi tab) ----------------
+    // ([2026-12-09] its own box: running a command above locks that box's buttons. The
+    // usage is on the Stats tab.)
+    function relaySetup() {
         var box = el('div', 'adm-box');
         pane.appendChild(box);
-        box.appendChild(el('p', 'adm-lead', 'For players whose networks block direct links. Cloudflare relays <b>1,000 GB a month for free</b>; the server watches Cloudflare&rsquo;s meter every minute and hard-stops the relay well before that.'));
-        var use = el('div', 'adm-sub', '<h2>Usage</h2>');
-        var useOut = el('p', 'adm-line2', 'Checking…');
-        use.appendChild(useOut);
-        box.appendChild(use);
-        var check = function () {
-            useOut.textContent = 'Checking…';
-            party('/api/cfstatus', {}).then(function (j) { useOut.textContent = j.text || 'OK.'; }, function (e) { useOut.textContent = errText(e); });
-        };
-        use.appendChild(button('Check again', '', check));
-        check();
+        box.appendChild(el('h2', '', 'Cloudflare relay'));
+        box.appendChild(el('p', 'adm-lead', 'For players whose networks block direct links. Cloudflare relays <b>1,000 GB a month for free</b>; the server watches Cloudflare&rsquo;s meter every minute and hard-stops the relay well before that. How much it has used: the Stats tab.'));
+        var check = function () {};
         var setup = el('div', 'adm-sub', '<h2>Set it up</h2>' +
             '<ol class="adm-small"><li>Open <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">Cloudflare: My Profile, API Tokens</a>.</li>' +
             '<li>Next to <b>Global API Key</b>, press <b>View</b>, type your password, and copy the key.</li>' +
