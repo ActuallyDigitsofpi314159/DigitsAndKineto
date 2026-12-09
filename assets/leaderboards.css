@@ -131,6 +131,30 @@
 .lb-row.top3 .rk { color: #e39a5b; font-weight: 700; }
 .lb-row .cell.is-me { background: color-mix(in srgb, var(--game-color, var(--dk-red)) 22%, transparent); border-radius: 6px; }
 .lb-row .cell.is-me .nm { color: #fff; font-weight: 700; }
+/* [2026-12-08] lazerman1: a red laser underline, and every few seconds a glowing beam sweeps
+   across the name, lighting it up as it goes (like DASH Parkour's) */
+.lb-row .nm.laser {
+    position: relative; padding-bottom: 3px;
+    background:
+        linear-gradient(#ff2a34, #ff2a34) left calc(100% - 1px) / 100% 2px no-repeat,
+        linear-gradient(rgba(255, 30, 40, .3), rgba(255, 30, 40, .3)) left bottom / 100% 5px no-repeat;
+}
+.lb-row .nm.laser::before, .lb-row .nm.laser::after { content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; opacity: 0; }
+.lb-row .nm.laser::before { left: 0; width: 0; background: rgba(255, 30, 40, .28); border-radius: 3px; animation: lb-laser-lit 3.2s linear infinite; }
+.lb-row .nm.laser::after {
+    left: -6px; width: 3px; border-radius: 2px; background: #fff0f0;
+    box-shadow: 0 0 0 1.5px #ff1e28, 0 0 8px 3px rgba(255, 20, 30, .75);
+    animation: lb-laser-beam 3.2s linear infinite;
+}
+@keyframes lb-laser-beam {
+    0% { left: -6px; opacity: 0; } 4% { opacity: 1; } 24% { opacity: 1; }
+    28% { left: calc(100% + 3px); opacity: 0; } 100% { left: calc(100% + 3px); opacity: 0; }
+}
+@keyframes lb-laser-lit {
+    0% { width: 0; opacity: 0; } 4% { opacity: 1; } 24% { opacity: 1; }
+    28% { width: 100%; opacity: 0; } 100% { width: 100%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .lb-row .nm.laser::before, .lb-row .nm.laser::after { animation: none; } }
 .lb-wait, .lb-empty { padding: 18px 14px; color: var(--text-3); font-size: 0.9rem; text-align: center; }
 
 /* Phones and portrait screens: the name above the score */

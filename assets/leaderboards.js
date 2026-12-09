@@ -109,6 +109,9 @@
     });
 
     var ROLES = { dev: 'DEV', helper: 'HELPER' };
+    // [2026-12-08] lazerman1: a red laser underline, and a glowing beam that sweeps across
+    // the name every few seconds (the same as in DASH Parkour)
+    var LASER = { lazerman1: true };
     // a name cut off (...): its full name and tags on hover
     document.addEventListener('mouseover', function (e) {
         var c = e.target.closest && e.target.closest('.lb-row .cell[data-full]');
@@ -222,7 +225,7 @@
                     if (!row) { h += '<div class="cell"></div>'; return; }
                     var role = ROLES[row.role] || '';
                     h += '<div class="cell' + (row.me ? ' is-me' : '') + '" data-full="' + esc(row.name + (role ? ' (' + role + ')' : '')) + '">' +
-                        '<div class="in"><span class="nm">' + esc(row.name) + '</span>' + (role ? '<i class="lb-role ' + esc(row.role) + '">' + role + '</i>' : '') +
+                        '<div class="in"><span class="nm' + (LASER[String(row.name).toLowerCase()] ? ' laser' : '') + '">' + esc(row.name) + '</span>' + (role ? '<i class="lb-role ' + esc(row.role) + '">' + role + '</i>' : '') +
                         '<span class="tm">' + esc(fmt(data.pg.kind || set.kind, row.s)) + '</span></div></div>';
                 });
                 h += '</div>';

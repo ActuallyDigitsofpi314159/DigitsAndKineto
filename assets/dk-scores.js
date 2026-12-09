@@ -872,6 +872,8 @@
         return pt;
     }
     function dur(ms) {
+        // ([2026-12-08] under a minute in seconds: everyone's first minutes showed "0m")
+        if (ms < 60000) return Math.floor(ms / 1000) + 's';
         var m = Math.floor(ms / 60000), h = Math.floor(m / 60);
         return h ? h + 'h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm' : m + 'm';
     }
