@@ -124,6 +124,7 @@
 /* DEV (Digits and Kineto) and HELPER, by the name */
 .lb-role { flex: 0 0 auto; font-style: normal; font-size: 0.6rem; font-weight: 800; letter-spacing: 0.08em; line-height: 1; padding: 3px 5px; border-radius: 5px; }
 .lb-role.dev { background: rgba(253, 58, 64, 0.22); color: #ff8a8e; }
+.lb-role.dev.kineto { background: rgba(44, 138, 255, 0.22); color: #8cc2ff; } /* [2026-12-09] Kineto's: blue */
 .lb-role.helper { background: rgba(44, 138, 255, 0.22); color: #8cc2ff; }
 .lb-row .tm { flex: 0 0 auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 0.85rem; }
 .lb-row.top1 .rk { color: #ffd54a; font-weight: 700; }
@@ -132,29 +133,47 @@
 .lb-row .cell.is-me { background: color-mix(in srgb, var(--game-color, var(--dk-red)) 22%, transparent); border-radius: 6px; }
 .lb-row .cell.is-me .nm { color: #fff; font-weight: 700; }
 /* [2026-12-08] lazerman1: a red laser underline, and every few seconds a glowing beam sweeps
-   across the name, lighting it up as it goes (like DASH Parkour's) */
-.lb-row .nm.laser {
-    position: relative; padding-bottom: 3px;
+   across the name, lighting it up as it goes (like DASH Parkour's). [2026-12-09] On the
+   name's own text (.lz), so it's only as long as the name. */
+.nm .lz {
+    position: relative; display: inline-block; max-width: 100%; vertical-align: bottom;
+    overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px;
     background:
         linear-gradient(#ff2a34, #ff2a34) left calc(100% - 1px) / 100% 2px no-repeat,
         linear-gradient(rgba(255, 30, 40, .3), rgba(255, 30, 40, .3)) left bottom / 100% 5px no-repeat;
 }
-.lb-row .nm.laser::before, .lb-row .nm.laser::after { content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; opacity: 0; }
-.lb-row .nm.laser::before { left: 0; width: 0; background: rgba(255, 30, 40, .28); border-radius: 3px; animation: lb-laser-lit 3.2s linear infinite; }
-.lb-row .nm.laser::after {
-    left: -6px; width: 3px; border-radius: 2px; background: #fff0f0;
+.nm .lz::before, .nm .lz::after { content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; opacity: 0; }
+.nm .lz::before { left: 0; width: 0; background: rgba(255, 30, 40, .28); border-radius: 3px; animation: lb-laser-lit 3.2s linear infinite; }
+.nm .lz::after {
+    left: 0; width: 3px; border-radius: 2px; background: #fff0f0;
     box-shadow: 0 0 0 1.5px #ff1e28, 0 0 8px 3px rgba(255, 20, 30, .75);
     animation: lb-laser-beam 3.2s linear infinite;
 }
 @keyframes lb-laser-beam {
-    0% { left: -6px; opacity: 0; } 4% { opacity: 1; } 24% { opacity: 1; }
-    28% { left: calc(100% + 3px); opacity: 0; } 100% { left: calc(100% + 3px); opacity: 0; }
+    0% { left: 0; opacity: 0; } 4% { opacity: 1; } 24% { opacity: 1; }
+    28% { left: calc(100% - 3px); opacity: 0; } 100% { left: calc(100% - 3px); opacity: 0; }
 }
 @keyframes lb-laser-lit {
     0% { width: 0; opacity: 0; } 4% { opacity: 1; } 24% { opacity: 1; }
     28% { width: 100%; opacity: 0; } 100% { width: 100%; opacity: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .lb-row .nm.laser::before, .lb-row .nm.laser::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .nm .lz::before, .nm .lz::after { animation: none; } }
+/* [2026-12-09] Digitsofpi (red) and Kineto (blue): glowing letters that sway a little, each
+   in its own time; the mouse moves them (leaderboards.js: the outer span of each letter) */
+.nm.alive { overflow: visible; font-family: var(--font-head); font-weight: 800; letter-spacing: 0.03em; }
+.nm.alive .ch { display: inline-block; will-change: transform; }
+.nm.alive .ch > span { display: inline-block; animation: lb-alive 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -0.37s); }
+.nm.alive.digits { color: #ff5a60; text-shadow: 0 0 4px rgba(255, 40, 50, .85), 0 0 11px rgba(255, 30, 40, .55); }
+.nm.alive.kineto { color: #5aa8ff; text-shadow: 0 0 4px rgba(40, 140, 255, .85), 0 0 11px rgba(30, 120, 255, .55); }
+.lb-row .cell.is-me .nm.alive.digits { color: #ff7a7f; }
+.lb-row .cell.is-me .nm.alive.kineto { color: #84bfff; }
+@keyframes lb-alive {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    25% { transform: translateY(-1.2px) rotate(-3deg); }
+    50% { transform: translateY(0.4px) rotate(0deg); }
+    75% { transform: translateY(-0.6px) rotate(3deg); }
+}
+@media (prefers-reduced-motion: reduce) { .nm.alive .ch > span { animation: none; } }
 .lb-wait, .lb-empty { padding: 18px 14px; color: var(--text-3); font-size: 0.9rem; text-align: center; }
 
 /* Phones and portrait screens: the name above the score */

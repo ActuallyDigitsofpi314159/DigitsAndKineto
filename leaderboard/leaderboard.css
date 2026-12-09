@@ -22,6 +22,26 @@
 /* "No games match": inside the box on the right, taking no room (nothing moves) */
 .lb-search-hint { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 0.8rem; color: var(--text-3); pointer-events: none; white-space: nowrap; }
 .lb-search-hint:not(:empty) ~ input, .search:has(.lb-search-hint:not(:empty)) input { padding-right: 130px; }
+/* [2026-12-09] what the search found: games, pages, boards and players, under the box */
+.lb-results {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(100%, 440px);
+    max-height: min(60vh, 460px); overflow-y: auto; padding: 6px;
+    background: #12141c; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+.lb-res {
+    display: grid; grid-template-columns: 58px 1fr; column-gap: 10px; align-items: baseline; width: 100%;
+    padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: #e7eaf3; text-align: left; cursor: pointer; font: inherit;
+}
+.lb-res:hover, .lb-res.is-sel { background: rgba(255, 255, 255, 0.08); }
+.lb-res-kind { grid-row: span 2; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.lb-res-main { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; }
+.lb-res-main .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-res-sub { grid-column: 2; font-size: 0.8rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the pick, lit for a few seconds on its board */
+.lb-colhead > div.lb-hit { color: var(--game-color, #ffd54a); }
+.lb-row .cell.lb-hit { outline: 2px solid var(--game-color, #ffd54a); outline-offset: -2px; border-radius: 6px; animation: lb-hit 1s ease-in-out 3; }
+@keyframes lb-hit { 50% { background: color-mix(in srgb, var(--game-color, #ffd54a) 30%, transparent); } }
 .search { position: relative; display: flex; align-items: center; width: min(100%, 300px); }
 .search svg {
     position: absolute;

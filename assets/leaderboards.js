@@ -112,6 +112,65 @@
     // [2026-12-08] lazerman1: a red laser underline, and a glowing beam that sweeps across
     // the name every few seconds (the same as in DASH Parkour)
     var LASER = { lazerman1: true };
+    // [2026-12-09] Digitsofpi's and Kineto's names: glowing, in their colours (red, blue),
+    // the letters swaying a little as if alive; near the mouse Digits's letters push away
+    // from it and Kineto's lean in towards it, and both settle back once it's gone
+    var ALIVE = { digitsofpi: 'digits', kineto: 'kineto' };
+    function nameHtml(row) {
+        var kind = row.role === 'dev' && ALIVE[String(row.dev || '').toLowerCase()];
+        if (kind) {
+            var ch = Array.from(String(row.name)).map(function (c, i) {
+                return '<span class="ch" style="--i:' + i + '"><span>' + esc(c) + '</span></span>';
+            }).join('');
+            return '<span class="nm alive ' + kind + '" aria-label="' + esc(row.name) + '">' + ch + '</span>';
+        }
+        if (LASER[String(row.name).toLowerCase()]) return '<span class="nm"><span class="lz">' + esc(row.name) + '</span></span>';
+        return '<span class="nm">' + esc(row.name) + '</span>';
+    }
+    // the mouse: each letter of those names near it moves (springs back when it's far)
+    var alive = { x: -1e4, y: -1e4, raf: 0, on: false, list: [] };
+    function aliveTick() {
+        alive.raf = 0;
+        var moving = false;
+        alive.list = alive.list.filter(function (n) { return n.isConnected; });
+        alive.list.forEach(function (n) {
+            var sign = n.classList.contains('digits') ? -1 : 1; // (away, towards)
+            n.querySelectorAll('.ch').forEach(function (c) {
+                var st = c._a || (c._a = { x: 0, y: 0, vx: 0, vy: 0 });
+                var r = c.getBoundingClientRect();
+                var dx = alive.x - (r.left + r.width / 2 - st.x), dy = alive.y - (r.top + r.height / 2 - st.y);
+                var d = Math.sqrt(dx * dx + dy * dy) || 1, reach = 70;
+                var tx = 0, ty = 0;
+                if (d < reach) {
+                    var k = (1 - d / reach) * (sign < 0 ? 7 : 4.5);
+                    tx = sign * dx / d * k;
+                    ty = sign * dy / d * k;
+                }
+                st.vx = (st.vx + (tx - st.x) * 0.18) * 0.72; // (a spring, so it bounces a little)
+                st.vy = (st.vy + (ty - st.y) * 0.18) * 0.72;
+                st.x += st.vx; st.y += st.vy;
+                if (Math.abs(st.x) + Math.abs(st.y) + Math.abs(st.vx) + Math.abs(st.vy) > 0.05) moving = true;
+                else { st.x = st.y = st.vx = st.vy = 0; }
+                c.style.transform = st.x || st.y ? 'translate(' + st.x.toFixed(2) + 'px,' + st.y.toFixed(2) + 'px)' : '';
+            });
+        });
+        if (moving || alive.on) alive.raf = requestAnimationFrame(aliveTick);
+    }
+    function aliveWake() { if (!alive.raf && alive.list.length) alive.raf = requestAnimationFrame(aliveTick); }
+    document.addEventListener('pointermove', function (e) {
+        alive.x = e.clientX; alive.y = e.clientY;
+        // (only while the mouse is near one of them)
+        alive.on = alive.list.some(function (n) {
+            var r = n.getBoundingClientRect();
+            return e.clientX > r.left - 90 && e.clientX < r.right + 90 && e.clientY > r.top - 90 && e.clientY < r.bottom + 90;
+        });
+        if (alive.on) aliveWake();
+    }, { passive: true });
+    document.addEventListener('pointerleave', function () { alive.x = alive.y = -1e4; alive.on = false; });
+    function aliveFind(root) {
+        if (!root.querySelectorAll || window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        root.querySelectorAll('.nm.alive').forEach(function (n) { if (alive.list.indexOf(n) < 0) alive.list.push(n); });
+    }
     // a name cut off (...): its full name and tags on hover
     document.addEventListener('mouseover', function (e) {
         var c = e.target.closest && e.target.closest('.lb-row .cell[data-full]');
@@ -123,8 +182,10 @@
     // (the fade between pages: none for those who'd rather no motion)
     var FADE_MS = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
 
-    function Board(set, host) {
-        var b = this, page = 0, gen = 0, data = null, per = 0;
+    // go (optional): { page, board, name }: open on that page, and once drawn light up that
+    // board's column and that player's place on it ([2026-12-09] the page's search)
+    function Board(set, host, go) {
+        var b = this, page = go && go.page > 0 && go.page < set.pages.length ? go.page : 0, gen = 0, data = null, per = 0;
         b.el = document.createElement('div');
         b.el.className = 'lb-board';
         host.appendChild(b.el);
@@ -175,6 +236,28 @@
             });
         }
         function shown() { b.el.classList.remove('is-turning'); }
+        // the search's pick: its column and the player's cell lit for a few seconds, and in view
+        function light(g) {
+            var tables = E.tables.querySelectorAll('.lb-table'), at = null;
+            tables.forEach(function (t) {
+                t.querySelectorAll('.lb-colhead > div[data-b]').forEach(function (hd) {
+                    if (hd.getAttribute('data-b') !== g.board) return;
+                    hd.classList.add('lb-hit');
+                    at = at || hd;
+                    var col = Array.prototype.indexOf.call(hd.parentNode.children, hd);
+                    if (!g.name) return;
+                    t.querySelectorAll('.lb-row').forEach(function (row) {
+                        var c = row.children[col];
+                        if (c && c.getAttribute('data-n') === String(g.name).toLowerCase()) { c.classList.add('lb-hit'); at = c; }
+                    });
+                });
+            });
+            if (!at) at = b.el;
+            var sc = at.closest('.lb-scroll');
+            if (sc && at !== b.el) sc.scrollTop = Math.max(0, at.offsetTop - sc.offsetTop - sc.clientHeight / 2);
+            try { at.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { at.scrollIntoView(); }
+            setTimeout(function () { E.tables.querySelectorAll('.lb-hit').forEach(function (x) { x.classList.remove('lb-hit'); }); }, 4000);
+        }
 
         b.draw = function () {
             var pg = set.pages[page], my = ++gen;
@@ -210,13 +293,15 @@
             var html = '';
             for (var i = 0; i < n; i += per) html += table(data.pg.cols.slice(i, i + per), data.all.slice(i, i + per));
             E.tables.innerHTML = html;
+            aliveFind(E.tables);
+            if (go) { var g0 = go; go = null; light(g0); }
         };
 
         function table(cs, boards) {
             var most = 0;
             boards.forEach(function (bd) { most = Math.max(most, bd.rows.length); });
             var h = '<div class="lb-table" style="--cols: ' + cs.length + '"><div class="lb-cols lb-colhead"><div>#</div>' +
-                cs.map(function (c) { return '<div>' + esc(c[1]) + '</div>'; }).join('') + '</div><div class="lb-scroll">';
+                cs.map(function (c) { return '<div data-b="' + esc(c[0]) + '">' + esc(c[1]) + '</div>'; }).join('') + '</div><div class="lb-scroll">';
             if (!most) h += '<div class="lb-empty">No scores yet. Be the first!</div>';
             for (var r = 0; r < most; r++) {
                 h += '<div class="lb-cols lb-row' + (r < 3 ? ' top' + (r + 1) : '') + '"><div class="rk">' + (r + 1) + '</div>';
@@ -224,8 +309,8 @@
                     var row = bd.rows[r];
                     if (!row) { h += '<div class="cell"></div>'; return; }
                     var role = ROLES[row.role] || '';
-                    h += '<div class="cell' + (row.me ? ' is-me' : '') + '" data-full="' + esc(row.name + (role ? ' (' + role + ')' : '')) + '">' +
-                        '<div class="in"><span class="nm' + (LASER[String(row.name).toLowerCase()] ? ' laser' : '') + '">' + esc(row.name) + '</span>' + (role ? '<i class="lb-role ' + esc(row.role) + '">' + role + '</i>' : '') +
+                    h += '<div class="cell' + (row.me ? ' is-me' : '') + '" data-n="' + esc(String(row.name).toLowerCase()) + '" data-full="' + esc(row.name + (role ? ' (' + role + ')' : '')) + '">' +
+                        '<div class="in">' + nameHtml(row) + (role ? '<i class="lb-role ' + esc(row.role) + (row.dev ? ' ' + esc(String(row.dev).toLowerCase()) : '') + '">' + role + '</i>' : '') +
                         '<span class="tm">' + esc(fmt(data.pg.kind || set.kind, row.s)) + '</span></div></div>';
                 });
                 h += '</div>';
@@ -259,17 +344,31 @@
         b.draw();
     }
 
-    function render(el, slug) {
+    // go (optional): { set, page, board, name }: see Board
+    function render(el, slug, go) {
         var sets = SETS[slug] || [];
         el.innerHTML = '';
         el.classList.add('lb-boards');
-        sets.forEach(function (s) { new Board(s, el); });
+        sets.forEach(function (s, i) { new Board(s, el, go && go.set === i ? go : null); });
         live = live.filter(function (b) { return b.el.isConnected; });
     }
 
+    // where a board is: { set, page, col names } (the search)
+    function where(slug, board) {
+        var sets = SETS[slug] || [];
+        for (var i = 0; i < sets.length; i++) for (var j = 0; j < sets[i].pages.length; j++) {
+            var pg = sets[i].pages[j];
+            for (var k = 0; k < pg.cols.length; k++) if (pg.cols[k][0] === board) return { set: i, page: j, title: sets[i].title, pageName: pg.name || '', col: pg.cols[k][1], kind: pg.kind || sets[i].kind };
+        }
+        return null;
+    }
     window.DKBoards = {
         has: function (slug) { return !!SETS[slug]; },
         render: render,
+        where: where,
+        nameHtml: nameHtml,
+        alive: aliveFind,
+        fmt: function (kind, s) { return fmt(kind, s); },
         SETS: SETS
     };
 })();
