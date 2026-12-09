@@ -279,6 +279,8 @@
         var age = el('input', { type: 'checkbox' });
         var ageL = el('label', { 'class': 'dkn-check' }, [age, el('span', { text: 'I\'m 13 or older, or a parent said it\'s OK.' })]);
         var priv = el('p', { 'class': 'dkn-small', text: 'We only use this email to reset your password, and for D&K updates if you leave that box checked. We never show it to anyone. Questions? ' + CONTACT });
+        // [2026-12-09] (signing up or in: the addresses kept, see the scores server's ipSeen)
+        var ipNote = el('p', { 'class': 'dkn-small dkn-ipnote', text: 'To keep out spam accounts, we also keep the last few internet (IP) addresses an account is used from, for 90 days. Only Digits & Kineto can see them.' });
         upd.addEventListener('change', function () { show(ageL, view === 'create' && upd.checked && !skipMail); });
         // [2026-12-07] SKIP: no email (at sign-up, or the box asking an older account for one)
         var skipMail = false;
@@ -302,7 +304,7 @@
         name.value = player ? player.name : String(opts.name || old).replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
 
         var form = el('form', { onsubmit: submit, novalidate: '' }, [
-            nameL, name, emailHead, email, priv, noMail, passL, pass, forgotRow, pass2L, pass2, updL, ageL,
+            nameL, name, emailHead, email, priv, noMail, passL, pass, forgotRow, pass2L, pass2, updL, ageL, ipNote,
             el('div', { 'class': 'dkn-row' }, [bPass, bOut]),
             err,
             el('div', { 'class': 'dkn-row' }, [closeBtn, go]),
@@ -401,6 +403,7 @@
             show(noMail, v === 'create' && skipMail);
             show(updL, f.upd && !skipMail); show(ageL, f.upd && !skipMail && upd.checked);
             show(forgotRow, f.forgot);
+            show(ipNote, v === 'create' || v === 'login');
             resetBtn();
             show(bPass.parentNode, f.acts);
             show(go, f.go);

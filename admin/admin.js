@@ -9,7 +9,10 @@
      Online     the party server's status and every party with its players: Kick
    Digitsofpi and Kineto only:
      Players    find an account: ban, make helper (5 clicks), hide, rename, erase its
-                DASH runs; the helpers; the banned usernames (unban)
+                DASH runs; the helpers; the banned usernames (unban). [2026-12-09] Click a
+                name: its email, playtime and top games, and its last internet addresses
+                (90 days) with where they are and who else used them; the map of where
+                everyone is, and the addresses several accounts share
      Resets     password reset requests: approve or deny
      Reports    [2026-12-09] a helper's /report in DASH: the player and their chat lines; ban or dismiss
      Scores     the scores server: counts, a board (remove a
@@ -505,8 +508,15 @@
         pane.appendChild(box);
         var f = el('form', 'adm-row', '<input id="adm-q" type="search" placeholder="Find a username (or leave empty for the newest)" autocomplete="off" spellcheck="false"><button class="adm-btn" type="submit">Find</button>');
         box.appendChild(f);
+        var detail = el('div', 'adm-pdetail');
+        detail.hidden = true;
+        box.appendChild(detail);
+        box.openPlayer = function (name) { playerDetail(name, detail, box); };
         var table = el('div', 'adm-table adm-players');
         box.appendChild(table);
+        var mapBox = el('div', 'adm-sub');
+        box.appendChild(mapBox);
+        playersMap(mapBox, box);
         var helpersBox = el('div', 'adm-sub');
         box.appendChild(helpersBox);
         var bannedBox = el('div', 'adm-sub');
@@ -545,7 +555,7 @@
         // who the helpers are (Make helper / Remove helper are on each player above)
         var helpers = function () {
             adm('/helpers').then(function (j) {
-                helpersBox.innerHTML = '<h2>Helpers</h2><p class="adm-small">Helpers can watch runs and approve or deny them, and kick players (on the Online tab, or with /kick in DASH Parkour, where their name shows ADMIN). They can&rsquo;t ban, and they don&rsquo;t get the developer tools.</p>';
+                helpersBox.innerHTML = '<h2>Helpers</h2><p class="adm-small">Helpers can watch runs and approve or deny them, kick players (on the Online tab, or with /kick in DASH Parkour, where their name shows ADMIN), and /report a player to you (the Reports tab). They can&rsquo;t ban, and they don&rsquo;t get the developer tools.</p>';
                 var h = j.helpers || [];
                 if (!h.length) { helpersBox.appendChild(el('p', 'adm-empty', 'No helpers yet. Find a player above and click Make helper.')); return; }
                 h.forEach(function (x) {
@@ -563,7 +573,8 @@
     function playerRow(p, box, reload) {
         var row = el('div', 'adm-player');
         var tag = p.role === 'dev' ? ' <span class="adm-tag dev">developer</span>' : p.role === 'helper' ? ' <span class="adm-tag helper">helper</span>' : '';
-        row.appendChild(el('div', 'adm-pname', '<b>' + esc(p.name) + '</b>' + tag + (p.hide ? ' <span class="adm-tag">hidden</span>' : '') + '<br><span>joined ' + esc(day(p.at)) + ' · ' + p.devices + ' device' + (p.devices === 1 ? '' : 's') + (p.won ? ' · beat DASH' : '') + '</span>'));
+        row.appendChild(el('div', 'adm-pname', '<button type="button" class="adm-plink" title="Email, playtime, addresses">' + esc(p.name) + '</button>' + tag + (p.hide ? ' <span class="adm-tag">hidden</span>' : '') + '<br><span>joined ' + esc(day(p.at)) + ' · ' + p.devices + ' device' + (p.devices === 1 ? '' : 's') + (p.won ? ' · beat DASH' : '') + '</span>'));
+        row.querySelector('.adm-plink').onclick = function () { box.openPlayer(p.name); };
         var act = el('div', 'adm-pact');
         var done = function (text) { return function () { note(box, text); reload(); }; };
         var bad = function (e) { note(box, errText(e), true); };
@@ -592,6 +603,109 @@
         }
         row.appendChild(act);
         return row;
+    }
+
+    // [2026-12-09] one player in full: email, playtime by game, the last addresses (where,
+    // and the other accounts on them), and a small map of them
+    function dur(ms) {
+        var m = Math.round(ms / 60000);
+        if (ms < 60000) return Math.floor(ms / 1000) + 's';
+        return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm' : m + 'm';
+    }
+    function place(g) {
+        if (!g) return 'unknown place';
+        return [g.city, g.region, g.country].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(', ') || 'unknown place';
+    }
+    // the world (admin/world.svg, kept here: nothing is asked of a map website) with circles
+    function worldMap(spots, big) {
+        var m = el('div', 'adm-map' + (big ? ' big' : ''));
+        var most = 1;
+        spots.forEach(function (p) { most = Math.max(most, p.n || 1); });
+        var dots = spots.filter(function (p) { return p.lat != null && p.lon != null; }).map(function (p) {
+            var r = (big ? 1.4 : 2.2) + Math.sqrt((p.n || 1) / most) * (big ? 6 : 3);
+            return '<circle cx="' + (p.lon + 180).toFixed(2) + '" cy="' + (90 - p.lat).toFixed(2) + '" r="' + r.toFixed(2) + '"><title>' + esc(p.title || '') + '</title></circle>';
+        }).join('');
+        m.innerHTML = '<svg viewBox="0 0 360 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><image href="world.svg" x="0" y="0" width="360" height="180"/>' + dots + '</svg>';
+        return m;
+    }
+    function playerDetail(name, detail, box) {
+        detail.hidden = false;
+        detail.innerHTML = '<p class="adm-wait">Loading ' + esc(name) + '&hellip;</p>';
+        detail.scrollIntoView({ block: 'nearest' });
+        adm('/player', { name: name }).then(function (j) {
+            detail.innerHTML = '';
+            var head = el('div', 'adm-pd-head', '<h2>' + esc(j.name) + '</h2>');
+            head.appendChild(button('Close', 'ghost', function () { detail.hidden = true; detail.innerHTML = ''; }));
+            detail.appendChild(head);
+            var facts = [
+                ['Email', j.email ? esc(j.email) : '<i>none</i>'],
+                ['Joined', esc(day(j.at))],
+                ['Playtime', esc(dur(j.playMs)) + (j.games.length ? '' : ' (none yet)')],
+                ['Board scores', esc(j.boards)],
+                ['Devices', esc(j.devices) + (j.won ? ' · beat DASH' : '')]
+            ];
+            var dl = el('div', 'adm-pd-facts');
+            facts.forEach(function (f) { dl.appendChild(el('div', '', '<span>' + f[0] + '</span><b>' + f[1] + '</b>')); });
+            detail.appendChild(dl);
+            if (j.games.length) {
+                detail.appendChild(el('h3', '', 'Top games'));
+                var gl = el('div', 'adm-pd-games');
+                j.games.forEach(function (g) {
+                    var pct = j.playMs ? Math.round(g.ms / j.playMs * 100) : 0;
+                    gl.appendChild(el('div', 'adm-pd-game', '<span>' + esc(g.name) + '</span><i style="--w:' + pct + '%"></i><b>' + esc(dur(g.ms)) + '</b>'));
+                });
+                detail.appendChild(gl);
+            }
+            detail.appendChild(el('h3', '', 'Internet addresses <span class="adm-small">(the last ' + 5 + ', 90 days)</span>'));
+            if (!j.ips.length) detail.appendChild(el('p', 'adm-empty', 'None yet (addresses are kept from Dec 9, 2026 on, as the account is used).'));
+            j.ips.forEach(function (x) {
+                var line = el('div', 'adm-pd-ip', '<code>' + esc(x.ip) + '</code> <span>' + esc(place(x.geo)) + '</span><span class="adm-small">' + esc(x.n) + ' visit' + (x.n === 1 ? '' : 's') + ' · first ' + esc(day(x.first)) + ' · last ' + esc(when(x.last)) + '</span>');
+                if (x.others.length) {
+                    var o = el('div', 'adm-pd-others', '<b>' + x.others.length + ' other account' + (x.others.length === 1 ? '' : 's') + ' here:</b> ');
+                    x.others.forEach(function (n) {
+                        var b = el('button', 'adm-plink', esc(n));
+                        b.type = 'button';
+                        b.onclick = function () { box.openPlayer(n); };
+                        o.appendChild(b);
+                    });
+                    line.appendChild(o);
+                }
+                detail.appendChild(line);
+            });
+            var spots = j.ips.filter(function (x) { return x.geo; }).map(function (x) { return { lat: x.geo.lat, lon: x.geo.lon, n: x.n, title: x.ip + ': ' + place(x.geo) }; });
+            if (spots.length) detail.appendChild(worldMap(spots, false));
+            if (!j.geoDb) detail.appendChild(el('p', 'adm-small', 'No GeoIP database on the Pi yet, so no places (dk-geoip downloads it).'));
+        }, function (e) { detail.innerHTML = ''; note(box, errText(e), true); detail.hidden = true; });
+    }
+    // where everyone is: a circle per place (bigger: more accounts), and the addresses
+    // several accounts used (spam accounts, or a family or school)
+    function playersMap(mapBox, box) {
+        mapBox.innerHTML = '<h2>Where players are</h2><p class="adm-wait">Loading&hellip;</p>';
+        adm('/geo').then(function (j) {
+            mapBox.innerHTML = '<h2>Where players are</h2>';
+            mapBox.appendChild(el('p', 'adm-small', j.accounts + ' account' + (j.accounts === 1 ? '' : 's') + ' with an address in the last 90 days. ' +
+                (j.geoDb ? 'Places are rough (the city), from DB-IP\'s free database on the Pi (<a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>, ' + esc(j.geoDb.built) + ').' : 'No GeoIP database on the Pi yet (dk-geoip downloads it), so no places.')));
+            mapBox.appendChild(worldMap(j.places.map(function (p) {
+                return { lat: p.lat, lon: p.lon, n: p.n, title: place(p) + ': ' + p.n + ' account' + (p.n === 1 ? '' : 's') + ' (' + p.names.join(', ') + (p.n > p.names.length ? '...' : '') + ')' };
+            }), true));
+            if (j.places.length) {
+                var top = el('div', 'adm-places');
+                j.places.slice(0, 12).forEach(function (p) { top.appendChild(el('div', '', '<span>' + esc(place(p)) + '</span><b>' + p.n + '</b>')); });
+                mapBox.appendChild(top);
+            }
+            mapBox.appendChild(el('h3', '', 'Addresses several accounts used'));
+            if (!j.shared.length) mapBox.appendChild(el('p', 'adm-empty', 'None.'));
+            j.shared.forEach(function (x) {
+                var line = el('div', 'adm-pd-ip', '<code>' + esc(x.ip) + '</code> <span>' + esc(place(x.geo)) + '</span> <b>' + x.names.length + ' accounts:</b> ');
+                x.names.forEach(function (n) {
+                    var b = el('button', 'adm-plink', esc(n));
+                    b.type = 'button';
+                    b.onclick = function () { box.openPlayer(n); };
+                    line.appendChild(b);
+                });
+                mapBox.appendChild(line);
+            });
+        }, function (e) { mapBox.innerHTML = '<h2>Where players are</h2>'; note(box, errText(e), true); });
     }
 
     // ---------------- Resets (Digitsofpi and Kineto) ----------------
