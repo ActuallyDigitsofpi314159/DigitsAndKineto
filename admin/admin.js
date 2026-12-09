@@ -381,6 +381,7 @@
         head.appendChild(el('p', 'adm-runinfo', esc(bits.join(' · ')) + '<br>Sent ' + esc(when(v.at))));
         var warn = [];
         if (v.first) warn.push('Would be #1.');
+        if (v.lag) warn.push("Their game's clock fell " + (v.lag / 1000).toFixed(2) + "s behind the server's: the game ran slow or stopped for a moment, so the run took longer than its time (sent here for that).");
         if (warn.length) head.appendChild(el('p', 'adm-warn', warn.map(esc).join('<br>')));
         V.appendChild(head);
         var act = el('div', 'adm-act');
