@@ -250,6 +250,9 @@
             if (window.DKAds && window.DKAds.active) setTimeout(function () { window.DKAds.preroll().then(launch); }, 260);
             else launch();
         });
+        // [2026-12-10] back from the game: the browser may bring this page back as it was left,
+        // still "launching", which made Play do nothing
+        window.addEventListener('pageshow', function () { playBtn.classList.remove('is-launching'); });
     }
 
     // ---- Share ----
