@@ -1,0 +1,5 @@
+# Digits & Kineto: every page may be indexed (the admin and test pages say noindex themselves)
+User-agent: *
+Allow: /
+
+Sitemap: https://digitsandkineto.com/sitemap.xml

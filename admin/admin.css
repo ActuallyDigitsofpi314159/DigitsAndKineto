@@ -163,3 +163,9 @@
 .adm-hour { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
 .adm-hour i { display: block; background: #ff9a00; border-radius: 3px 3px 0 0; min-height: 2px; }
 .adm-hour span { font-size: 10px; color: var(--text-3); text-align: center; height: 14px; }
+/* [2026-12-09] a player's details: a dropdown under their row */
+.adm-pdrop { margin: 0 0 10px; border-top-left-radius: 0; border-top-right-radius: 0; background: rgba(255, 154, 0, 0.05); }
+.adm-player.open { border-color: #ff9a00; background: rgba(255, 154, 0, 0.08); }
+.adm-caret { display: inline-block; font-size: 0.8em; opacity: 0.7; transition: transform 0.15s ease; }
+.adm-player.open .adm-caret { transform: rotate(180deg); }
+.adm-pd-scores .adm-line { padding: 4px 0; }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- [2026-12-09] the pages for search engines: add a new page here too -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://digitsandkineto.com/</loc></url>
+  <url><loc>https://digitsandkineto.com/about/</loc></url>
+  <url><loc>https://digitsandkineto.com/updates/</loc></url>
+  <url><loc>https://digitsandkineto.com/leaderboard/</loc></url>
+  <url><loc>https://digitsandkineto.com/dkconverter/</loc></url>
+  <url><loc>https://digitsandkineto.com/dash-parkour/</loc></url>
+  <url><loc>https://digitsandkineto.com/generic/</loc></url>
+  <url><loc>https://digitsandkineto.com/maze-man-2/</loc></url>
+  <url><loc>https://digitsandkineto.com/path-of-light/</loc></url>
+  <url><loc>https://digitsandkineto.com/wumpus-hunt/</loc></url>
+  <url><loc>https://digitsandkineto.com/games/dash-parkour/</loc></url>
+  <url><loc>https://digitsandkineto.com/games/generic/</loc></url>
+  <url><loc>https://digitsandkineto.com/games/maze-man-2/</loc></url>
+  <url><loc>https://digitsandkineto.com/games/path-of-light/</loc></url>
+  <url><loc>https://digitsandkineto.com/games/wumpus-hunt/</loc></url>
+  <url><loc>https://digitsandkineto.com/account/</loc></url>
+</urlset>

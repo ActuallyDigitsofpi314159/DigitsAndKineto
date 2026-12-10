@@ -142,7 +142,11 @@
                 var d = Math.sqrt(dx * dx + dy * dy) || 1, reach = 70;
                 var tx = 0, ty = 0;
                 if (d < reach) {
-                    var k = (1 - d / reach) * (sign < 0 ? 7 : 4.5);
+                    // ([2026-12-09] gentler up close: it fades out right under the mouse, where it
+                    // used to be strongest and the letters jumped; a letter pulled in never
+                    // goes past the mouse)
+                    var f = 1 - d / reach, k = f * f * (sign < 0 ? 6 : 4) * Math.min(1, d / 14);
+                    if (sign > 0) k = Math.min(k, d * 0.45);
                     tx = sign * dx / d * k;
                     ty = sign * dy / d * k;
                 }

@@ -666,6 +666,12 @@
     //   h.ep(ep)        (optional) how many times the server's copy was erased (DASH
     //                   Parkour's save files): true if this device's copy is from before an
     //                   erase, and the game drops it (then nothing more is sent)
+    //   [2026-12-09] the progress belongs to the account (DASH Parkour), with:
+    //   h.owner()       the account (lowercase) this device's copy is kept with, or '' (its own)
+    //   h.own(name)     it's kept with that account from now on
+    //   h.replace(data) the account's copy takes this device's place (signing in to an account
+    //                   that has progress). An account with none takes this device's.
+    //   h.signedOut()   signed out: this device's own progress comes back
     // and it returns { changed(), now(), pull(), erase() } for the game to call when its
     // progress changes (it is sent within 10 seconds, and when the page is hidden), or to
     // erase the server's copy (a Promise of { v, ep }). On a name being set or signed
@@ -691,6 +697,24 @@
                 S.busy = false;
                 if (erased(j.ep)) return;
                 S.v = j.v || 0;
+                if (h.replace && h.own) {
+                    var lc = player.name.toLowerCase(), mine = '';
+                    try { mine = String(h.owner() || ''); } catch (e) {}
+                    if (!j.data && mine && mine !== lc && h.signedOut) {
+                        // (another account's copy, and this account has none: this device's
+                        // own progress comes back first, and that is what this account takes)
+                        S.stop = true;
+                        try { h.signedOut(); } catch (e) {}
+                        return;
+                    }
+                    try { h.own(lc); } catch (e) {}
+                    if (j.data && mine !== lc) {
+                        // (this device's copy isn't this account's: the account's takes over)
+                        S.stop = true;
+                        try { h.replace(j.data); } catch (e) {}
+                        return;
+                    }
+                }
                 take(j.data);
                 S.sent = j.data || '';
                 S.ready = true;
@@ -735,6 +759,12 @@
         var lastName = player ? player.name : '';
         listeners.push(function (p) {
             var n = p ? p.name : '';
+            if (!n && lastName && h.signedOut) {
+                lastName = n;
+                S.stop = true; S.gen++;
+                try { h.signedOut(); } catch (e) {}
+                return;
+            }
             if (n !== lastName || (p && !S.ready && !S.busy)) { lastName = n; pull(); }
         });
         document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') push(); });

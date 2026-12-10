@@ -13,7 +13,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 | `/dash-parkour/` | DASH Parkour 1.1, the playable game | `dash-parkour/index.html` |
 | `/dashparkour/` | Old address; forwards to `/dash-parkour/` | (leave as-is) |
 | `/leaderboard/` | Leaderboard: every game's boards in tabs (the scores come from party.digitsandkineto.com/scores). The search finds games, boards, pages and players (from the scores server's `/api/find`) and opens the result with it lit up; arrow keys and Enter work too | `leaderboard/`, `assets/leaderboards.js` |
-| `/admin/` | Admin page for Digitsofpi, Kineto and helpers (signed in with their D&K accounts): Runs, Online, Stats, and for Digits and Kineto also Players (with each player's details and a world map), Resets, Reports, Scores and Pi. Opens a run, reset or report straight from a phone notice with `?run=ID`, `?reset=ID` or `?report=ID`. See `dash-server/README.md` in the Dash-Parkour repo | `admin/` |
+| `/admin/` | Admin page for Digitsofpi, Kineto and helpers (signed in with their D&K accounts): Runs and Stats (with the parties open and Kick), and for Digits and Kineto also Players (each player's details in a dropdown, with their board scores and Remove, and a world map), Resets, Reports and Pi (with wiping every board). Opens a run, reset or report straight from a phone notice with `?run=ID`, `?reset=ID` or `?report=ID`. See `dash-server/README.md` in the Dash-Parkour repo | `admin/` |
 | `/account/` | Account: log in, create a D&K account, change the password or username, sign out. `?reset=ID` (the link in a password reset phone notice) lets Digits or Kineto approve or deny it with a DASH admin key | `account/`, `assets/dk-scores.js` |
 | `/about/` | About Us: logo, intro, and our story as a timeline | `about/index.html` |
 | `/updates/` | Blog posts / dev updates | `updates/posts.js` |
@@ -43,6 +43,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 - `logo.svg`: the DK logo (header, About page, browser tab icon)
 - Browser tab icons: every page uses `logo.svg` unless it sets its own. Wumpus Hunt and Maze Man 2 draw theirs from the game's own sprite code (the Wumpus, Larry), Generic Platformer and Path of Light use `assets/img/favicon-generic.svg` and `assets/img/favicon-path-of-light.svg`, and DASH Parkour has its icon built in.
 - `CNAME`: the custom domain, digitsandkineto.com
+- `robots.txt` and `sitemap.xml`: for search engines. Every public page has a short description, a canonical link and share tags (Open Graph) after its `<title>`, marked `<!-- [2026-12-09] for browsers and search engines -->`; the admin and tool pages say `noindex`. A new public page gets the same, and a line in `sitemap.xml`.
 
 ## Editing the site
 

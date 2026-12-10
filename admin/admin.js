@@ -185,13 +185,11 @@
     // ---------------- the dashboard ----------------
     var TABS = [
         ['runs', 'Runs', ''],
-        ['online', 'Online', ''],
-        ['stats', 'Stats', ''],
+        ['stats', 'Stats', ''], // ([2026-12-09] Online's parties and Kick are here now)
         ['players', 'Players', 'dev'],
         ['resets', 'Resets', 'dev'],
         ['reports', 'Reports', 'dev'],
-        ['scores', 'Scores', 'dev'],
-        ['pi', 'Pi', 'dev']
+        ['pi', 'Pi', 'dev'] // ([2026-12-09] Scores went: a score's Remove is in a player's dropdown, Wipe on the Pi tab)
     ];
     var bar, pane;
     function dash() {
@@ -233,7 +231,7 @@
         pane.innerHTML = '';
         var pg = document.querySelector('.adm-page');
         if (pg) pg.classList.toggle('is-wide', name === 'runs'); // (the runs: as big as the window allows)
-        ({ runs: runsTab, online: onlineTab, stats: statsTab, players: playersTab, resets: resetsTab, reports: reportsTab, scores: scoresTab, pi: piTab })[name]();
+        ({ runs: runsTab, stats: statsTab, players: playersTab, resets: resetsTab, reports: reportsTab, pi: piTab })[name]();
     }
 
     // ---------------- Runs: watch, approve, deny ----------------
@@ -390,7 +388,7 @@
         head.appendChild(el('p', 'adm-runinfo', esc(bits.join(' · ')) + '<br>Sent ' + esc(when(v.at))));
         var warn = [];
         if (v.first) warn.push('Would be #1.');
-        if (v.lag) warn.push("Their game's clock fell " + (v.lag / 1000).toFixed(2) + "s behind the server's: the game ran slow or stopped for a moment, so the run took longer than its time (sent here for that).");
+        if (v.lag) warn.push("Their game's clock fell " + (v.lag / 1000).toFixed(2) + "s behind the server's: the game ran slow or stopped for a moment, so the run took longer than its time (sent here for that). Approve puts it on the board as " + ((v.ms + v.lag) / 1000).toFixed(2) + "s, with that added.");
         if (warn.length) head.appendChild(el('p', 'adm-warn', warn.map(esc).join('<br>')));
         V.appendChild(head);
         var act = el('div', 'adm-act');
@@ -455,54 +453,34 @@
         return (m ? m + ':' + (s < 10 ? '0' : '') : '') + s.toFixed(2) + (m ? '' : 's');
     }
 
-    // ---------------- Online: the party server, parties, kick ----------------
-    function onlineTab() {
-        var box = el('div', 'adm-box');
-        pane.appendChild(box);
-        var stat = el('div', 'adm-stats');
+    // ---------------- the parties open now, with Kick (on the Stats tab) ----------------
+    function partyCards(into, parties, box, reload) {
         var list = el('div', 'adm-parties');
-        box.appendChild(stat);
-        box.appendChild(list);
-        var load = function () {
-            party('/api/staff').then(function (j) {
-                var s = j.status || {};
-                stat.innerHTML = '';
-                [['Players online', s.online], ['In parties', s.inParties], ['Parties open', s.parties], ['Playing', s.playing], ['Parties since start', s.made], ['Server up', dur(s.up)], ['Pi up', dur(s.piUp)], ['Pi load', s.load || '?'], ['Server memory', (s.mem || '?') + ' MB']].forEach(function (r) {
-                    stat.appendChild(el('div', 'adm-stat', '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>'));
-                });
-                if (s.maint) stat.appendChild(el('p', 'adm-warn', 'Maintenance: ' + esc(s.maint)));
-                list.innerHTML = '';
-                if (!(j.parties || []).length) list.appendChild(el('p', 'adm-empty', 'No parties open.'));
-                (j.parties || []).forEach(function (p) {
-                    var card = el('div', 'adm-party');
-                    card.appendChild(el('h3', '', esc(p.name) + ' <span>' + p.n + '/' + p.max + (p.priv ? ' · private' : '') + (p.playing ? ' · playing' : '') + '</span>'));
-                    var ul = el('ul');
-                    p.players.forEach(function (pl) {
-                        var li = el('li', '', esc(pl.name) + (pl.host ? ' <i>host</i>' : '') + (pl.admin ? ' <i class="dev">developer</i>' : '') + (pl.helper ? ' <i class="helper">helper</i>' : ''));
-                        if (!pl.admin) {
-                            li.appendChild(sureButton('Kick', 'no small', function (b) {
-                                b.disabled = true;
-                                party('/api/admin', { action: 'kick', party: p.id, name: pl.name }).then(function (r) {
-                                    note(box, r.text || 'Kicked.');
-                                    setTimeout(load, 1500);
-                                }, function (e) {
-                                    b.disabled = false;
-                                    note(box, errText(e), true);
-                                });
-                            }));
-                        }
-                        ul.appendChild(li);
-                    });
-                    card.appendChild(ul);
-                    list.appendChild(card);
-                });
-            }, function (e) {
-                stat.innerHTML = '';
-                stat.appendChild(el('p', 'adm-note bad', esc(errText(e))));
+        into.appendChild(list);
+        if (!parties.length) { list.appendChild(el('p', 'adm-empty', 'No parties open.')); return; }
+        parties.forEach(function (p) {
+            var card = el('div', 'adm-party');
+            card.appendChild(el('h3', '', esc(p.name) + ' <span>' + p.n + '/' + p.max + (p.priv ? ' · private' : '') + (p.playing ? ' · playing' : '') + '</span>'));
+            var ul = el('ul');
+            (p.players || []).forEach(function (pl) {
+                var li = el('li', '', esc(pl.name) + (pl.host ? ' <i>host</i>' : '') + (pl.admin ? ' <i class="dev">developer</i>' : '') + (pl.helper ? ' <i class="helper">helper</i>' : ''));
+                if (!pl.admin) {
+                    li.appendChild(sureButton('Kick', 'no small', function (b) {
+                        b.disabled = true;
+                        party('/api/admin', { action: 'kick', party: p.id, name: pl.name }).then(function (r) {
+                            note(box, r.text || 'Kicked.');
+                            setTimeout(reload, 1500);
+                        }, function (e) {
+                            b.disabled = false;
+                            note(box, errText(e), true);
+                        });
+                    }));
+                }
+                ul.appendChild(li);
             });
-        };
-        load();
-        timers.push(setInterval(function () { if (tab === 'online' && !document.hidden) load(); }, 15000));
+            card.appendChild(ul);
+            list.appendChild(card);
+        });
     }
 
     // ---------------- [2026-12-09] Stats: every number, only to look at ----------------
@@ -533,7 +511,7 @@
         };
         var when2 = function (t) { return t ? when(t) : 'never'; };
         var bad = function (into) { return function (e) { into.innerHTML = ''; into.appendChild(el('p', 'adm-note bad', esc(errText(e)))); }; };
-        var nowB = sec('Right now'), daysB = sec('Players by day', 'A player counts after a minute of play that day (quick visits are left out). From the party server (what <b>dash-party stats</b> shows).'),
+        var nowB = sec('Right now', 'The parties open, with Kick (helpers too: the only thing that can be changed on this tab).'), daysB = sec('Players by day', 'A player counts after a minute of play that day (quick visits are left out). From the party server (what <b>dash-party stats</b> shows).'),
             hoursB = sec('Busiest hours', 'Players online on average, by hour (the Pi&rsquo;s time).'),
             acctB = sec('Accounts and leaderboards'), gamesB = sec('Playtime by game', 'A player counts with a minute or more.'),
             relayB = sec('Cloudflare relay', 'For players whose networks block direct links (1,000 GB a month free; setting it up: the Pi tab).');
@@ -543,8 +521,7 @@
                 nowB.innerHTML = '';
                 tiles(nowB, [['Players online', st.online], ['In parties', st.inParties], ['Parties open', st.parties], ['Playing a level', st.playing], ['Parties since start', st.made], ['Server up', dur(st.up)], ['Pi up', dur(st.piUp)], ['Pi load', st.load || '?'], ['Server memory', (st.mem || '?') + ' MB']]);
                 if (st.maint) nowB.appendChild(el('p', 'adm-warn', 'Maintenance: ' + esc(st.maint)));
-                var ps = j.parties || [];
-                if (ps.length) nowB.appendChild(el('p', 'adm-small', ps.map(function (p) { return esc(p.name) + ' (' + p.n + '/' + p.max + (p.playing ? ', playing' : '') + ')'; }).join(' · ') + ' &nbsp;<span>(kick: the Online tab)</span>'));
+                partyCards(nowB, j.parties || [], box, load);
             }, bad(nowB));
             party('/api/stats').then(function (j) {
                 daysB.innerHTML = '';
@@ -574,7 +551,7 @@
             party('/api/cfstatus', {}).then(function (j) { relayB.innerHTML = ''; relayB.appendChild(el('p', 'adm-line2', esc(j.text || 'OK.'))); }, bad(relayB));
         };
         load();
-        timers.push(setInterval(function () { if (tab === 'stats' && !document.hidden) load(); }, 60000));
+        timers.push(setInterval(function () { if (tab === 'stats' && !document.hidden) load(); }, 30000));
     }
 
     // ---------------- Players (Digitsofpi and Kineto) ----------------
@@ -586,9 +563,25 @@
         var detail = el('div', 'adm-pdetail');
         detail.hidden = true;
         box.appendChild(detail);
-        box.openPlayer = function (name) { playerDetail(name, detail, box); };
         var table = el('div', 'adm-table adm-players');
         box.appendChild(table);
+        // [2026-12-09] a player's details open as a dropdown under their row (toggle: the name
+        // again closes it); a player not in the list (another account on an address) opens above
+        box.openPlayer = function (name, toggle) {
+            var lc = String(name).toLowerCase(), row = null;
+            [].forEach.call(table.querySelectorAll('.adm-player'), function (r) { if (r.dataset.lc === lc) row = r; });
+            if (!row) { playerDetail(name, detail, box); return; }
+            var d = row.nextElementSibling;
+            if (d && d.classList.contains('adm-pdrop')) {
+                if (toggle) { d.remove(); row.classList.remove('open'); }
+                else d.scrollIntoView({ block: 'nearest' });
+                return;
+            }
+            d = el('div', 'adm-pdetail adm-pdrop');
+            row.parentNode.insertBefore(d, row.nextSibling);
+            row.classList.add('open');
+            playerDetail(name, d, box);
+        };
         var mapBox = el('div', 'adm-sub');
         box.appendChild(mapBox);
         playersMap(mapBox, box);
@@ -630,7 +623,7 @@
         // who the helpers are (Make helper / Remove helper are on each player above)
         var helpers = function () {
             adm('/helpers').then(function (j) {
-                helpersBox.innerHTML = '<h2>Helpers</h2><p class="adm-small">Helpers can watch runs and approve or deny them, kick players (on the Online tab, or with /kick in DASH Parkour, where their name shows ADMIN), and /report a player to you (the Reports tab). They can&rsquo;t ban, and they don&rsquo;t get the developer tools.</p>';
+                helpersBox.innerHTML = '<h2>Helpers</h2><p class="adm-small">Helpers can watch runs and approve or deny them, kick players (on the Stats tab, or with /kick in DASH Parkour, where their name shows ADMIN), and /report a player to you (the Reports tab). They can&rsquo;t ban, and they don&rsquo;t get the developer tools.</p>';
                 var h = j.helpers || [];
                 if (!h.length) { helpersBox.appendChild(el('p', 'adm-empty', 'No helpers yet. Find a player above and click Make helper.')); return; }
                 h.forEach(function (x) {
@@ -647,9 +640,10 @@
     }
     function playerRow(p, box, reload) {
         var row = el('div', 'adm-player');
+        row.dataset.lc = String(p.name).toLowerCase();
         var tag = p.role === 'dev' ? ' <span class="adm-tag dev">developer</span>' : p.role === 'helper' ? ' <span class="adm-tag helper">helper</span>' : '';
-        row.appendChild(el('div', 'adm-pname', '<button type="button" class="adm-plink" title="Email, playtime, addresses">' + esc(p.name) + '</button>' + tag + (p.hide ? ' <span class="adm-tag">hidden</span>' : '') + '<br><span>joined ' + esc(day(p.at)) + ' · ' + p.devices + ' device' + (p.devices === 1 ? '' : 's') + (p.won ? ' · beat DASH' : '') + '</span>'));
-        row.querySelector('.adm-plink').onclick = function () { box.openPlayer(p.name); };
+        row.appendChild(el('div', 'adm-pname', '<button type="button" class="adm-plink" title="Email, playtime, scores, addresses (click again to close)">' + esc(p.name) + ' <span class="adm-caret" aria-hidden="true">&#9662;</span></button>' + tag + (p.hide ? ' <span class="adm-tag">hidden</span>' : '') + '<br><span>joined ' + esc(day(p.at)) + ' · ' + p.devices + ' device' + (p.devices === 1 ? '' : 's') + (p.won ? ' · beat DASH' : '') + '</span>'));
+        row.querySelector('.adm-plink').onclick = function () { box.openPlayer(p.name, true); };
         var act = el('div', 'adm-pact');
         var done = function (text) { return function () { note(box, text); reload(); }; };
         var bad = function (e) { note(box, errText(e), true); };
@@ -710,7 +704,12 @@
         adm('/player', { name: name }).then(function (j) {
             detail.innerHTML = '';
             var head = el('div', 'adm-pd-head', '<h2>' + esc(j.name) + '</h2>');
-            head.appendChild(button('Close', 'ghost', function () { detail.hidden = true; detail.innerHTML = ''; }));
+            head.appendChild(button('Close', 'ghost', function () {
+                if (detail.classList.contains('adm-pdrop')) {
+                    if (detail.previousElementSibling) detail.previousElementSibling.classList.remove('open');
+                    detail.remove();
+                } else { detail.hidden = true; detail.innerHTML = ''; }
+            }));
             detail.appendChild(head);
             var facts = [
                 ['Email', j.email ? esc(j.email) : '<i>none</i>'],
@@ -730,6 +729,24 @@
                     gl.appendChild(el('div', 'adm-pd-game', '<span>' + esc(g.name) + '</span><i style="--w:' + pct + '%"></i><b>' + esc(durMs(g.ms)) + '</b>'));
                 });
                 detail.appendChild(gl);
+            }
+            // [2026-12-09] their scores, each with Remove (from the old Scores tab)
+            var sc = (j.scores || []).slice().sort(function (a, b) { return (a.game + a.board).localeCompare(b.game + b.board, undefined, { numeric: true }); });
+            if (sc.length) {
+                detail.appendChild(el('h3', '', 'Board scores'));
+                var sl = el('div', 'adm-pd-scores');
+                sc.forEach(function (x) {
+                    var line = el('div', 'adm-line', '<b>' + esc(x.game) + ' · ' + esc(x.what) + '</b> <span>' + esc(x.time ? S.time(x.s) : x.dur ? S.dur(x.s) : x.s) + ' · ' + esc(day(x.at)) + '</span>');
+                    line.appendChild(sureButton('Remove', 'no small', function (b) {
+                        b.disabled = true;
+                        adm('/remove', { name: j.name, board: x.board }).then(function () {
+                            note(box, 'Removed ' + j.name + ' from ' + x.what + ' (' + x.game + ').');
+                            line.remove();
+                        }, function (e) { b.disabled = false; note(box, errText(e), true); });
+                    }));
+                    sl.appendChild(line);
+                });
+                detail.appendChild(sl);
             }
             detail.appendChild(el('h3', '', 'Internet addresses <span class="adm-small">(the last ' + 5 + ', 90 days)</span>'));
             if (!j.ips.length) detail.appendChild(el('p', 'adm-empty', 'None yet (addresses are kept from Dec 9, 2026 on, as the account is used).'));
@@ -859,50 +876,6 @@
         timers.push(setInterval(function () { if (tab === 'reports' && !document.hidden) load(); }, 30000));
     }
 
-    // ---------------- Scores (Digitsofpi and Kineto) ----------------
-    function scoresTab() {
-        var box = el('div', 'adm-box');
-        pane.appendChild(box);
-        var st = el('div', 'adm-stats');
-        box.appendChild(st);
-        adm('/status').then(function (j) {
-            [['Accounts', j.players], ['Hidden', j.hidden], ['Runs waiting', j.pending], ['Wumpus going', j.runs], ['Maze going', j.mazeRuns], ['Timed going', j.timedRuns], ['DASH devices', j.playDevices]].forEach(function (r) {
-                st.appendChild(el('div', 'adm-stat', '<span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b>'));
-            });
-        }, function (e) { note(box, errText(e), true); });
-        // a board: the top 100, and removing a score
-        var bsec = el('div', 'adm-sub', '<h2>A board</h2>');
-        var bf = el('form', 'adm-row', '<input type="text" placeholder="Board id, like dash-1, dash-total, wumpus, maze, gp-1, pol-total" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="adm-btn" type="submit">Show</button>');
-        var btab = el('div', 'adm-table');
-        bsec.appendChild(bf);
-        bsec.appendChild(btab);
-        box.appendChild(bsec);
-        var showBoard = function (b) {
-            adm('/board', { b: b }).then(function (j) {
-                btab.innerHTML = '';
-                if (!j.rows.length) { btab.appendChild(el('p', 'adm-empty', 'Nobody on it.')); return; }
-                j.rows.forEach(function (r, i) {
-                    var row = el('div', 'adm-line', '<b>' + (i + 1) + '. ' + esc(r.name) + '</b> <span>' + esc(j.time ? S.time(r.s) : j.dur ? S.dur(r.s) : r.s) + ' · ' + esc(day(r.at)) + (r.hide ? ' · hidden' : '') + '</span>');
-                    if (!/^dash-(a|total)/.test(b)) {
-                        row.appendChild(sureButton('Remove', 'no small', function () {
-                            adm('/remove', { name: r.name, board: b }).then(function () { note(box, 'Removed ' + r.name + ' from ' + b + '.'); showBoard(b); }, function (e) { note(box, errText(e), true); });
-                        }));
-                    }
-                    btab.appendChild(row);
-                });
-            }, function (e) { note(box, errText(e), true); });
-        };
-        bf.onsubmit = function (e) { e.preventDefault(); var b = bf.querySelector('input').value.trim(); if (b) showBoard(b); };
-        // wipe every board
-        var wsec = el('div', 'adm-sub adm-danger', '<h2>Wipe every board</h2><p class="adm-small">Every score and playtime on every board goes, for everyone (accounts and saved progress stay). This can&rsquo;t be undone.</p>');
-        wsec.appendChild(sureButton('Wipe every board', 'no', function () {
-            var t = prompt('Type WIPE to wipe every board.');
-            if (t !== 'WIPE') return;
-            adm('/wipe', { sure: 'WIPE' }).then(function (j) { note(box, 'Wiped (' + j.n + ' scores).'); }, function (e) { note(box, errText(e), true); });
-        }, 20));
-        box.appendChild(wsec);
-    }
-
     // ---------------- Pi: dash-party commands ----------------
     var QUICK = [['Status', 'status'], ['Update', 'update'], ['Restart', 'restart'], ['Fix', 'fix'], ['Errors', 'errors'], ['Log', 'log'], ['Stats', 'stats'], ['History', 'history'], ['Bans', 'bans'], ['Relay', 'turn'], ['Test notice', 'notify test']];
     function piTab() {
@@ -970,6 +943,16 @@
         QUICK.forEach(function (q) { quick.appendChild(button(q[0], '', function () { go(q[1]); })); });
         f.onsubmit = function (e) { e.preventDefault(); var v = f.querySelector('input').value; if (!v.trim()) return; go(v.trim()); f.querySelector('input').value = ''; };
         relaySetup();
+        // [2026-12-09] (from the old Scores tab) every board, for everyone
+        var wsec = el('div', 'adm-sub adm-danger', '<h2>Wipe every board</h2><p class="adm-small">Every score and playtime on every board goes, for everyone (accounts and saved progress stay). This can&rsquo;t be undone.</p>');
+        wsec.appendChild(sureButton('Wipe every board', 'no', function () {
+            var t = prompt('Type WIPE to wipe every board.');
+            if (t !== 'WIPE') return;
+            adm('/wipe', { sure: 'WIPE' }).then(function (j) { note(wsec, 'Wiped (' + j.n + ' scores).'); }, function (e) { note(wsec, errText(e), true); });
+        }, 20));
+        var wbox = el('div', 'adm-box');
+        wbox.appendChild(wsec);
+        pane.appendChild(wbox);
     }
 
     // ---------------- the Cloudflare relay: setting it up (under the Pi tab) ----------------

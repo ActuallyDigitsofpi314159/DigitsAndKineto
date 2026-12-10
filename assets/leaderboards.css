@@ -163,8 +163,9 @@
 .nm.alive { overflow: visible; font-family: var(--font-head); font-weight: 800; letter-spacing: 0.03em; }
 .nm.alive .ch { display: inline-block; will-change: transform; }
 .nm.alive .ch > span { display: inline-block; animation: lb-alive 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -0.37s); }
-.nm.alive.digits { color: #ff5a60; text-shadow: 0 0 4px rgba(255, 40, 50, .85), 0 0 11px rgba(255, 30, 40, .55); }
-.nm.alive.kineto { color: #5aa8ff; text-shadow: 0 0 4px rgba(40, 140, 255, .85), 0 0 11px rgba(30, 120, 255, .55); }
+/* (a thin dark outline in their own colour first: they read on light backgrounds too) */
+.nm.alive.digits { color: #ff5a60; text-shadow: 1px 0 0 #5a0d10, -1px 0 0 #5a0d10, 0 1px 0 #5a0d10, 0 -1px 0 #5a0d10, 0 0 4px rgba(255, 40, 50, .85), 0 0 11px rgba(255, 30, 40, .55); }
+.nm.alive.kineto { color: #5aa8ff; text-shadow: 1px 0 0 #0c2a55, -1px 0 0 #0c2a55, 0 1px 0 #0c2a55, 0 -1px 0 #0c2a55, 0 0 4px rgba(40, 140, 255, .85), 0 0 11px rgba(30, 120, 255, .55); }
 .lb-row .cell.is-me .nm.alive.digits { color: #ff7a7f; }
 .lb-row .cell.is-me .nm.alive.kineto { color: #84bfff; }
 @keyframes lb-alive {
