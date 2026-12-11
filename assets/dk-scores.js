@@ -668,7 +668,7 @@
     //                   erase, and the game drops it (then nothing more is sent)
     //   [2026-12-09] the progress belongs to the account (DASH Parkour), with:
     //   h.owner()       the account (lowercase) this device's copy is kept with, or '' (its own)
-    //   h.own(name)     it's kept with that account from now on
+    //   h.own(name, d)  it's kept with that account from now on (d: the account's progress, or null)
     //   h.replace(data) the account's copy takes this device's place (signing in to an account
     //                   that has progress). An account with none takes this device's.
     //   h.signedOut()   signed out: this device's own progress comes back
@@ -707,7 +707,7 @@
                         try { h.signedOut(); } catch (e) {}
                         return;
                     }
-                    try { h.own(lc); } catch (e) {}
+                    try { h.own(lc, j.data || null); } catch (e) {} // (and the account's own progress, to compare)
                     if (j.data && mine !== lc) {
                         // (this device's copy isn't this account's: the account's takes over)
                         S.stop = true;
