@@ -854,7 +854,7 @@
                     if (!v.lines.length) said.appendChild(el('p', 'adm-empty', 'Nothing they wrote was in that chat.'));
                     v.lines.forEach(function (x) { said.appendChild(el('p', '', esc(x))); });
                     card.appendChild(said);
-                    card.appendChild(el('p', 'adm-small', 'Reported by ' + esc(v.by) + ' ' + esc(when(v.at)) + (v.party ? ' · party ' + esc(v.party) : '') + (v.decidedBy ? ' · ' + esc(v.state) + ' by ' + esc(v.decidedBy) + ' ' + esc(when(v.decidedAt)) : '')));
+                    card.appendChild(el('p', 'adm-small', 'Reported by ' + esc(v.by) + (v.byRole === 'player' ? ' (a player)' : v.byRole === 'helper' ? ' (helper)' : v.byRole === 'dev' ? ' (developer)' : '') + ' ' + esc(when(v.at)) + (v.party ? ' · party ' + esc(v.party) : '') + (v.decidedBy ? ' · ' + esc(v.state) + ' by ' + esc(v.decidedBy) + ' ' + esc(when(v.decidedAt)) : '')));
                     if (v.state === 'open') {
                         var act = el('div', 'adm-act');
                         var go = function (ban) {
