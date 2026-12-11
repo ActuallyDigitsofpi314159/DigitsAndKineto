@@ -540,7 +540,8 @@
             adm('/stats').then(function (j) {
                 acctB.innerHTML = '';
                 tiles(acctB, [['Accounts', j.accounts], ['With an email', j.withEmail], ['Beat DASH', j.beatDash], ['Helpers', j.helpers], ['Hidden from boards', j.hidden], ['Banned names', j.banned], ['Runs waiting', j.waiting], ['Reports open', j.reportsOpen], ['Games going', j.going.wumpus + j.going.maze + j.going.timed], ['Game errors (since restart)', j.oops]]);
-                table(acctB, ['Day', 'New accounts'], j.days.slice().reverse().map(function (d) { return [d.day, d.accounts]; }));
+                table(acctB, ['Day', 'Accounts used', 'New accounts'], j.days.slice().reverse().map(function (d) { return [d.day, d.used === undefined ? '' : d.used, d.accounts]; }));
+                acctB.appendChild(el('p', 'adm-small', 'Accounts used: the different accounts that played a game signed in that day.'));
                 var bd = j.boards.slice().sort(function (a, b) { return b.n - a.n; });
                 if (bd.length) table(acctB, ['Board', 'Players on it'], bd.map(function (b) { return [b.game + ' · ' + b.what, b.n]; }));
                 gamesB.innerHTML = '';
