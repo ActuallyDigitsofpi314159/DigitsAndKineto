@@ -2502,7 +2502,8 @@
       fetchPow("create", "/api/parties", withApp({
         name: txt(o.name),
         priv: o.priv,
-        pass: o.priv ? String(o.pass).slice(0, 24) : "",
+        friends: !!o.friends,
+        pass: o.priv && !o.friends ? String(o.pass).slice(0, 24) : "",
         max: o.max,
         host: txt(myName("Host")),
         key: o.key,
@@ -2520,7 +2521,8 @@
           token: r.token,
           name: o.name,
           priv: o.priv,
-          pass: o.priv ? String(o.pass).slice(0, 24) : "",
+          friends: !!o.friends,
+          pass: o.priv && !o.friends ? String(o.pass).slice(0, 24) : "",
           max: o.max
         };
         SV.queue = [];
@@ -2540,6 +2542,7 @@
       fetchPow("create", "/api/parties", withApp({
         name: txt(pt.name),
         priv: pt.priv,
+        friends: !!pt.friends,
         pass: pt.pass || "",
         max: pt.max,
         host: txt(myName("Host")),
@@ -3028,6 +3031,20 @@
     api.inviteAll = inviteAll;
     api.onlineList = onlineList;
     api.invitePlayer = invitePlayer;
+    // [2026-12-21] a code that lets a D&K friend into this party: PARTY.PASS
+    api.friendCode = function () {
+      var party = currentParty();
+      if (!party) {
+        return Promise.reject(new Error("Make or join a party first."));
+      }
+      return fetchJ("POST", "/api/pinvite", withApp({
+        dev: SV.dev,
+        party: party,
+        friend: true
+      })).then(function (r) {
+        return party + "." + r.token;
+      });
+    };
 
     api.iceFetch = iceFetch;
     api.iceReady = iceReady;
@@ -4030,7 +4047,7 @@
     var say = function (t) {
       cfg.say(t);
     };
-    var names = ["rules", "commands", "help", "report", "bugreport", "kick", "ban", "tempban", "unban"].concat(cfg.extraWords || []);
+    var names = ["rules", "commands", "help", "friend", "report", "bugreport", "kick", "ban", "tempban", "unban"].concat(cfg.extraWords || []);
     // (a line after the / that opened the chat starting with one of these is that command)
     var WORDS = new RegExp("^(" + names.join("|") + ")(\\s|$)", "i");
     var A = cfg.accounts;
@@ -4047,7 +4064,7 @@
     var list = function () {
       var dev = cfg.dev(),
         hl = !dev && cfg.helper();
-      var L = ["/rules: the multiplayer rules", "/commands: this list", "/report NAME: send a player's chat to Digits and Kineto", "/bugreport: tell Digits and Kineto about a bug"];
+      var L = ["/rules: the multiplayer rules", "/commands: this list", "/friend NAME: send a D&K friend request (or accept theirs)", "/report NAME: send a player's chat to Digits and Kineto", "/bugreport: tell Digits and Kineto about a bug"];
       if (dev || hl) {
         L.push("/kick NAME: take a player out of this party");
       }
@@ -4122,6 +4139,43 @@
           X[xi].run(msg);
           return true;
         }
+      }
+      // [2026-12-21] /friend NAME: a friend request to their D&K account (theirs accepted, if
+      // they asked first). The start of a name in this party is enough when only one fits
+      var fm = /^\/friend\b\s*(.*)$/i.exec(msg);
+      if (fm) {
+        if (!A.on() || !A.key()) {
+          say("Sign in to your D&K account to add friends.");
+          return true;
+        }
+        var fname = fm[1].replace(/^\s+|\s+$/g, "").slice(0, 16);
+        if (!fname) {
+          say("Type /friend and the player's name.");
+          return true;
+        }
+        if (!findPlayer(fname)) {
+          var FP = cfg.players() || {},
+            fits = [];
+          for (var fk in FP) {
+            if (FP[fk] && String(FP[fk].name).toLowerCase().indexOf(fname.toLowerCase()) === 0) {
+              fits.push(FP[fk].name);
+            }
+          }
+          if (fits.length === 1) {
+            fname = fits[0];
+          }
+        }
+        window.DKScores.call("/social/request", {
+          name: fname
+        }).then(function (j) {
+          var now = (j.friends || []).some(function (f) {
+            return f.name.toLowerCase() === fname.toLowerCase();
+          });
+          say(now ? "You and " + fname + " are friends now." : "Friend request sent to " + fname + ".");
+        }, function (e) {
+          say(e && e.error || "That didn't work.");
+        });
+        return true;
       }
       // /report NAME: the player's name and what they wrote in this chat go to Digits
       // and Kineto, who can ban them (everyone signed in)

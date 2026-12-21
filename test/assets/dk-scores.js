@@ -1122,4 +1122,17 @@
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showBan); else showBan();
         }
     } catch (e) {}
+    // [2026-12-21] pop-up notifications (friend requests, messages, game invites) on every page:
+    // they're drawn by dk-friends.js, loaded here unless the page has it
+    var self = document.currentScript && document.currentScript.src;
+    if (self) {
+        var notes = function () {
+            if (window.DKFriends || document.querySelector('script[src*="dk-friends.js"]')) return;
+            var s = document.createElement('script');
+            s.src = self.replace(/dk-scores\.js[^/]*$/, 'dk-friends.js');
+            s.setAttribute('data-dk', 'DKFriends');
+            document.head.appendChild(s);
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notes); else notes();
+    }
 })();

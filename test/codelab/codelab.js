@@ -2885,14 +2885,30 @@
             return;
         }
         root.innerHTML = '<p class="cl-wait">Loading…</p>';
-        S.call('/lab/profile?name=' + encodeURIComponent(name)).then(function (j) { drawProfile(j.profile); }, function (e) {
+        // [2026-12-21] the account's side of it first (online, games, badges; or that it's banned or
+        // private, and then that is all there is)
+        dkScript('dk-profile.js', 'DKProfile', function () {
+            window.DKProfile.load(name).then(null, function () { return null; }).then(function (acct) {
+                if (acct && (acct.banned || acct['private'])) {
+                    root.innerHTML = '';
+                    document.title = acct.name + ' · Code Lab';
+                    window.DKProfile.shut(root, acct);
+                    root.appendChild(el('a', { 'class': 'cl-link cl-back-link', href: CL }, [svg('back'), 'Browse programs']));
+                    return;
+                }
+                labProfile(name, acct);
+            });
+        });
+    }
+    function labProfile(name, acct) {
+        S.call('/lab/profile?name=' + encodeURIComponent(name)).then(function (j) { drawProfile(j.profile, acct); }, function (e) {
             root.innerHTML = '';
             root.appendChild(el('h1', { 'class': 'cl-h1', text: 'Not found' }));
             root.appendChild(el('p', { 'class': 'cl-lede', text: errText(e) }));
             root.appendChild(el('a', { 'class': 'cl-link cl-back-link', href: CL }, [svg('back'), 'Browse programs']));
         });
     }
-    function drawProfile(pr) {
+    function drawProfile(pr, info) {
         if (acctForm) { acctForm.destroy(); acctForm = null; }
         root.innerHTML = '';
         document.title = shownName(pr) + ' · Code Lab';
@@ -2903,7 +2919,7 @@
         root.appendChild(el('div', { 'class': 'cl-phead' }, [
             // ([2026-12-17] your new picture waiting for a moderator: said under it, to you only)
             pr.mine && pr.avPending ? el('div', { 'class': 'cl-avwait' }, [avatar(pr, 84), el('span', { text: 'New picture waiting for a moderator' })]) : avatar(pr, 84),
-            el('div', {}, [nm, el('div', { 'class': 'cl-puser', text: '@' + pr.name + ' · ' + pr.programs + (pr.programs === 1 ? ' program' : ' programs') }), pr.bio ? rich(pr.bio, 'cl-bio') : (pr.mine ? el('p', { 'class': 'cl-empty', text: 'No bio yet.' }) : null)]),
+            el('div', {}, [nm, el('div', { 'class': 'cl-puser', text: '@' + pr.name + ' · ' + pr.programs + (pr.programs === 1 ? ' program' : ' programs') }), info ? window.DKProfile.status(info) : null, pr.bio ? rich(pr.bio, 'cl-bio') : (pr.mine ? el('p', { 'class': 'cl-empty', text: 'No bio yet.' }) : null)]),
             pr.mine ? el('div', { 'class': 'cl-row' }, [btn('Edit profile', '', function () { editProfile(pr); })]) : null
         ]));
         if (window.DKNames) DKNames.find(root);
@@ -2915,6 +2931,12 @@
             root.appendChild(acct);
             acctForm = S.accountForm(host);
             if (location.hash === '#account') acct.open = true;
+        }
+        // [2026-12-21] notifications, hiding your profile, and which badges it shows
+        if (info && info.mine) {
+            var prefHost = el('div', {});
+            root.appendChild(el('details', { 'class': 'cl-sec cl-acct', id: 'privacy' }, [el('summary', { text: 'Privacy, notifications and badges' }), prefHost]));
+            window.DKProfile.settings(prefHost, info);
         }
         // [2026-12-20] friends and messages (assets/dk-friends.js), here so you stay in Code Lab:
         // on your own profile the whole list, on someone else's "Add friend" or "Message"
@@ -2943,6 +2965,12 @@
             root.appendChild(sub);
             subpage(sub, pr);
         }
+        // [2026-12-21] DASH badges, most played games and leaderboard places (only what there is)
+        if (info) {
+            var more = el('section', { 'class': 'cl-sec' });
+            window.DKProfile.extras(more, info);
+            if (more.firstChild) root.appendChild(more);
+        }
         // [2026-12-19] the list can be sorted: newest first, or most votes first
         var psort = qs().get('psort') === 'votes' ? 'votes' : 'recent';
         var all = el('section', { 'class': 'cl-sec' }, [el('div', { 'class': 'cl-row space' }, [el('h2', { text: pr.mine ? 'Your programs' : 'Programs' }),
@@ -2965,12 +2993,18 @@
         if (location.hash === '#sub' && sub) sub.scrollIntoView();
     }
     var acctForm = null;
-    function friendsJs(then) {
-        if (window.DKFriends) return then();
-        var s = document.createElement('script');
-        s.src = SITE + 'assets/dk-friends.js';
-        s.onload = then;
-        document.head.appendChild(s);
+    function friendsJs(then) { dkScript('dk-friends.js', 'DKFriends', then); }
+    // a script from the site's assets, loaded once
+    function dkScript(file, name, then) {
+        if (window[name]) return then();
+        var s = document.querySelector('script[data-dk="' + name + '"]');
+        if (!s) {
+            s = document.createElement('script');
+            s.src = SITE + 'assets/' + file;
+            s.setAttribute('data-dk', name);
+            document.head.appendChild(s);
+        }
+        s.addEventListener('load', then);
     }
     window.addEventListener('hashchange', function () {
         var d = (location.hash === '#friends' || location.hash === '#account') && document.getElementById(location.hash.slice(1));

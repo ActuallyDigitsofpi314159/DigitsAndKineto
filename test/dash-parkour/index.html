@@ -48441,6 +48441,28 @@ function program() {
     }
   };
   // (started once the game and its save are loaded) [v1.11] each save file on its own
+  // [2026-12-21] your profile can show up to three badges: the server is told which you have
+  // (when that changes, looked at every 10 s)
+  var dkBadgeSent = "", dkBadgeAt = 0;
+  var dkBadgeTick = function dkBadgeTick() {
+    var S = window.DKScores;
+    if (Date.now() - dkBadgeAt < 10000 || loading || DKV.id || window.__dashFresh || !(S && S.player)) {
+      return;
+    }
+    dkBadgeAt = Date.now();
+    var got = achUnlockedKeys();
+    got.push("welcome");
+    if (typeof holAllFound === "function" && holAllFound()) {
+      got.push("dashingAllTheWay");
+    }
+    var sig = S.player.name + ":" + got.join(",");
+    if (sig !== dkBadgeSent) {
+      dkBadgeSent = sig;
+      S.call("/dash/badges", { got: got }).catch(function () {
+        dkBadgeSent = "";
+      });
+    }
+  };
   var dkSaveTick = function dkSaveTick() {
     if (dkSync || DKV.id || loading || window.__dashBootHold || window.__dashFresh || !(window.DKScores && window.DKScores.sync)) {
       return;
@@ -61500,6 +61522,7 @@ function program() {
     mpLinkTick(); // [v1.7] opened with a party link
     dkvTick(); // [v1.11] opened with a review link
     dkSignupAsk(); // [v1.13] sign up, or play as a guest
+    dkBadgeTick(); // [2026-12-21] the badges for your profile
     dkSaveTick(); // [v1.11] progress kept with the D&K username
     mpLinkedUnlock(); // [v1.1]
     // a press is latched by the mousedown event too, so very slow frames can't miss it
@@ -62947,9 +62970,15 @@ function program() {
     // Digitsofpi and Kineto: everyone at once
     if (admOn()) {
       var invWait = SRV.invitedAt && Date.now() - SRV.invitedAt < 30000;
-      if (mpButton(x + 24, y + h - 64, 220, 44, SRV.inviting ? "INVITING..." : invWait ? "INVITED!" : "INVITE EVERYONE", __p.color(255, 140, 0), !SRV.inviting && !invWait)) {
+      if (mpButton(x + 24, y + h - 64, 176, 44, SRV.inviting ? "INVITING..." : invWait ? "INVITED!" : "INVITE EVERYONE", __p.color(255, 140, 0), !SRV.inviting && !invWait)) {
         srvInviteAll();
       }
+    }
+    // [2026-12-21] your D&K friends who are anywhere on the site (not only in DASH)
+    if (window.DKFriends && window.DKFriends.invite && mpButton(x + (admOn() ? 206 : 24), y + h - 64, admOn() ? 104 : 220, 44, admOn() ? "FRIENDS" : "MY FRIENDS", __p.color(0, 160, 90))) {
+      MP.invPanel = null;
+      MP.focus = null;
+      window.DKFriends.invite("dash", SRVN.friendCode);
     }
     if (mpButton(x + w - 24 - 140, y + h - 64, 140, 44, "DONE", __p.color(130))) {
       MP.invPanel = null;
@@ -63013,7 +63042,7 @@ function program() {
     }
     var by = y + 158;
     if (priv) {
-      mpParagraph("It's a private party: they'll still need its passcode.", x + 24, by, w - 48, 12, __p.color(200, 110, 0));
+      mpParagraph(SRV.party && SRV.party.friends ? "Friends only: the link works for your friends." : "It's a private party: they'll still need its passcode.", x + 24, by, w - 48, 12, __p.color(200, 110, 0));
       by += 30;
     }
     MP.click = click;
@@ -63048,7 +63077,9 @@ function program() {
   // [v1.7] opened with a party link: go to Multiplayer (once you have a name there)
   // and join that party
   var mpLinkParty = "";
+  var mpLinkPass = ""; // [2026-12-21] a friend's invite: &invite=PASS
   try {
+    mpLinkPass = (/[?&]invite=([\w-]{4,30})/.exec(window.location.search || "") || [])[1] || "";
     var mpLinkM = /[?&]party=([\w-]{4,20})/.exec(window.location.search || "");
     if (mpLinkM) {
       mpLinkParty = mpLinkM[1];
@@ -63059,7 +63090,7 @@ function program() {
     MP.linkLooking = false;
     try {
       // (a reload doesn't join it again)
-      var u = window.location.href.replace(/([?&])party=[\w-]+&?/, "$1").replace(/[?&]$/, "");
+      var u = window.location.href.replace(/([?&])party=[\w-]+&?/, "$1").replace(/([?&])invite=[\w-]+&?/, "$1").replace(/[?&]$/, "");
       window.history.replaceState(null, "", u);
     } catch (e) {}
     if (note) {
@@ -63107,6 +63138,10 @@ function program() {
       }
       mpLinkDone("");
       MP.joinPriv = !!found.priv;
+      if (mpLinkPass) {
+        srvAskJoin(found, "", undefined, mpLinkPass);
+        return;
+      }
       srvJoinParty(found);
     }, function (e) {
       mpLinkDone(e.message);
@@ -65716,7 +65751,8 @@ function program() {
     }
   });
   MOBILE.boxes = MBOX.boxes; // field key (or "chat") -> <input>
-  var mobileIsBox = MBOX.isBox;
+  // ([2026-12-21] the site's own pop-ups over the game, friends and invites, count as boxes too)
+  var mobileIsBox = function (el) { return MBOX.isBox(el) || !!(el && el.closest && el.closest("[data-dk-over]")); };
   window.__dashIsBox = mobileIsBox;
   // where the chat box goes: over the chat bar while chat is open, over the CHAT button otherwise
   var mobileChatBoxRect = function mobileChatBoxRect() {
@@ -66805,7 +66841,8 @@ function program() {
         return;
       }
     }
-    if (!party.priv) {
+    // (friends-only: the server checks; passcode parties are from older games)
+    if (!party.priv || party.friends) {
       srvAskJoin(party, "");
       return;
     }
@@ -66841,15 +66878,10 @@ function program() {
       MP.focus = mpNameBlocked(name) ? "pname" : "name";
       return;
     }
-    if (SRV.priv && !MP.fields.ppass) {
-      mpToast("A private party needs a passcode.");
-      MP.focus = "ppass";
-      return;
-    }
     SRVN.createParty({
       name: name,
       priv: SRV.priv,
-      pass: MP.fields.ppass,
+      friends: SRV.priv, // [2026-12-21] friends-only, no passcode
       max: SRV.max,
       key: admOn() ? srvModKey() : undefined // [v1.7] (a developer's name needs it)
     });
@@ -67294,7 +67326,7 @@ function program() {
       // host, players, and whether it's playing
       var info = mpArcSafe(cleanText(pt.host || "?")) + "  -  " + pt.n + " of " + pt.max + (pt.playing ? "  -  in a level" : "");
       mpArcLine(info, 60, ry + 28, 5, 100);
-      mpArcLine(pt.priv ? "PRIVATE" : "PUBLIC", 398, ry + 17, 5.5, pt.priv ? __p.color(200, 110, 0) : __p.color(0, 140, 70), __p.CENTER);
+      mpArcLine(pt.friends ? "FRIENDS" : pt.priv ? "PRIVATE" : "PUBLIC", 398, ry + 17, 5.5, pt.priv ? __p.color(200, 110, 0) : __p.color(0, 140, 70), __p.CENTER);
       if (mpButton(446, ry + 5, 106, rh - 16, full && !admOn() ? "FULL" : "JOIN", __p.color(0, 120, 255), !full || admOn())) {
         srvJoinParty(pt);
       }
@@ -67359,26 +67391,7 @@ function program() {
     if (mpButton(ix, yy + 20, 130, 40, "PUBLIC", !SRV.priv ? __p.color(0, 160, 90) : __p.color(150))) {
       SRV.priv = false;
     }
-    // [v1.6] the passcode box slides out from behind the PRIVATE button (and back in)
-    SRV.privK = __p.lerp(SRV.privK || 0, SRV.priv ? 1 : 0, dtLerp(0.2));
-    if (__p.abs(SRV.privK - (SRV.priv ? 1 : 0)) < 0.01) {
-      SRV.privK = SRV.priv ? 1 : 0;
-    }
-    if (SRV.privK > 0.01) {
-      var pk = SRV.privK;
-      var pkeep = MP.click;
-      if (!SRV.priv || pk < 0.9) {
-        MP.click = false;
-      }
-      __p.pushMatrix();
-      __p.translate(-(1 - pk) * 150, 0);
-      withAlpha(__p.min(1, pk * 1.6), function () {
-        mpField("ppass", ix + 282, yy + 20, iw - 282, 40, "passcode", false, true);
-      });
-      __p.popMatrix();
-      MP.click = pkeep;
-    }
-    if (mpButton(ix + 140, yy + 20, 130, 40, "PRIVATE", SRV.priv ? __p.color(235, 140, 0) : __p.color(150))) {
+    if (mpButton(ix + 140, yy + 20, 130, 40, "FRIENDS", SRV.priv ? __p.color(235, 140, 0) : __p.color(150))) {
       SRV.priv = true;
     }
     yy += 76;
@@ -67411,7 +67424,7 @@ function program() {
       mpArcLine(String(SRV.max), ix + 92, yy + 30 + (1 - mk) * 16 * (SRV.maxDir || 1), 13, 20, __p.CENTER); // ([v1.6] maxDir is unset until the first click: NaN hid the number)
       __p.popMatrix();
     });
-    mpParagraph(SRV.priv ? "Everyone sees it in the list, but only players with the passcode can join." : "Anyone can find it in the list and join.", ix + 200, yy + 22, iw - 200, 12, 90);
+    mpParagraph(SRV.priv ? "Everyone sees it in the list, but only your D&K friends (and people invited by a player in it) can join." : "Anyone can find it in the list and join.", ix + 200, yy + 22, iw - 200, 12, 90);
     if (mpButton(ix, y + 340, 150, 50, "CANCEL", __p.color(130))) {
       MP.screen = "home";
       MP.focus = null;
@@ -67426,7 +67439,7 @@ function program() {
     var py = y;
     mpArcLine(mpArcSafe(cleanText(pt.name)), ix, py, 9, __p.color(0, 120, 255));
     py += 26;
-    py += mpParagraph((pt.priv ? "Private party, passcode needed. " : "Public party. ") + "Players join it from the party list.", ix, py, iw, 14) + 10;
+    py += mpParagraph((pt.friends ? "Friends only. " : pt.priv ? "Private party, passcode needed. " : "Public party. ") + "Players join it from the party list.", ix, py, iw, 14) + 10;
     mpArcLine(mpCount() + " of " + pt.max + " players", ix, py, 8, 20);
     py += 30;
     if (SRV.busy.length) {

@@ -28,6 +28,7 @@
         '.fr input,.fr textarea,.fr select{padding:8px 10px;font-size:16px;min-width:0}' +
         '.fr select option{background:#151827;color:#f4f6fb}' +
         '.fr-add{display:flex;gap:6px}.fr-add input{flex:1}' +
+        '.fr-on{color:#3fd07a;font-size:12px;font-weight:700;white-space:nowrap}' +
         '.fr-count{background:#e0524f;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;font-weight:800}' +
         '.fr-err{min-height:18px;margin:6px 0 0;font-size:13px;color:var(--danger,#ff8a7a)}.fr .fr-err.ok{color:var(--text-2,#a9b1c6)}' +
         '.fr label.fr-set{display:flex;gap:8px;align-items:flex-start;padding:5px 0;cursor:pointer}' +
@@ -145,6 +146,7 @@
             data.friends.forEach(function (f) {
                 list.appendChild(el('div', { 'class': 'fr-row' }, [
                     btn(f.name, 'fr-name', function () { open(f.name); }),
+                    f.online ? el('span', { 'class': 'fr-on', text: '\u25cf online' }) : null,
                     f.unread ? el('span', { 'class': 'fr-count', text: String(f.unread), 'aria-label': f.unread + ' new messages' }) : null,
                     btn('Message', '', function () { open(f.name); }),
                     el('a', { href: profileUrl(f.name), text: 'Profile', style: 'color:inherit;font-size:13px' }),
@@ -321,5 +323,120 @@
         load();
     }
 
-    window.DKFriends = { panel: panel, profile: profile };
+    // ---- [2026-12-21] pop-up notifications: a friend request, a message or a game invite, on
+    // whatever page of the site you're on. Each can be answered there, or closed with the x ----
+    var SITE = ((document.currentScript && document.currentScript.src) || '').replace(/assets\/dk-friends\.js.*$/, '');
+    // (a DASH code is PARTY.PASS)
+    var GAMES = { dash: { name: 'DASH Parkour', path: 'dash-parkour/', query: function (c) { var x = c.split('.'); return 'party=' + encodeURIComponent(x[0]) + (x[1] ? '&invite=' + encodeURIComponent(x[1]) : ''); } } };
+    var POLL_CSS = '.frn{position:fixed;top:10px;right:10px;z-index:2147483000;display:flex;flex-direction:column;gap:8px;width:min(320px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow-y:auto;font:14px/1.4 system-ui,sans-serif;text-align:left}' +
+        '.frn>div{background:#151827;color:#f4f6fb;border:1.5px solid #4a5070;border-radius:12px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.45)}' +
+        '.frn .top{display:flex;gap:8px;align-items:flex-start}.frn .top b{flex:1;min-width:0;overflow-wrap:anywhere}' +
+        '.frn p{margin:6px 0 0;color:#c3c9dc;white-space:pre-wrap;overflow-wrap:anywhere}' +
+        '.frn .acts{display:flex;gap:6px;margin-top:8px}.frn input{flex:1;min-width:0;font:inherit;font-size:16px;color:#fff;background:#0b0d18;border:1px solid #4a5070;border-radius:8px;padding:6px 9px}' +
+        '.frn button{font:700 13px system-ui,sans-serif;color:#fff;background:transparent;border:1px solid #4a5070;border-radius:8px;padding:6px 12px;cursor:pointer}' +
+        '.frn button.go{background:#3b5bdb;border-color:#3b5bdb}.frn button.x{border:0;padding:0 4px;font-size:18px;line-height:1;color:#a9b1c6}';
+    var stack = null, cards = {}, pollT = 0;
+    function closed() { try { return JSON.parse(localStorage.getItem('dk-noted') || '[]'); } catch (e) { return []; } }
+    function dismiss(key) {
+        var list = closed().filter(function (k) { return k !== key; });
+        list.push(key);
+        try { localStorage.setItem('dk-noted', JSON.stringify(list.slice(-100))); } catch (e) {}
+        if (cards[key]) { cards[key].remove(); delete cards[key]; }
+    }
+    function host() {
+        if (stack) return stack;
+        var s = document.createElement('style');
+        s.textContent = POLL_CSS;
+        document.head.appendChild(s);
+        // (the two attributes: games that watch the whole window leave taps and keys here alone)
+        stack = el('div', { 'class': 'frn', 'aria-live': 'polite', 'data-dk-over': '1', 'data-dash-box': 'dk' });
+        // (typing a reply over a game mustn't move the player)
+        ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'pointerdown', 'pointerup', 'click', 'wheel'].forEach(function (t) {
+            stack.addEventListener(t, function (e) { e.stopPropagation(); });
+        });
+        document.body.appendChild(stack);
+        return stack;
+    }
+    function note(key, title, text, acts) {
+        if (cards[key] || closed().indexOf(key) >= 0) return;
+        var box = el('div', {}, [el('div', { 'class': 'top' }, [el('b', { text: title }),
+            el('button', { type: 'button', 'class': 'x', 'aria-label': 'Close', text: '\u00d7', onclick: function () { dismiss(key); } })]),
+            text ? el('p', { text: text }) : null, el('div', { 'class': 'acts' }, acts)]);
+        cards[key] = box;
+        host().appendChild(box);
+    }
+    function answer(key, path, body) {
+        S.call('/social/' + path, body).then(function () { dismiss(key); }, function (e) {
+            if (cards[key]) cards[key].appendChild(el('p', { text: (e && e.error) || 'That didn\u2019t work.' }));
+        });
+    }
+    function show(j) {
+        var live = {};
+        j.requests.forEach(function (n) {
+            var k = 'r:' + n;
+            live[k] = 1;
+            note(k, n + ' wants to be friends', '', [btn('Accept', 'go', function () { answer(k, 'accept', { name: n }); }), btn('Ignore', '', function () { answer(k, 'decline', { name: n }); })]);
+        });
+        j.dms.forEach(function (m) {
+            var k = 'm:' + m.id;
+            live[k] = 1;
+            var input = el('input', { type: 'text', maxlength: '500', placeholder: 'Reply', 'aria-label': 'Reply to ' + m.name });
+            var send = function () { var text = input.value.trim(); if (text) answer(k, 'dm', { name: m.name, text: text }); };
+            input.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
+            note(k, m.name + (m.n > 1 ? ' (' + m.n + ' new)' : ''), m.x, [input, btn('Send', 'go', send)]);
+        });
+        j.invites.forEach(function (i) {
+            var g = GAMES[i.game], k = 'i:' + i.name + ':' + i.at;
+            if (!g) return;
+            live[k] = 1;
+            note(k, i.name + ' invited you to ' + g.name, '', [btn('Join', 'go', function () {
+                dismiss(k);
+                S.call('/social/invite/done', { name: i.name }).catch(function () {}).then(function () { location.href = SITE + g.path + '?' + g.query(i.code); });
+            }), btn('No thanks', '', function () { answer(k, 'invite/done', { name: i.name }); })]);
+        });
+        // (answered somewhere else, or gone: its card goes too)
+        Object.keys(cards).forEach(function (k) { if (!live[k]) { cards[k].remove(); delete cards[k]; } });
+    }
+    function poll() {
+        clearTimeout(pollT);
+        if (!signedIn() || (S.ban && S.ban())) { show({ requests: [], dms: [], invites: [] }); pollT = setTimeout(poll, 30000); return; }
+        if (document.hidden) { pollT = setTimeout(poll, 30000); return; }
+        S.call('/social/poll').then(show, function () {}).then(function () { clearTimeout(pollT); pollT = setTimeout(poll, 20000); });
+    }
+    if (S && !window.DKNoNotes) { pollT = setTimeout(poll, 1500); document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); }); }
+
+    // ---- [2026-12-21] invite friends to the game you're in: the ones online anywhere on the
+    // site. makeCode(): a promise of the code that gets them in (a new one each time) ----
+    var inviteBox = null;
+    function closeInvite() { if (inviteBox) inviteBox.remove(); inviteBox = null; }
+    function invite(game, makeCode) {
+        closeInvite();
+        if (!signedIn()) return;
+        style();
+        var list = el('div', {}, [el('p', { text: 'Loading\u2026' })]);
+        inviteBox = el('div', { 'data-dk-over': '1', 'data-dash-box': 'dk', style: 'position:fixed;inset:0;z-index:2147482000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:14px' }, [
+            el('div', { 'class': 'fr', role: 'dialog', 'aria-label': 'Invite friends', style: 'background:#151827;color:#f4f6fb;border:2px solid #4a5070;border-radius:14px;padding:16px;width:min(380px,100%);max-height:85vh;overflow-y:auto;font-family:system-ui,sans-serif' }, [
+                el('h3', { text: 'Invite friends', style: 'margin-top:0' }), list, btn('Done', '', closeInvite)])]);
+        ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'pointerdown', 'pointerup', 'click', 'wheel'].forEach(function (t) {
+            inviteBox.addEventListener(t, function (e) { e.stopPropagation(); });
+        });
+        document.body.appendChild(inviteBox);
+        S.call('/social/me').then(function (d) {
+            list.innerHTML = '';
+            var on = d.friends.filter(function (f) { return f.online; });
+            if (!on.length) list.appendChild(el('p', { text: d.friends.length ? 'None of your friends are on the site right now.' : 'No friends yet. Add them on your account page, or type /friend NAME in a party.' }));
+            on.forEach(function (f) {
+                var b = btn('Invite', '', function () {
+                    b.disabled = true;
+                    makeCode().then(function (code) { return S.call('/social/invite', { name: f.name, game: game, code: code }); }).then(function () { b.textContent = 'Invited'; }, function (e) {
+                        b.disabled = false;
+                        list.appendChild(el('p', { 'class': 'fr-err', text: (e && (e.error || e.message)) || 'That didn\u2019t work.' }));
+                    });
+                });
+                list.appendChild(el('div', { 'class': 'fr-row' }, [el('span', { 'class': 'fr-name', text: f.name }), el('span', { 'class': 'fr-on', text: '\u25cf online' }), b]));
+            });
+        }, function (e) { list.innerHTML = ''; list.appendChild(el('p', { text: (e && e.error) || 'Couldn\u2019t load your friends.' })); });
+    }
+
+    window.DKFriends = { panel: panel, profile: profile, invite: invite, closeInvite: closeInvite };
 })();
