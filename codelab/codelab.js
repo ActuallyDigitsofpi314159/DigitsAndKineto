@@ -30,6 +30,8 @@
     // script too, from another folder
     var CL = String((document.currentScript && document.currentScript.src) || location.href).replace(/[?#].*$/, '').replace(/[^\/]*$/, '');
     var SITE = CL.replace(/codelab\/$/, '');
+    // [2026-12-21] Code Lab's own tab icon on every page that runs this script, unless the page already picked one
+    try { if (!document.querySelector('link[rel~="icon"]')) { var iconLink = document.createElement('link'); iconLink.rel = 'icon'; iconLink.type = 'image/svg+xml'; iconLink.href = CL + 'icon.svg'; document.head.appendChild(iconLink); } } catch (e) {}
     // [2026-12-19] addresses without a ?: /codelab/program/ID, /codelab/contest/ID and /codelab/subpage/NAME (the site's 404 page
     // loads this script for them, as for /profile/NAME). The old ?p=ID and ?contest=ID still work and turn into these.
     var PATH_RX = /\/codelab\/(program|contest|subpage)\/([^\/?#]+)\/?$/;
