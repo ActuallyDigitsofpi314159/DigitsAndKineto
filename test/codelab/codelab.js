@@ -3310,14 +3310,15 @@
                 s.mine ? btn('Stop it', 'small bad', function () { endSub(s, again); }) : subscribeBtn(pr, s, function () { subpage(box, pr); })
             ])
         ]));
-        var row = el('div', { 'class': 'cl-grid', style: 'margin-top:12px' });
         if (s.program) {
-            row.appendChild(card(s.program));
-            box.appendChild(row);
+            // [2026-12-21] a small card with what to do next beside it (a full-size card left half the width empty)
             var latest = s.posts[0];
-            box.appendChild(el('p', { 'class': 'cl-note' }, [
-                latest ? 'Latest update ' + ago(latest.at) + ' · ' : '',
-                el('a', { 'class': 'cl-link', href: CL + '?p=' + s.program.id + '#updates', text: s.mine ? 'Post an update' : (s.posts.length ? 'Read the updates (' + s.posts.length + ')' : 'Open it') })
+            box.appendChild(el('div', { 'class': 'cl-subprog' }, [
+                card(s.program),
+                el('div', { 'class': 'cl-subside' }, [
+                    el('p', { 'class': 'cl-note' }, [latest ? 'Latest update ' + ago(latest.at) : 'No updates yet']),
+                    el('a', { 'class': 'cl-link', href: CL + '?p=' + s.program.id + '#updates', text: s.mine ? 'Post an update' : (s.posts.length ? 'Read the updates (' + s.posts.length + ')' : 'Open it') })
+                ])
             ]));
             return;
         }
