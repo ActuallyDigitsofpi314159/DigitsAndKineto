@@ -24,6 +24,7 @@
     var MAX = 1024 * 1024;
     var config = { reasons: {}, titleMax: 80, descMax: 2000, commentMax: 1000 };
     var leave = null; // (the open program: what to do before leaving it)
+    var hasUnsaved = null; // (the open program: true while there are changes not saved yet, for the links out of Code Lab)
     var onWho = null; // (the open program: signed in or out meanwhile)
     // where Code Lab is (this script's folder) and the site's top: the profile pages run this
     // script too, from another folder
@@ -170,8 +171,12 @@
         menuOpen = { anchor: anchor, close: close };
         return close;
     }
+    // [2026-12-20] leaving Code Lab for another page while editing (the home page, a profile, the site's header) and
+    // there are changes not saved yet: ask first, the same as leaving a program for another Code Lab page
+    function askLeave() { return !(hasUnsaved && hasUnsaved()) || confirm('Leave without saving your changes?'); }
+    window.addEventListener('beforeunload', function (e) { if (hasUnsaved && hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
     function menuItem(label, fn, cls, icon) { return el('button', { type: 'button', role: 'menuitem', 'class': 'cl-mi ' + (cls || ''), onclick: fn }, [icon ? svg(icon) : null, label]); }
-    function menuLink(label, href, icon, extra) { return el('a', { role: 'menuitem', 'class': 'cl-mi', href: href }, [icon ? svg(icon) : null, label, extra || null]); }
+    function menuLink(label, href, icon, extra) { return el('a', { role: 'menuitem', 'class': 'cl-mi', href: href, onclick: function (e) { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0 && !askLeave()) e.preventDefault(); } }, [icon ? svg(icon) : null, label, extra || null]); }
     function signedIn() { return !!(S && S.player); }
     function needSignIn(why) {
         if (signedIn()) return false;
@@ -262,7 +267,18 @@
             } }, [avatar(me, 28), el('span', { 'class': 'nmx', text: me.name }), svg('down')]);
             right.appendChild(meBtn);
         } else right.appendChild(btn('Sign in', '', function () { if (S && S.openNameBox) S.openNameBox(); }));
-        right.appendChild(el('a', { 'class': 'cl-home', href: SITE, title: 'Digits & Kineto', 'aria-label': 'Digits & Kineto home page' }, [el('img', { src: SITE + 'logo.svg', alt: '', width: '24', height: '24' })]));
+        right.appendChild(el('a', { 'class': 'cl-home', href: SITE, title: 'Digits & Kineto', 'aria-label': 'Digits & Kineto home page', onclick: function (e) { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0 && !askLeave()) e.preventDefault(); } }, [el('img', { src: SITE + 'logo.svg', alt: '', width: '24', height: '24' })]));
+        // (on the site's profile and 404 pages, which use Code Lab's links and header: the same question before leaving with changes not saved)
+        if (!topBox.getAttribute('data-cl-links')) {
+            topBox.setAttribute('data-cl-links', '1');
+            document.addEventListener('click', function (e) {
+                if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !askLeave()) return;
+                var a = e.target && e.target.closest && e.target.closest('a[href]');
+                if (!a || a.target || a.hasAttribute('download') || a.getAttribute('role') === 'menuitem' || a.classList.contains('cl-link')) return; // (a cl-link goes through go())
+                var u = new URL(a.href, location.href);
+                if (u.origin === location.origin && !onLab() && (u.pathname === new URL(SITE).pathname || u.pathname.indexOf(new URL(SITE).pathname + 'profile/') === 0)) e.preventDefault();
+            });
+        }
         topBox.appendChild(el('div', { 'class': 'cl-top-in' }, [
             labLink('', [el('span', { 'class': 'mark' }, [svg('code')]), 'Code Lab'], { 'class': 'cl-brand', 'aria-label': 'Code Lab: browse programs' }),
             el('nav', { 'class': 'cl-nav', 'aria-label': 'Code Lab' }, [
@@ -297,7 +313,7 @@
 
     // another Code Lab page (on Code Lab's own page without loading it again)
     function go(q) {
-        if (!onLab()) { location.href = CL + pretty(q); return; }
+        if (!onLab()) { if (askLeave()) location.href = CL + pretty(q); return; }
         if (leave && !leave()) return;
         history.pushState(null, '', CL + pretty(q));
         route();
@@ -1915,6 +1931,11 @@
         // (a ProcessingJS program's canvas: 400, 500 or 600 wide and high)
         var canvas = p ? (p.canvas || { w: 400, h: 400 }) : (start.canvas && start.canvas.w >= CANVAS_MIN && start.canvas.w <= CANVAS_MAX && start.canvas.h >= CANVAS_MIN && start.canvas.h <= CANVAS_MAX ? start.canvas : { w: 400, h: 400 });
         var asked = format === 'pjs' ? sizeAsked() : null;
+        var sameStart = FILES[format].every(function (k) { return files[k] === String(START[format][k] || ''); }) && sameCanvas(canvas, START[format].canvas || { w: 400, h: 400 });
+        // [2026-12-20] a new program of this kind that was left unsaved in this browser comes back as it was, with a
+        // button to forget it. While it is the starting code unchanged (not typed in yet), the editor saves nothing,
+        // so the next visit starts fresh (see keepDraft).
+        var restored = !p && !tpl && !!draft(fmt) && !sameStart;
         if (asked) canvas = { w: asked.w || canvas.w, h: asked.h || canvas.h };
         var dirty = false;
 
@@ -1979,6 +2000,14 @@
         var split = el('div', { 'class': 'cl-split', role: 'separator', 'aria-orientation': 'vertical', tabindex: '0', title: 'Drag to make the program bigger or smaller (double-click: back to normal)', 'aria-label': 'Resize the program' });
         var benchEl = el('div', { 'class': 'cl-bench' }, [edWrap, split, side]);
         root.appendChild(benchEl);
+        // [2026-12-20] the code of a new program from this browser that is still here: say so, with a button to forget it
+        if (restored) {
+            var fresh = function () { discard(); go('?new=' + format); };
+            benchEl.insertBefore(el('div', { 'class': 'cl-note cl-draftnote', role: 'status' }, [
+                'Your last new ' + FMT[format] + ' program is still here, as you left it. It stays in this browser until you publish it or leave.',
+                ' ', el('button', { type: 'button', 'class': 'cl-link', onclick: function () { if (window.confirm('Forget it and start a fresh program?')) fresh(); } }, ['Forget it'])
+            ]), benchEl.firstChild);
+        }
         var below = el('div', { 'class': 'cl-below' });
         root.appendChild(below);
 
@@ -2059,7 +2088,11 @@
             frame: function () { fit(); },
             storeKey: function () { return p ? p.id : 'new-' + format; }
         });
-        function run() { if (!problems.length) guy.hide(); R.run(files, format === 'pjs' ? canvas : null); }
+        function run() {
+            if (!problems.length) guy.hide();
+            keepDraft(true);
+            R.run(files, format === 'pjs' ? canvas : null);
+        }
         // Error Guy reads the code: the problems (or none), and he says the first
         function check() {
             var n = ++checks;
@@ -2088,8 +2121,18 @@
                 if (format === 'html' || !R.update(files)) run();
             });
         }
-        function keepDraft() { if (!p && !tpl) { try { localStorage.setItem(DRAFT(format), JSON.stringify(Object.assign({ canvas: canvas }, files))); } catch (e) {} } }
-        function isDirty() { return !saved || FILES[format].some(function (k) { return files[k] !== saved[k]; }) || (p && format === 'pjs' && !(asked && sameCanvas(canvas, { w: asked.w || (p.canvas ? p.canvas.w : 400), h: asked.h || (p.canvas ? p.canvas.h : 400) })) && !sameCanvas(canvas, p.canvas)); }
+        // [2026-12-20] (kept while it is typed in, changed in the settings or run: so a program typed in, then run
+        // before it is published, is still there if the page is reloaded or closed)
+        function keepDraft(force) {
+            if (p || tpl || (!force && sameStart)) return;
+            try { localStorage.setItem(DRAFT(format), JSON.stringify(Object.assign({ canvas: canvas }, files))); } catch (e) {}
+        }
+        // [2026-12-20] a new program is unsaved only once it differs from the starting code (the starting code is the same on
+        // every visit, nothing to keep); any change to a published program is unsaved
+        function isDirty() {
+            if (!p) return !FILES[format].every(function (k) { return files[k] === String(START[format][k] || ''); }) || !sameCanvas(canvas, START[format].canvas || { w: 400, h: 400 });
+            return FILES[format].some(function (k) { return files[k] !== saved[k]; }) || (format === 'pjs' && !(asked && sameCanvas(canvas, { w: asked.w || (p.canvas ? p.canvas.w : 400), h: asked.h || (p.canvas ? p.canvas.h : 400) })) && !sameCanvas(canvas, p.canvas));
+        }
         var timer = null;
         function changed() {
             FILES[format].forEach(function (k) { if (sessions[k]) files[k] = sessions[k].getValue(); });
@@ -2546,18 +2589,22 @@
             });
         }
         // leaving with changes not saved
-        var unload = function (e) { if (dirty && editable()) { e.preventDefault(); e.returnValue = ''; } };
+        // [2026-12-20] (the Code Lab issue about unsaved work: a new program's code, and anyone's changes, stay in
+        // this browser until they are saved, published, deleted or replaced)
+        // anything that can be lost: a new program's code, changed, or a published program's changes (its owner, or someone editing it with them)
+        function isUnsaved() { return !!(dirty && (editable() || (!p && !tpl))); }
+        hasUnsaved = isUnsaved;
+        var unload = function (e) { if (isUnsaved()) { e.preventDefault(); e.returnValue = ''; } };
         window.addEventListener('beforeunload', unload);
-        // ([2026-12-17] left anyway (Leave site, or leaving in Code Lab): a new program's unsaved
-        // code goes with it, so it isn't back on the next visit asking again)
+        // (a new program's unsaved code is kept, not thrown away, when the page closes or goes to another site: it is
+        // back on the next visit, or offered back on another new program of the same kind. Only leaving it on purpose
+        // in Code Lab (Leave, or Publish) forgets it.)
         var discard = function () { if (!p && !tpl) try { localStorage.removeItem(DRAFT(format)); } catch (e) {} };
-        window.addEventListener('pagehide', discard);
         var onTheme = function () { if (editor) editor.setTheme(aceTheme()); };
         window.addEventListener('cl-theme', onTheme);
         leave = function () {
             if (dirty && editable() && !confirm('Leave without saving your changes?' + (live ? ' (The others editing it still have them.)' : ''))) return false;
             discard();
-            window.removeEventListener('pagehide', discard);
             stopLive();
             window.removeEventListener('cl-theme', onTheme);
             R.stop();
@@ -2565,6 +2612,7 @@
             if (editor) editor.destroy();
             if (menuOpen) menuOpen.close();
             leave = null;
+            hasUnsaved = null;
             return true;
         };
         if (p) useProgram(p);
