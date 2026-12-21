@@ -589,6 +589,7 @@
         var nowB = sec('Right now', 'The parties open, with Kick (helpers too: the only thing that can be changed on this tab).'), daysB = sec('Players by day', 'A player counts after a minute of play that day (quick visits are left out). From the party server (what <b>dash-party stats</b> shows).'),
             hoursB = sec('Busiest hours', 'Players online on average, by hour (the Pi&rsquo;s time).'),
             acctB = sec('Accounts and leaderboards'), gamesB = sec('Playtime by game', 'A player counts with a minute or more.'),
+            holB = sec('DASH holiday event: Dashing All the Way', 'Each account counts once; a device counts once only if it was never signed in. The main game only.'),
             relayB = sec('Cloudflare relay', 'For players whose networks block direct links (1,000 GB a month free; setting it up: the Pi tab).');
         var load = function () {
             party('/api/staff').then(function (j) {
@@ -639,7 +640,17 @@
                 table(gamesB, ['Game', 'Playtime', 'Last 7 days', 'Players', 'Last 7 days', 'Deaths'], j.games.slice().sort(function (a, b) { return b.playMs - a.playMs; }).map(function (g) {
                     return [g.name, durMs(g.playMs), durMs(g.play7Ms), g.players, g.players7, g.deaths];
                 }));
-            }, function (e) { bad(acctB)(e); bad(gamesB)(e); });
+                // [2026-12-21] DASH's holiday event: an account counts once; a device counts once
+                // only if it was never signed in
+                var hol = j.holiday;
+                holB.innerHTML = '';
+                if (hol) {
+                    tiles(holB, [['Started it', hol.people, hol.accounts + ' accounts, ' + hol.devices + ' guest devices'], ['Presents per person', hol.avg + ' of 20', 'on average'], ['Beat it', hol.won, 'all 20: Santa Dash']]);
+                    var fr = [];
+                    for (var n = 20; n >= 0; n--) if (hol.found[n]) fr.push([n + (n === 1 ? ' present' : ' presents'), hol.found[n]]);
+                    if (fr.length) table(holB, ['Found', 'People'], fr);
+                }
+            }, function (e) { bad(acctB)(e); bad(gamesB)(e); bad(holB)(e); });
             party('/api/cfstatus', {}).then(function (j) { relayB.innerHTML = ''; relayB.appendChild(el('p', 'adm-line2', esc(j.text || 'OK.'))); }, bad(relayB));
         };
         load();
