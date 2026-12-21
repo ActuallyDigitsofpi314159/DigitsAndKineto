@@ -1251,7 +1251,7 @@
         ]],
         ['Help', [
             ['I found a bug, or I have an idea.', ['Tell us at hello@digitsandkineto.com, or simply say so on a comment in one of our pages. Bug reports and ideas are how Code Lab gets better.']],
-            ['Can I help?', ['Yes please. Open Documentation, find a blank entry, press it and choose \u201CWrite this\u201D. A moderator checks it before it shows for everyone. If it is checked, you get credit for it on the Contributors page. You can also help by reporting bugs and ideas, or by simply being active in the community.']],
+            ['Can I help?', ['Yes please. Open Documentation, find a blank entry, press it and choose \u201CWrite this\u201D (or open a documented one and press \u201CWrite a better one\u201D). A moderator checks it before it shows for everyone. If it is checked, you get credit for it on the Contributors page. You can also help by reporting bugs and ideas, or by simply being active in the community.']],
         ]]
     ];
     function faqPage() {
@@ -1315,7 +1315,7 @@
         document.title = 'Documentation \u00B7 Code Lab';
         root.innerHTML = '';
         root.appendChild(el('h1', { 'class': 'cl-h1', text: 'Documentation' }));
-        root.appendChild(el('p', { 'class': 'cl-lede', text: 'Each entry is explained by a Code Lab program. A blank entry is waiting for you: press it, then \u201CWrite this\u201D, and a moderator checks it before it shows as the docs.' }));
+        root.appendChild(el('p', { 'class': 'cl-lede', text: 'Each entry is explained by a Code Lab program. A blank entry is waiting for you: press it, then \u201CWrite this\u201D, and a moderator checks it before it shows as the docs. Documented already? Open it and press \u201CWrite a better one\u201D.' }));
         var tabs = el('div', { 'class': 'cl-tabs', role: 'tablist' });
         Object.keys(LIBNAME).forEach(function (k) { tabs.appendChild(el('button', { type: 'button', role: 'tab', 'aria-selected': String(lib === k), 'class': 'cl-tab' + (lib === k ? ' on' : ''), text: LIBNAME[k], onclick: function () { go('?docs=1&lib=' + k); } })); });
         root.appendChild(tabs);
@@ -1356,6 +1356,7 @@
             showEntry ? el('b', {}, [link('?doc=' + encodeURIComponent(s.entry), s.entryName || s.entry)]) : null,
             el('span', {}, [' from ', nameLink(s.author), ' \u00B7 ' + ago(s.at) + ' \u00B7 ' + s.state]),
             s.program ? el('a', { 'class': 'cl-link', href: CL + '?p=' + s.program.id, target: '_blank', rel: 'noopener', text: ' \u201C' + s.program.title + '\u201D (opens in a new tab)' }) : el('span', { text: ' (the program is hidden or gone)' }),
+            s.current ? el('a', { 'class': 'cl-link', href: CL + '?p=' + s.current, target: '_blank', rel: 'noopener', text: ' \u00B7 would replace this one' }) : null,
             s.note ? el('span', { 'class': 'cl-note', text: ' \u2014 ' + s.note }) : null
         ]));
         if (s.state === 'pending' && again) {
@@ -1931,6 +1932,11 @@
             head.appendChild(el('div', { 'class': 'cl-by' }, [
                 avatar(p.author, 22), nameLink(p.author), el('span', { text: '· ' + FMT[p.format] + ' · ' + (p.up !== p.at ? 'updated ' + ago(p.up) : ago(p.at)) }),
                 p.hidden ? el('span', { 'class': 'cl-tag warn', text: p.modHidden ? 'hidden by a moderator' : 'hidden' }) : null
+            ]));
+            // [2026-12-21] an entry's documentation: anyone can send a better one for a moderator to compare
+            if (p.docFor) head.appendChild(el('div', { 'class': 'cl-credit cl-docfor' }, [
+                el('span', {}, ['The documentation for ', link('?doc=' + encodeURIComponent(p.docFor.id), p.docFor.name), '. Can you explain it better?']),
+                btn('Write a better one', 'small', function () { go('?doc=' + encodeURIComponent(p.docFor.id)); })
             ]));
             if (p.parent) head.appendChild(el('div', { 'class': 'cl-credit' }, ['Spin-off of ', p.parent.gone ? el('b', { text: p.parent.title }) : link('?p=' + p.parent.id, p.parent.title), ' by ' + p.parent.name + (p.parent.gone ? ' (deleted)' : '')]));
             if (p.origin) head.appendChild(el('div', { 'class': 'cl-credit' }, ['Originally ', link('?p=' + p.origin.id, p.origin.title), ' by ' + p.origin.name]));

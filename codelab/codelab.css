@@ -604,3 +604,4 @@ a.cl-doc:hover { border-color: var(--accent); }
 }
 /* [2026-12-21] the Docs page's waiting list folds away */
 .cl-queue > summary { cursor: pointer; font-size: 18px; font-weight: 700; padding: 6px 0; }
+.cl-docfor { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
