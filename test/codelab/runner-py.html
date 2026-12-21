@@ -7,8 +7,8 @@
      no D&K key, no Code Lab storage, nothing of the website) and gets the program with a postMessage from Code Lab.
      Python itself is Pyodide (CPython compiled to WebAssembly), loaded from jsDelivr, pinned to one version. It runs in a Web
      Worker made here, so a program that never ends only ever freezes the worker: Restart throws it away. The page's
-     policy lets it fetch from jsDelivr only (Pyodide's own files) and nowhere else. Programs print text only:
-     input() asks in a box here; there's no drawing and no files (what it prints is shown here). -->
+     policy lets it fetch from jsDelivr only (Pyodide's own files) and nowhere else. Programs print text (input()
+     asks in a box here) or draw with pygame on a canvas, which runs in the page instead of the worker; there are no files. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src blob:; connect-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>Code Lab Python runner</title>
 <style>
@@ -22,10 +22,16 @@ body.bad #dot { background: #fd3a40; }
 #out { flex: 1; margin: 0; padding: 10px 12px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 .e { color: #ff8a8f; }
 .n { color: #98a1bd; font-family: system-ui, sans-serif; font-size: 12px; }
+#stage { display: none; flex: 1; min-height: 0; align-items: center; justify-content: center; background: #000; overflow: hidden; }
+body.pg #stage { display: flex; }
+body.pg #out { flex: 0 0 auto; max-height: 28%; }
+body.pg #out:empty { display: none; }
+#canvas { max-width: 100% !important; max-height: 100% !important; width: auto !important; height: auto !important; outline: none; }
 </style>
 </head>
 <body>
 <div id="bar"><span id="dot"></span><span id="st">Starting&hellip;</span></div>
+<div id="stage"><canvas id="canvas" tabindex="0" width="0" height="0" aria-label="The pygame window"></canvas></div>
 <pre id="out" aria-live="polite"></pre>
 <script>
 (function () {
@@ -36,7 +42,8 @@ body.bad #dot { background: #fd3a40; }
     var MAX_LINES = 3000, lines = 0, capped = false, tx = [];
     var out = document.getElementById('out'), st = document.getElementById('st');
     function post(type, extra) { var m = extra || {}; m.type = type; m.nonce = nonce; try { up.postMessage(m, '*'); } catch (e) {} }
-    function status(t, cls) { st.textContent = t; document.body.className = cls || ''; }
+    var pgMode = false;
+    function status(t, cls) { st.textContent = t; document.body.className = (cls || '') + (pgMode ? ' pg' : ''); }
     // ---- [2026-12-20] ANSI escape codes: colours (the 16, the 256 and 24-bit ones), bold, dim, italic, underline and reverse,
     // and clearing the screen (ESC[2J). Anything else of the kind (moving the cursor...) is left out. The style carries on from one line
     // of output to the next until it is reset (ESC[0m), as in a terminal. Built as text nodes and styles: nothing becomes HTML. ----
@@ -112,62 +119,164 @@ body.bad #dot { background: #fd3a40; }
         out.scrollTop = out.scrollHeight;
     }
 
-    // the worker's code (as text: it becomes a blob). Python's input() can't wait for the person here, so it says so
+    // [2026-12-21] the Python that runs a program, shared by the worker (text programs) and the page (pygame programs). A program
+    // can't stop and wait for the person, or hold the page while it draws, so it is rewritten a little before it runs: input() becomes
+    // "await" of a question box, and with pygame display.flip(), clock.tick(), delays and while loops let the browser draw and take
+    // keys. Functions that do any of these become async and are awaited where they are called. (Line numbers stay the same.)
+    var PRE = [
+        "import ast, asyncio, builtins, inspect, os, sys, time, js",
+        "os.environ[\"PYGAME_HIDE_SUPPORT_PROMPT\"] = \"1\"",
+        "async def _ainput(prompt=\"\"):",
+        "    return str(await js._dkinput(str(prompt)))",
+        "_dklast = [0.0]",
+        "_dkticks = {}",
+        "async def _dkpause(seconds=0):",
+        "    await asyncio.sleep(max(0, seconds))",
+        "    _dklast[0] = time.monotonic()",
+        "async def _dkbreathe():",
+        "    if time.monotonic() - _dklast[0] > 0.03: await _dkpause(0)",
+        "async def _dkmaybe(value):",
+        "    if inspect.isawaitable(value): return await value",
+        "    return value",
+        "async def _dkshow(value):",
+        "    await _dkpause(0)",
+        "    return value",
+        "async def _dktick(obj, name, *a, **k):",
+        "    pg = sys.modules.get(\"pygame\")",
+        "    if pg is None or not isinstance(obj, pg.time.Clock):",
+        "        return await _dkmaybe(getattr(obj, name)(*a, **k))",
+        "    fps = a[0] if a else k.get(\"framerate\", 0)",
+        "    wait = 0",
+        "    if fps and fps > 0: wait = _dkticks.get(id(obj), 0) + 1.0 / fps - time.monotonic()",
+        "    await _dkpause(wait)",
+        "    _dkticks[id(obj)] = time.monotonic()",
+        "    return obj.tick()",
+        "async def _dkdelay(ms=0):",
+        "    await _dkpause(ms / 1000.0)",
+        "    return int(ms)",
+        "async def _dkevwait(timeout=0):",
+        "    pg = sys.modules[\"pygame\"]",
+        "    end = time.monotonic() + timeout / 1000.0 if timeout else None",
+        "    while True:",
+        "        event = pg.event.poll()",
+        "        if event.type != pg.NOEVENT or (end and time.monotonic() > end): return event",
+        "        await _dkpause(0.01)",
+        "def _dkpath(f):",
+        "    parts = []",
+        "    while isinstance(f, ast.Attribute):",
+        "        parts.append(f.attr)",
+        "        f = f.value",
+        "    parts.append(f.id if isinstance(f, ast.Name) else \"?\")",
+        "    return \".\".join(reversed(parts))",
+        "def _dkkind(call, pg, sleeps):",
+        "    f = call.func",
+        "    if isinstance(f, ast.Name):",
+        "        if f.id == \"input\": return \"input\"",
+        "        return \"sleep\" if pg and f.id in sleeps else \"\"",
+        "    if not pg or not isinstance(f, ast.Attribute): return \"\"",
+        "    path = _dkpath(f)",
+        "    if path.endswith(\"display.flip\") or path.endswith(\"display.update\"): return \"show\"",
+        "    if f.attr in (\"tick\", \"tick_busy_loop\"): return \"tick\"",
+        "    if path.endswith(\"time.delay\") or path.endswith(\"time.wait\"): return \"delay\"",
+        "    if path.endswith(\"event.wait\"): return \"evwait\"",
+        "    if path == \"time.sleep\": return \"sleep\"",
+        "    if path == \"asyncio.run\": return \"arun\"",
+        "    return \"\"",
+        "def _dkown(fn):",
+        "    todo = list(fn.body)",
+        "    while todo:",
+        "        n = todo.pop()",
+        "        yield n",
+        "        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)): continue",
+        "        todo.extend(ast.iter_child_nodes(n))",
+        "def _dkcalls(call, names):",
+        "    f = call.func",
+        "    if isinstance(f, ast.Name): return f.id in names",
+        "    return isinstance(f, ast.Attribute) and f.attr in names",
+        "class _DkTx(ast.NodeTransformer):",
+        "    def __init__(self, names, pg, sleeps):",
+        "        self.names, self.pg, self.sleeps = names, pg, sleeps",
+        "        self.can = [True]",
+        "    def _scope(self, node, can):",
+        "        self.can.append(can)",
+        "        self.generic_visit(node)",
+        "        self.can.pop()",
+        "        return node",
+        "    def visit_ClassDef(self, n): return self._scope(n, False)",
+        "    def visit_Lambda(self, n): return self._scope(n, False)",
+        "    def visit_AsyncFunctionDef(self, n): return self._scope(n, True)",
+        "    def visit_FunctionDef(self, n):",
+        "        turn = n.name in self.names and not n.name.startswith(\"__\") and not any(isinstance(c, (ast.Yield, ast.YieldFrom)) for c in _dkown(n))",
+        "        self._scope(n, turn)",
+        "        if not turn: return n",
+        "        fields = {name: getattr(n, name) for name in n._fields}",
+        "        return ast.copy_location(ast.AsyncFunctionDef(**fields), n)",
+        "    def visit_Await(self, n):",
+        "        if isinstance(n.value, ast.Call):",
+        "            self.generic_visit(n.value)",
+        "            return n",
+        "        self.generic_visit(n)",
+        "        return n",
+        "    def visit_While(self, n):",
+        "        self.generic_visit(n)",
+        "        if self.pg and self.can[-1]:",
+        "            call = ast.Call(func=ast.Name(id=\"_dkbreathe\", ctx=ast.Load()), args=[], keywords=[])",
+        "            n.body.insert(0, ast.copy_location(ast.Expr(value=ast.copy_location(ast.Await(value=ast.copy_location(call, n)), n)), n))",
+        "        return n",
+        "    def visit_Call(self, n):",
+        "        self.generic_visit(n)",
+        "        if not self.can[-1]: return n",
+        "        kind = _dkkind(n, self.pg, self.sleeps)",
+        "        def wait(name, args, keywords=()):",
+        "            call = ast.Call(func=ast.copy_location(ast.Name(id=name, ctx=ast.Load()), n), args=list(args), keywords=list(keywords))",
+        "            return ast.copy_location(ast.Await(value=ast.copy_location(call, n)), n)",
+        "        if kind == \"input\": return wait(\"_ainput\", n.args, n.keywords)",
+        "        if kind == \"show\": return wait(\"_dkshow\", [n])",
+        "        if kind == \"tick\": return wait(\"_dktick\", [n.func.value, ast.copy_location(ast.Constant(value=n.func.attr), n)] + n.args, n.keywords)",
+        "        if kind == \"delay\": return wait(\"_dkdelay\", n.args, n.keywords)",
+        "        if kind == \"sleep\": return wait(\"_dkpause\", n.args, n.keywords)",
+        "        if kind == \"evwait\": return wait(\"_dkevwait\", n.args, n.keywords)",
+        "        if kind == \"arun\": return ast.copy_location(ast.Await(value=n.args[0]), n) if n.args else n",
+        "        if _dkcalls(n, self.names): return wait(\"_dkmaybe\", [n])",
+        "        return n",
+        "def _dkrewrite(tree, pg):",
+        "    sleeps = {a.asname or a.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module == \"time\" for a in node.names if a.name == \"sleep\"}",
+        "    fns = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and not n.name.startswith(\"__\")",
+        "           and not any(isinstance(c, (ast.Yield, ast.YieldFrom)) for c in _dkown(n))]",
+        "    own = {n.name for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)}",
+        "    names = set()",
+        "    more = True",
+        "    while more:",
+        "        more = False",
+        "        for f in fns:",
+        "            if f.name not in names and f.name not in own and any(isinstance(c, ast.Call) and (_dkkind(c, pg, sleeps) or _dkcalls(c, names)) for c in _dkown(f)):",
+        "                names.add(f.name)",
+        "                more = True",
+        "    tree = _DkTx(names, pg, sleeps).visit(tree)",
+        "    ast.fix_missing_locations(tree)",
+        "    return tree",
+        "async def _dkrun(src, pg=False):",
+        "    tree = ast.parse(src, \"main.py\")",
+        "    if pg or \"input\" in src:",
+        "        try:",
+        "            changed = _dkrewrite(ast.parse(src, \"main.py\"), pg)",
+        "            compile(changed, \"main.py\", \"exec\", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)",
+        "            tree = changed",
+        "        except Exception:",
+        "            if pg: raise",
+        "    code = compile(tree, \"main.py\", \"exec\", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)",
+        "    g = {\"__name__\": \"__main__\", \"__builtins__\": builtins}",
+        "    for name in (\"_ainput\", \"_dkpause\", \"_dkbreathe\", \"_dkmaybe\", \"_dkshow\", \"_dktick\", \"_dkdelay\", \"_dkevwait\"):",
+        "        g[name] = globals()[name]",
+        "    try:",
+        "        result = eval(code, g)",
+        "        if result is not None: await result",
+        "    except SystemExit:",
+        "        pass"
+    ].join('\n');
+
+    // the worker's code (as text: it becomes a blob)
     function workerCode() {
-        // input(): a worker can't stop and wait for a person, so the program is rewritten a little before it runs:
-        // every input() becomes "await" of a question box, and every function of the program that asks (or calls one that asks)
-        // becomes an async function that is awaited where it is called. (Line numbers stay the same.)
-        var PRE = [
-            'import ast, builtins, js',
-            'async def _ainput(prompt=""):',
-            '    return str(await js._dkinput(str(prompt)))',
-            'def _own(fn):',
-            '    st = list(fn.body)',
-            '    while st:',
-            '        n = st.pop()',
-            '        yield n',
-            '        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)): continue',
-            '        st.extend(ast.iter_child_nodes(n))',
-            'def _asks(call, names):',
-            '    f = call.func',
-            '    if isinstance(f, ast.Name): return f.id == "input" or f.id in names',
-            '    return isinstance(f, ast.Attribute) and f.attr in names',
-            'class _Tx(ast.NodeTransformer):',
-            '    def __init__(self, names): self.names = names',
-            '    def visit_Call(self, n):',
-            '        self.generic_visit(n)',
-            '        if _asks(n, self.names):',
-            '            if isinstance(n.func, ast.Name) and n.func.id == "input": n.func = ast.copy_location(ast.Name(id="_ainput", ctx=ast.Load()), n.func)',
-            '            return ast.copy_location(ast.Await(value=n), n)',
-            '        return n',
-            '    def visit_FunctionDef(self, n):',
-            '        self.generic_visit(n)',
-            '        if n.name in self.names:',
-            '            m = ast.AsyncFunctionDef(name=n.name, args=n.args, body=n.body, decorator_list=n.decorator_list, returns=n.returns, type_comment=None, type_params=getattr(n, "type_params", []))',
-            '            return ast.copy_location(m, n)',
-            '        return n',
-            'async def _dkrun(src):',
-            '    tree = ast.parse(src, "main.py")',
-            '    if "input" in src:',
-            '        try:',
-            '            fns = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and not n.name.startswith("__")]',
-            '            names = set(); more = True',
-            '            while more:',
-            '                more = False',
-            '                for f in fns:',
-            '                    if f.name not in names and any(isinstance(c, ast.Call) and _asks(c, names) for c in _own(f)):',
-            '                        names.add(f.name); more = True',
-            '            t2 = _Tx(names).visit(tree)',
-            '            ast.fix_missing_locations(t2)',
-            '            compile(t2, "main.py", "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)',
-            '            tree = t2',
-            '        except Exception:',
-            '            tree = ast.parse(src, "main.py")',
-            '    code = compile(tree, "main.py", "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)',
-            '    g = {"__name__": "__main__", "__builtins__": builtins, "_ainput": _ainput}',
-            '    r = eval(code, g)',
-            '    if r is not None: await r'
-        ].join('\n');
         var waiting = null;
         self._dkinput = function (p) { return new Promise(function (res) { waiting = res; postMessage({ k: 'input', p: p }); }); };
         var sent = 0, LIMIT = 6000;
@@ -235,7 +344,7 @@ body.bad #dot { background: #fd3a40; }
     var workerUrl = null, warm = null, preKept = null;
     function spawn(pre) {
         var w;
-        if (!workerUrl) workerUrl = URL.createObjectURL(new Blob(['(' + workerCode.toString() + ')();'], { type: 'text/javascript' }));
+        if (!workerUrl) workerUrl = URL.createObjectURL(new Blob(['var PRE = ' + JSON.stringify(PRE) + '; (' + workerCode.toString() + ')();'], { type: 'text/javascript' }));
         try { w = new Worker(workerUrl); } catch (err) { return null; }
         w.onmessage = function (e) {
             var d = e.data || {};
@@ -248,7 +357,7 @@ body.bad #dot { background: #fd3a40; }
                 setTimeout(function () { if (!warm && w === worker) warm = spawn(preKept); }, 400);   // (the next spare)
             }
             else if (d.k === 'done') status('Finished. Press Restart to run it again.', '');
-            else if (d.k === 'input') ask(String(d.p || ''));
+            else if (d.k === 'input') ask(String(d.p || ''), function (v) { if (worker) worker.postMessage({ k: 'in', t: v }); });
             else if (d.k === 'cap') add('That is a lot of output, so the rest is not shown.', 'n');
             else if (d.k === 'fail') fail(String(d.m || ''));
         };
@@ -256,8 +365,50 @@ body.bad #dot { background: #fd3a40; }
         w.postMessage({ k: 'init', base: BASE, pre: pre || null });
         return w;
     }
+    // [2026-12-21] PYGAME. It draws to a canvas, which a worker here can't give it, so these programs run in the page. Restart
+    // then needs a new frame, which Code Lab makes. The package (pygame-ce, from Pyodide's own files) comes from jsDelivr.
+    var PG = /(^|\n)[ \t]*(from[ \t]+pygame\b|import[ \t]+[^\n#]*\bpygame\b)/;
+    function startPygame(code, pre) {
+        pgMode = true;
+        status('Starting Python and pygame\u2026 (a bigger download the first time)', 'run');
+        var cv = document.getElementById('canvas');
+        cv.addEventListener('pointerdown', function () { cv.focus(); });
+        cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+        if (pre) {   // the files Code Lab already has answer for the download
+            var have = {}, types = { wasm: 'application/wasm', json: 'application/json' }, realFetch = window.fetch;
+            pre.names.forEach(function (n, i) { have[pre.base + n] = pre.bufs[i]; });
+            window.fetch = function (u, o) {
+                var k = String(u && u.url || u).split('?')[0];
+                if (have[k]) return Promise.resolve(new Response(have[k].slice(0), { status: 200, headers: { 'Content-Type': types[k.split('.').pop()] || 'application/octet-stream' } }));
+                return realFetch.call(window, u, o);
+            };
+        }
+        var sc = document.createElement('script');
+        sc.src = BASE + 'pyodide.js';
+        sc.onerror = function () { fail('Failed to fetch'); };
+        sc.onload = async function () {
+            try {
+                var py = await loadPyodide({ indexURL: BASE });
+                if (py._api) py._api._skip_unwind_fatal_error = true;
+                py.canvas.setCanvas2D(cv);
+                await py.loadPackage('pygame-ce', { messageCallback: function () {} });
+                py.setStdout({ batched: function (s) { add(s); } });
+                py.setStderr({ batched: function (s) { add(s, 'e'); } });
+                window._dkinput = function (p) { return new Promise(function (res) { ask(String(p), res); }); };
+                py.runPython(PRE);
+                ranYet = true;
+                status('Running\u2026 click the picture to use the keyboard', 'run');
+                cv.focus();
+                py.globals.set('_src', code);
+                await py.runPythonAsync('await _dkrun(_src, True)');
+                status('Finished. Press Restart to run it again.', '');
+            } catch (err) { fail(String(err && err.message || err)); }
+        };
+        document.head.appendChild(sc);
+    }
     function start(code, pre) {
         preKept = pre;
+        if (PG.test(code)) return startPygame(code, pre);
         status('Starting Python\u2026', 'run');
         slow = setTimeout(function () { if (!ranYet) status('Downloading Python (about 10 MB the first time, then it is quick)\u2026', 'run'); }, 2500);
         var w = warm; warm = null;
@@ -267,7 +418,7 @@ body.bad #dot { background: #fd3a40; }
         w.postMessage({ k: 'go', code: code });
     }
     // a question from input(): the question and a box to type the answer in (Enter sends it)
-    function ask(p) {
+    function ask(p, reply) {
         status('Waiting for you to type an answer\u2026', 'run');
         var row = document.createElement('div'), q = document.createElement('span'), box = document.createElement('input');
         ansiInto(q, p);
@@ -286,11 +437,23 @@ body.bad #dot { background: #fd3a40; }
             row.appendChild(document.createTextNode(v));
             if (tx.length < 40) tx.push({ t: plain(p) + v, e: false });
             status('Running\u2026', 'run');
-            if (worker) worker.postMessage({ k: 'in', t: v });
+            reply(v);
         });
     }
     // the thumbnail: what it printed, as a small picture (250 x 250, a JPEG)
     function shotUrl() {
+        var cv = document.getElementById('canvas');
+        if (pgMode && cv.width && cv.height) {
+            try {
+                var s = document.createElement('canvas'), k = Math.min(250 / cv.width, 250 / cv.height), h = s.getContext('2d'), j = 0.8, url;
+                s.width = s.height = 250;
+                h.fillStyle = '#000'; h.fillRect(0, 0, 250, 250);
+                h.drawImage(cv, (250 - cv.width * k) / 2, (250 - cv.height * k) / 2, cv.width * k, cv.height * k);
+                url = s.toDataURL('image/jpeg', j);
+                while (url.length > 78000 && j > 0.2) { j -= 0.15; url = s.toDataURL('image/jpeg', j); }
+                return url;
+            } catch (e) { return ''; }
+        }
         if (!tx.length) return '';
         try {
             var c = document.createElement('canvas'), g;
@@ -331,7 +494,7 @@ body.bad #dot { background: #fd3a40; }
         if (d.type === 'shot') { if (started && d.nonce === nonce) post('shot', { url: shotUrl() }); return; }
         if (d.type === 'update') { if (started && d.nonce === nonce) post('live', { result: 'swapped' }); return; } // (no live changes: Restart runs it again)
         // Restart: the same page again, with a new nonce (the old program is stopped, the screen cleared)
-        if (d.type === 'rerun' && started && typeof d.nonce === 'string' && d.files) {
+        if (d.type === 'rerun' && started && !pgMode && typeof d.nonce === 'string' && d.files) {
             nonce = d.nonce;
             clearTimeout(slow);
             if (worker) { var old = worker; worker = null; old.terminate(); }

@@ -858,6 +858,16 @@
         })).then(function (bufs) { return { base: PYO, names: PYO_NAMES, bufs: bufs }; }).catch(function (e) { pyoFiles = null; throw e; });
         return pyoFiles;
     }
+    // [2026-12-21] a program that uses pygame: its package too, and it runs in the runner's page, not the worker
+    var PG = /(^|\n)[ \t]*(from[ \t]+pygame\b|import[ \t]+[^\n#]*\bpygame\b)/, pgFile = null;
+    function usesPygame(files) { return PG.test(String(files && files.py || '')); }
+    function pygameFiles(base) {
+        if (!pgFile) pgFile = fetch(PYO + 'pyodide-lock.json').then(function (r) { return r.json(); }).then(function (lock) {
+            var name = lock.packages['pygame-ce'].file_name;
+            return fetch(PYO + name).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (buf) { return { name: name, buf: buf }; });
+        }).catch(function (e) { pgFile = null; throw e; });
+        return pgFile.then(function (w) { return { base: base.base, names: base.names.concat(w.name), bufs: base.bufs.concat(w.buf) }; }, function () { return base; });
+    }
     function getRunner(fmt) {
         if (fmt === 'py') {
             pyodideFiles().catch(function () {});   // (start fetching Python's files now)
@@ -951,7 +961,7 @@
                     frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: format, files: frame.files, canvas: frame.canvas, allow: frame.okAssets || [], store: on.storeKey ? storeGet(on.storeKey()) : {}, py: py || null }, '*');
                 };
                 // Python: Pyodide's files come from here, kept in memory, so a run doesn't download them again (the sandboxed frame has no cache of its own)
-                if (format === 'py') pyodideFiles().then(go, function () { go(null); }); else go(null);
+                if (format === 'py') pyodideFiles().then(function (f) { return frame && frame.pg ? pygameFiles(f) : f; }).then(go, function () { go(null); }); else go(null);
                 return;
             }
             if (d.nonce !== nonce) return;
@@ -974,7 +984,7 @@
             run: function (files, canvas) {
                 storeFlush();
                 // [2026-12-20] Python: Restart goes to the same page (Python stays loaded there, a spare is ready), not a new one
-                if (format === 'py' && frame && frame.sent && frame.contentWindow && frame.isConnected) {
+                if (format === 'py' && frame && frame.sent && frame.contentWindow && frame.isConnected && !frame.pg && !usesPygame(files)) {
                     consoleBox.innerHTML = '';
                     lines = 0;
                     nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -989,6 +999,7 @@
                 nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
                 var f = frame = el('iframe', { sandbox: 'allow-scripts allow-pointer-lock', title: 'The program', referrerpolicy: 'no-referrer' });
                 f.files = JSON.parse(JSON.stringify(files));
+                f.pg = format === 'py' && usesPygame(files);
                 f.canvas = canvas || null;
                 f.at = Date.now();
                 // ([2026-12-17] a program that sends its frame to another page or site: stopped.
