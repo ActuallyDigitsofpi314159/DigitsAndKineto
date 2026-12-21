@@ -1924,7 +1924,8 @@
         // so the next visit starts fresh (see keepDraft).
         var restored = !p && !tpl && !!draft(fmt) && !sameStart;
         if (asked) canvas = { w: asked.w || canvas.w, h: asked.h || canvas.h };
-        var dirty = false;
+        // (a draft that came back counts as unsaved: leaving it, other than with Forget it, asks first)
+        var dirty = restored;
 
         // the top: title, author, credit
         var head = el('div', { 'class': 'cl-head' });
@@ -1989,7 +1990,7 @@
         root.appendChild(benchEl);
         // [2026-12-20] the code of a new program from this browser that is still here: say so, with a button to forget it
         if (restored) {
-            var fresh = function () { discard(); go('?new=' + format); };
+            var fresh = function () { dirty = false; discard(); go('?new=' + format); };
             benchEl.insertBefore(el('div', { 'class': 'cl-note cl-draftnote', role: 'status' }, [
                 'Your last new ' + FMT[format] + ' program is still here, as you left it. It stays in this browser until you publish it or leave.',
                 ' ', el('button', { type: 'button', 'class': 'cl-link', onclick: function () { if (window.confirm('Forget it and start a fresh program?')) fresh(); } }, ['Forget it'])
@@ -2590,7 +2591,7 @@
         var onTheme = function () { if (editor) editor.setTheme(aceTheme()); };
         window.addEventListener('cl-theme', onTheme);
         leave = function () {
-            if (dirty && editable() && !confirm('Leave without saving your changes?' + (live ? ' (The others editing it still have them.)' : ''))) return false;
+            if (isUnsaved() && !confirm('Leave without saving your changes?' + (live ? ' (The others editing it still have them.)' : ''))) return false;
             discard();
             stopLive();
             window.removeEventListener('cl-theme', onTheme);
