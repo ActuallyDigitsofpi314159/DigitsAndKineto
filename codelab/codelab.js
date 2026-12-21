@@ -3234,16 +3234,13 @@
             var ends = el('input', { 'class': 'cl-input', type: 'datetime-local', value: k && k.ends ? local(k.ends) : '' });
             var closed = el('input', { type: 'checkbox' });
             closed.checked = !!(k && k.closed);
-            var mode = el('select', { 'class': 'cl-input' }, [el('option', { value: 'solo', text: 'Solo: one person, one program' }), el('option', { value: 'team', text: 'Teams: each entry has a team name' }), el('option', { value: 'set', text: 'Set teams: I choose the teams and who is on them' })]);
+            var mode = el('select', { 'class': 'cl-input' }, [el('option', { value: 'solo', text: 'Solo: one person, one program' }), el('option', { value: 'team', text: 'Teams: each entry has a team name' }), el('option', { value: 'set', text: 'Set teams: people sign up, then I make the teams' })]);
             var scoring = el('select', { 'class': 'cl-input' }, [el('option', { value: 'score', text: 'Scores: ranked by points' }), el('option', { value: 'bracket', text: 'Bracket: rounds, head to head' })]);
             var reward = el('textarea', { 'class': 'cl-text', maxlength: '500', placeholder: 'Rewards (optional): a shout-out, a pinned program, anything you\u2019ll give' });
             if (k) { mode.value = k.mode || 'solo'; scoring.value = k.scoring || 'score'; reward.value = k.reward || ''; }
             reward.style.minHeight = '70px';
-            // set teams: one team a line, "Name: person, person" (D&K usernames)
-            var teams = el('textarea', { 'class': 'cl-text', maxlength: '3000', placeholder: 'Red Rockets: alice, bob\nBlue Comets: carol, dave\nGreen Giants:' });
-            teams.style.minHeight = '110px';
-            if (k && k.teams) teams.value = k.teams.map(function (tm) { return tm.name + ': ' + tm.members.map(function (m) { return m.name; }).join(', '); }).join('\n');
-            var teamsBox = el('div', {}, [el('label', { text: 'Teams (one a line: the team\u2019s name, a colon, then who is on it)' }), teams, el('p', { 'class': 'cl-note', text: 'Use each person\u2019s Digits & Kineto username, separated by commas. The number of lines is the number of teams. A person can be on one team, and only people on a team can enter. You can change this later.' })]);
+            // set teams are made after people sign up (the contest page's \u201CSet teams\u201D)
+            var teamsBox = el('div', {}, [el('p', { 'class': 'cl-note', text: 'People sign up first. Then press \u201CSet teams\u201D on the contest\u2019s page to make the teams and choose who is on each.' })]);
             var showTeams = function () { teamsBox.style.display = mode.value === 'set' ? '' : 'none'; };
             mode.addEventListener('change', showTeams);
             showTeams();
@@ -3268,7 +3265,6 @@
             row.appendChild(btn('Cancel', '', close));
             row.appendChild(btn(k ? 'Save' : 'Post contest', 'go', function () {
                 var body = { title: t.value, description: d.value, ends: ends.value ? new Date(ends.value).getTime() : 0, mode: mode.value, scoring: scoring.value, reward: reward.value };
-                if (mode.value === 'set') body.teams = teams.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var i = l.indexOf(':'); return i < 0 ? { name: l, members: [] } : { name: l.slice(0, i).trim(), members: l.slice(i + 1).split(',').map(function (x) { return x.trim(); }).filter(Boolean) }; });
                 var pm = /[?&]p=([a-z0-9]+)/.exec(prog.value) || /^\s*([a-z0-9]+)\s*$/.exec(prog.value);
                 body.program = pm ? pm[1] : (prog.value.trim() ? prog.value.trim() : '');
                 if (k) { body.id = k.id; body.closed = closed.checked; }
@@ -3304,7 +3300,7 @@
             el('div', { 'class': 'm' }, [
                 el('span', { 'class': 'cl-tag' + (k.phase === 'signup' && !k.status ? ' open' : ''), text: statusText(k) }),
                 el('span', { text: (k.mode === 'team' || k.mode === 'set' ? 'Teams' : 'Solo') + ' \u00B7 ' + (k.scoring === 'bracket' ? 'Bracket' : 'Scores') }),
-                el('span', { text: k.entries + (k.entries === 1 ? ' entry' : ' entries') }),
+                el('span', { text: k.mode === 'set' && !k.entries ? (k.signups || 0) + ' signed up' : k.entries + (k.entries === 1 ? ' entry' : ' entries') }),
                 el('span', { text: 'by ' + shownName(k.by) }),
                 k.reward ? el('span', { 'class': 'cl-inl' }, [svg('gift'), ' Rewards']) : null
             ].filter(Boolean)),
@@ -3336,13 +3332,31 @@
         if (k.program) {
             var pc = card(k.program);
             root.appendChild(el('section', { 'class': 'cl-sec' }, [el('h2', { text: 'Start from this program' }), el('div', { 'class': 'cl-grid' }, [pc]),
-                el('div', { 'class': 'cl-row' }, [k.open ? btn('Spin off to enter', 'go', function () { go('?p=' + k.program.id + '&spinoff=1'); }) : null, btn('Open it', 'small', function () { go('?p=' + k.program.id); })].filter(Boolean))]));
+                el('div', { 'class': 'cl-row' }, [(k.mode === 'set' ? k.myTeam && k.phase !== 'finished' : k.open) ? btn('Spin off to enter', 'go', function () { go('?p=' + k.program.id + '&spinoff=1'); }) : null, btn('Open it', 'small', function () { go('?p=' + k.program.id); })].filter(Boolean))]));
         }
         var acts = el('div', { 'class': 'cl-row', style: 'margin:18px 0' });
         root.appendChild(acts);
         var again = function (c) { drawContest(c, staff); };
         var manage = !!(staff || k.own);
-        if (k.open && signedIn() && !k.status) {
+        // [2026-12-21] set teams: sign up first; once you're on a team you can enter (until it's finished)
+        var isSet = k.mode === 'set';
+        var canEnter = isSet ? !!k.myTeam && k.phase !== 'finished' : k.open;
+        var signUp = function (on) {
+            S.call('/lab/contest/signup', { id: k.id, on: on }).then(function (j) { toast(on ? 'You\u2019re signed up!' : 'You\u2019re off the list.'); again(j.contest); }, function (e) { toast(errText(e), true); });
+        };
+        if (isSet && !k.status && !k.myTeam) {
+            if (k.signedUp) {
+                acts.appendChild(el('span', { 'class': 'cl-note', text: 'You\u2019re signed up. ' + shownName(k.by) + ' makes the teams: you\u2019ll get a notification.' }));
+                if (k.phase !== 'finished') acts.appendChild(btn('Leave', 'small bad', function () { signUp(false); }));
+            } else if (k.phase === 'signup') acts.appendChild(signedIn() ? btn('Sign up', 'go', function () { signUp(true); }) : btn('Sign in to sign up', '', function () { needSignIn('Sign in to sign up for the contest.'); }));
+        }
+        if (isSet && !k.status && k.myTeam) {
+            acts.appendChild(el('span', { 'class': 'cl-tag open', text: 'Your team: ' + k.myTeam }));
+            if (k.signedUp && k.phase !== 'finished') acts.appendChild(btn('Leave', 'small bad', function () {
+                if (confirm('Leave this contest? You\u2019ll come off your team, and your entry comes out.')) signUp(false);
+            }));
+        }
+        if (canEnter && signedIn() && !k.status) {
             if (k.mine) {
                 var entry = (k.programs || []).find(function (x) { return x.id === k.mine; });
                 acts.appendChild(el('span', { 'class': 'cl-note' }, ['Your entry: ', link('?p=' + k.mine, entry ? entry.title : 'your program'), k.myTeam ? ' (team ' + k.myTeam + ')' : '']));
@@ -3351,10 +3365,11 @@
                     S.call('/lab/contest/enter', { id: k.id, out: true }).then(function (j) { toast('Your entry is out.'); again(j.contest); }, function (e) { toast(errText(e), true); });
                 }));
             } else acts.appendChild(btn('Enter a program', 'go', function () { enter(k, again); }));
-        } else if (k.open && !k.status) acts.appendChild(btn('Sign in to enter', '', function () { needSignIn('Sign in to enter the contest.'); }));
+        } else if (!isSet && k.open && !k.status) acts.appendChild(btn('Sign in to enter', '', function () { needSignIn('Sign in to enter the contest.'); }));
         if (manage) {
             acts.appendChild(btn('Edit contest', 'small', function () { contestDialog(k, again); }));
             if (!k.status) {
+                if (isSet) acts.appendChild(btn('Set teams', 'small go', function () { teamsDialog(k, again); }));
                 if (k.programs.length) acts.appendChild(btn('Pick winners', 'small', function () { pickWinners(k, again); }));
                 acts.appendChild(btn(k.phase === 'finished' ? 'Open it again' : 'Finish contest', 'small', function () {
                     S.call('/lab/contest/finish', { id: k.id, on: k.phase !== 'finished' }).then(function (j) { again(j.contest); }, function (e) { toast(errText(e), true); });
@@ -3366,16 +3381,26 @@
         }
         // the stats
         if (!k.status && k.stats) root.appendChild(el('div', { 'class': 'cl-stats' }, [
-            el('span', {}, [el('b', { text: String(k.stats.players) }), k.mode === 'team' || k.mode === 'set' ? ' teams/players in' : ' players in']),
+            isSet ? el('span', {}, [el('b', { text: String(k.signups || 0) }), ' signed up']) : null,
+            el('span', {}, [el('b', { text: String(k.stats.players) }), isSet ? ' entries' : k.mode === 'team' ? ' teams/players in' : ' players in']),
             k.stats.scored ? el('span', {}, ['Top score ', el('b', { text: String(k.stats.top) })]) : null,
             el('span', {}, [el('b', { text: String(k.stats.updates) }), ' updates'])
         ].filter(Boolean)));
-        // set teams: who is on each
-        if (!k.status && k.teams && k.teams.length) {
+        // set teams: who is on each, and who is waiting for one
+        if (!k.status && isSet) {
+            var placed = {}, listed = function (people) {
+                var line = el('span', {});
+                people.forEach(function (m, i) { if (i) line.appendChild(document.createTextNode(', ')); line.appendChild(document.createTextNode(m.name)); });
+                return line;
+            };
             var tsec = el('section', { 'class': 'cl-sec' }, [el('h2', { text: 'Teams' })]);
-            k.teams.forEach(function (tm) {
-                tsec.appendChild(el('p', {}, [el('b', { text: tm.name }), ': ' + (tm.members.length ? tm.members.map(function (m) { return m.name; }).join(', ') : 'no one yet')]));
+            (k.teams || []).forEach(function (tm) {
+                tm.members.forEach(function (m) { placed[m.name] = 1; });
+                tsec.appendChild(el('p', {}, [el('b', { text: tm.name }), ': ', tm.members.length ? listed(tm.members) : 'no one yet']));
             });
+            if (!(k.teams || []).length) tsec.appendChild(el('p', { 'class': 'cl-empty', text: 'No teams yet: they are made from the people who sign up.' }));
+            var waiting = (k.people || []).filter(function (m) { return !placed[m.name]; });
+            if (waiting.length) tsec.appendChild(el('p', {}, [el('b', { text: 'Signed up, no team yet (' + waiting.length + ')' }), ': ', listed(waiting)]));
             root.appendChild(tsec);
         }
         // updates from the person running it
@@ -3459,6 +3484,59 @@
         }
     }
     // enter one of your programs (not hidden ones: everyone should see an entry)
+    // [2026-12-21] set teams: made after people have signed up: name the teams, then give each person one
+    function teamsDialog(k, done) {
+        dialog('Set teams', function (box, close) {
+            var people = [], seen = {}, on = {};
+            var add = function (m) { if (!seen[m.name]) { seen[m.name] = 1; people.push(m); } };
+            (k.people || []).forEach(add);
+            (k.teams || []).forEach(function (t, i) { t.members.forEach(function (m) { add(m); on[m.name] = i; }); });
+            var names = k.teams && k.teams.length ? k.teams.map(function (t) { return t.name; }) : ['Team 1', 'Team 2'];
+            var namesBox = el('div', {}), peopleBox = el('div', {}), err = el('div', { 'class': 'cl-err' });
+            var draw = function () {
+                namesBox.innerHTML = '';
+                names.forEach(function (n, i) {
+                    var inp = el('input', { 'class': 'cl-input', maxlength: '40', value: n, 'aria-label': 'Name of team ' + (i + 1) });
+                    inp.addEventListener('input', function () {
+                        names[i] = inp.value;
+                        Array.prototype.forEach.call(peopleBox.querySelectorAll('select'), function (s) { s.options[i + 1].textContent = inp.value || 'Team ' + (i + 1); });
+                    });
+                    namesBox.appendChild(el('div', { 'class': 'cl-teamrow' }, [inp, names.length > 1 ? btn('Remove', 'small', function () {
+                        names.splice(i, 1);
+                        Object.keys(on).forEach(function (p) { if (on[p] === i) delete on[p]; else if (on[p] > i) on[p]--; });
+                        draw();
+                    }) : null].filter(Boolean)));
+                });
+                peopleBox.innerHTML = '';
+                if (!people.length) peopleBox.appendChild(el('p', { 'class': 'cl-empty', text: 'Nobody has signed up yet.' }));
+                people.forEach(function (m) {
+                    var sel = el('select', { 'class': 'cl-input', 'aria-label': 'Team for ' + m.name }, [el('option', { value: '', text: 'No team' })].concat(names.map(function (n, i) { return el('option', { value: String(i), text: n || 'Team ' + (i + 1) }); })));
+                    sel.value = on[m.name] === undefined ? '' : String(on[m.name]);
+                    sel.addEventListener('change', function () { if (sel.value === '') delete on[m.name]; else on[m.name] = Number(sel.value); });
+                    peopleBox.appendChild(el('div', { 'class': 'cl-teamrow' }, [el('span', { text: m.name }), sel]));
+                });
+            };
+            box.appendChild(el('label', { text: 'Teams' }));
+            box.appendChild(namesBox);
+            box.appendChild(el('div', { 'class': 'cl-row' }, [
+                btn('Add a team', 'small', function () { if (names.length < 20) { names.push('Team ' + (names.length + 1)); draw(); } }),
+                btn('Shuffle everyone in', 'small', function () {
+                    var mix = people.slice();
+                    for (var i = mix.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = mix[i]; mix[i] = mix[j]; mix[j] = t; }
+                    mix.forEach(function (m, n) { on[m.name] = n % names.length; });
+                    draw();
+                })
+            ]));
+            box.appendChild(el('label', { text: 'Who is on each' }));
+            box.appendChild(peopleBox);
+            box.appendChild(err);
+            box.appendChild(el('div', { 'class': 'cl-row' }, [btn('Cancel', '', close), btn('Save teams', 'go', function () {
+                var teams = names.map(function (n, i) { return { name: n, members: people.filter(function (m) { return on[m.name] === i; }).map(function (m) { return m.name; }) }; });
+                S.call('/lab/contest/edit', { id: k.id, teams: teams }).then(function (j) { close(); toast('Teams saved. The players were told.'); done(j.contest); }, function (e) { err.textContent = errText(e); });
+            })]));
+            draw();
+        });
+    }
     function enter(k, done) {
         if (!config.me) return needSignIn('Sign in to enter the contest.');
         S.call('/lab/by?id=' + config.me.id).then(function (j) {
@@ -3473,9 +3551,9 @@
                 var err = el('div', { 'class': 'cl-err' });
                 box.appendChild(el('label', { text: 'Your program' }));
                 box.appendChild(sel);
-                if (k.mode === 'set' && !k.myTeam) { box.innerHTML = ''; box.appendChild(el('p', { 'class': 'cl-note', text: 'You aren\u2019t on a team in this contest. ' + shownName(k.by) + ' chooses who is on each team: ask them to add you.' })); box.appendChild(el('div', { 'class': 'cl-row' }, [btn('OK', '', close)])); return; }
+                if (k.mode === 'set' && !k.myTeam) { box.innerHTML = ''; box.appendChild(el('p', { 'class': 'cl-note', text: 'Sign up first. Once ' + shownName(k.by) + ' puts you on a team, you can enter a program.' })); box.appendChild(el('div', { 'class': 'cl-row' }, [btn('OK', '', close)])); return; }
                 var team = el('input', { 'class': 'cl-input', maxlength: '40', value: k.myTeam || '', placeholder: 'Your team\u2019s name' });
-                if (k.mode === 'set') box.appendChild(el('p', { 'class': 'cl-note', text: 'You\u2019re on team ' + k.myTeam + '.' }));
+                if (k.mode === 'set') box.appendChild(el('p', { 'class': 'cl-note', text: 'Your team: ' + k.myTeam }));
                 if (k.mode === 'team') { box.appendChild(el('label', { text: 'Team name' })); box.appendChild(team); }
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'One entry each: entering another one swaps it.' }));
                 box.appendChild(err);

@@ -609,3 +609,8 @@ a.cl-doc:hover { border-color: var(--accent); }
 /* [2026-12-21] the Docs page's waiting list folds away */
 .cl-queue > summary { cursor: pointer; font-size: 18px; font-weight: 700; padding: 6px 0; }
 .cl-docfor { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* [2026-12-21] Set teams: a team's name, or a person and their team */
+.cl-teamrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.cl-teamrow > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cl-teamrow > select.cl-input { width: auto; max-width: 55%; margin: 0; }
+.cl-teamrow > input.cl-input { flex: 1; margin: 0; }
