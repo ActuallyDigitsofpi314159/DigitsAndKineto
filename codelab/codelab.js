@@ -524,10 +524,17 @@
             ])]),
             el('div', { 'class': 'body' }, [
                 el('a', { 'class': 't', href: href, onclick: open, text: p.title }),
-                el('div', { 'class': 'm' }, [nameLink(p.author), el('span', { 'class': 'v', title: p.votes + ' votes' }, [svg('up'), String(p.votes)])])
+                el('div', { 'class': 'm' }, [nameLink(p.author), el('span', { 'class': 'v', title: p.votes + ' votes' }, [svg('up'), String(p.votes)])]),
+                p.tags ? tagRow(p.tags.slice(0, 4)) : null
             ])
         ]);
     }
+    // [2026-12-21] a program's #tags (from its description): each one opens the programs that have it
+    function tagRow(tags) { return el('div', { 'class': 'cl-hashes' }, tags.map(function (t) { return link('?tag=' + encodeURIComponent(t), '#' + t, 'cl-hash'); })); }
+    // the languages to show in the lists, as chosen before ('' = all of them)
+    var LANGS = ['pjs', 'p5', 'html', 'py'];
+    function langsKept() { try { return cleanLangs(localStorage.getItem('dkcl-langs') || ''); } catch (e) { return ''; } }
+    function cleanLangs(s) { var on = String(s).split(',').filter(function (f) { return LANGS.indexOf(f) >= 0; }); return on.length && on.length < LANGS.length ? on.join(',') : ''; }
     // a list of programs: path gives the address for a page. [2026-12-17] The next page loads by
     // itself as you scroll near the bottom (no More button; a browser without
     // IntersectionObserver gets one)
@@ -585,6 +592,9 @@
     function browse(q) {
         page.classList.remove('is-wide');
         var sort = q.get('sort') || 'hot', find = q.get('q') || '', by = q.get('in') === 'author';
+        // [2026-12-21] ?tag=games: programs with that tag; ?f=p5,py: only those languages (kept for next time)
+        var tag = (q.get('tag') || '').replace(/^#/, '').toLowerCase(), langs = q.get('f') === null ? langsKept() : cleanLangs(q.get('f'));
+        var narrow = (tag ? '&tag=' + encodeURIComponent(tag) : '') + (langs ? '&f=' + langs : '');
         root.innerHTML = '';
         root.appendChild(el('h1', { 'class': 'cl-h1', text: 'Programs' }));
         root.appendChild(el('p', { 'class': 'cl-lede', text: 'Write programs right in your browser, share them, and spin off each other’s. Everything here is under the MIT license, so anyone can learn from it and build on it.' }));
@@ -596,6 +606,7 @@
         root.appendChild(el('form', { 'class': 'cl-find', role: 'search', onsubmit: function (e) {
             e.preventDefault();
             var v = input.value.trim();
+            if (/^#[\w-]+$/.test(v)) return go('?tag=' + encodeURIComponent(v.slice(1).toLowerCase()));   // (#games: by tag)
             go(v ? '?q=' + encodeURIComponent(v) + (where.value === 'author' ? '&in=author' : '') : '?sort=' + sort);
         } }, [input, where, el('button', { type: 'submit', 'class': 'cl-btn go' }, [svg('search'), 'Search'])]));
         var tabs = el('div', { 'class': 'cl-tabs', role: 'tablist' });
@@ -603,12 +614,25 @@
             tabs.appendChild(el('button', { type: 'button', role: 'tab', 'aria-selected': String(!find && sort === t[0]), 'class': 'cl-tab' + (!find && sort === t[0] ? ' on' : ''), text: t[1], onclick: function () { go('?sort=' + t[0]); } }));
         });
         root.appendChild(tabs);
+        root.appendChild(el('div', { 'class': 'cl-langs', role: 'group', 'aria-label': 'Languages shown' }, LANGS.map(function (f) {
+            var chosen = langs ? langs.split(',') : LANGS, on = chosen.indexOf(f) >= 0;
+            return el('button', { type: 'button', 'class': 'cl-lang' + (on ? ' on' : ''), 'aria-pressed': String(on), text: FMT[f] || f, onclick: function () {
+                // (all showing and one pressed: only that one. After that each press adds or takes away)
+                var next = !langs ? [f] : on ? chosen.filter(function (x) { return x !== f; }) : chosen.concat(f);
+                var keep = cleanLangs(next.join(','));
+                try { localStorage.setItem('dkcl-langs', keep); } catch (e) {}
+                go((find ? '?q=' + encodeURIComponent(find) + (by ? '&in=author' : '') : '?sort=' + sort) + (tag ? '&tag=' + encodeURIComponent(tag) : '') + '&f=' + keep);
+            } });
+        })));
         var box = el('div');
         root.appendChild(box);
         if (find) {
             box.appendChild(el('p', { 'class': 'cl-note' }, [(by ? 'Programs by creators matching “' : 'Programs matching “') + find + '” · ', link('?sort=' + sort, 'Clear')]));
-            listInto(box, function (pg) { return '/lab/search?q=' + encodeURIComponent(find) + (by ? '&in=author' : '') + '&page=' + pg; }, 'Nothing matches that yet.');
-        } else listInto(box, function (pg) { return '/lab/list?sort=' + encodeURIComponent(sort) + '&page=' + pg; }, 'No programs yet. Make the first one!');
+            listInto(box, function (pg) { return '/lab/search?q=' + encodeURIComponent(find) + (by ? '&in=author' : '') + narrow + '&page=' + pg; }, 'Nothing matches that yet.');
+        } else {
+            if (tag) box.appendChild(el('p', { 'class': 'cl-note' }, ['Programs tagged #' + tag + ' · ', link('?sort=' + sort, 'Clear')]));
+            listInto(box, function (pg) { return '/lab/list?sort=' + encodeURIComponent(sort) + narrow + '&page=' + pg; }, tag || langs ? 'Nothing here with that filter yet.' : 'No programs yet. Make the first one!');
+        }
     }
     // (an old ?by= link: that person's profile)
     function creator(id) {
@@ -891,7 +915,7 @@
         var src = [files.html, files.css, files.js].join('\n');
         return assetsOk.filter(function (a) { return src.indexOf(a.u) >= 0; }).slice(0, 60);
     }
-    var FREE_LINK = /^(?:(?:[a-z0-9-]+\.)*(?:digitsandkineto\.com|khanacademy\.org|github\.com)|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com|[a-z0-9-]+\.github\.io)$/;
+    var FREE_LINK = /^(?:(?:[a-z0-9-]+\.)*(?:digitsandkineto\.com|khanacademy\.org|github\.com|nasa\.gov)|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com|[a-z0-9-]+\.github\.io)$/;
     function openOutside(url) {
         var u; try { u = new URL(url); } catch (e) { return; }
         if (u.protocol !== 'https:' || u.username || u.password) return;
@@ -2360,6 +2384,7 @@
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));
+            if (p.tags) box.appendChild(tagRow(p.tags));
             else if (p.mine) box.appendChild(el('p', { 'class': 'cl-empty', text: 'No description yet: add one in Settings (the gear under the program).' }));
             var cs = el('section', { 'class': 'cl-sec' });
             box.appendChild(cs);
