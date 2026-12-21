@@ -173,8 +173,16 @@
     }
     // [2026-12-20] leaving Code Lab for another page while editing (the home page, a profile, the site's header) and
     // there are changes not saved yet: ask first, the same as leaving a program for another Code Lab page
-    function askLeave() { return !(hasUnsaved && hasUnsaved()) || confirm('Leave without saving your changes?'); }
-    window.addEventListener('beforeunload', function (e) { if (hasUnsaved && hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
+    // (once the person said yes here, the browser doesn't ask again as the page goes)
+    var skipUnload = false;
+    function askLeave() {
+        if (!(hasUnsaved && hasUnsaved())) return true;
+        if (!confirm('Leave without saving your changes?')) return false;
+        skipUnload = true;
+        setTimeout(function () { skipUnload = false; }, 2000);
+        return true;
+    }
+    window.addEventListener('beforeunload', function (e) { if (!skipUnload && hasUnsaved && hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
     function menuItem(label, fn, cls, icon) { return el('button', { type: 'button', role: 'menuitem', 'class': 'cl-mi ' + (cls || ''), onclick: fn }, [icon ? svg(icon) : null, label]); }
     function menuLink(label, href, icon, extra) { return el('a', { role: 'menuitem', 'class': 'cl-mi', href: href, onclick: function (e) { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0 && !askLeave()) e.preventDefault(); } }, [icon ? svg(icon) : null, label, extra || null]); }
     function signedIn() { return !!(S && S.player); }
@@ -272,11 +280,12 @@
         if (!topBox.getAttribute('data-cl-links')) {
             topBox.setAttribute('data-cl-links', '1');
             document.addEventListener('click', function (e) {
-                if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !askLeave()) return;
+                if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
                 var a = e.target && e.target.closest && e.target.closest('a[href]');
                 if (!a || a.target || a.hasAttribute('download') || a.getAttribute('role') === 'menuitem' || a.classList.contains('cl-link')) return; // (a cl-link goes through go())
                 var u = new URL(a.href, location.href);
-                if (u.origin === location.origin && !onLab() && (u.pathname === new URL(SITE).pathname || u.pathname.indexOf(new URL(SITE).pathname + 'profile/') === 0)) e.preventDefault();
+                // only a link out of the page asks (never a click on a button or in the editor)
+                if (u.origin === location.origin && !onLab() && (u.pathname === new URL(SITE).pathname || u.pathname.indexOf(new URL(SITE).pathname + 'profile/') === 0) && !askLeave()) e.preventDefault();
             });
         }
         topBox.appendChild(el('div', { 'class': 'cl-top-in' }, [
@@ -1252,7 +1261,7 @@
             ['Can I bring my Khan Academy programs?', ['Yes. Open one on Khan Academy, copy its code, make a new program here in the same language and paste it in. Plain drawing and logic code usually works as it is. Pictures and sounds that Khan Academy gives you built in (getImage and getSound) come from Code Lab\u2019s own library here, so a few names may need changing. The editor has a picker to help.', 'Please only post programs that are yours, or that you have permission to share, and say so in the top comments if you built on someone else\u2019s work.']],
             ['What is different from Khan Academy?', ['Programs are shared under the MIT license, so anyone can learn from and build on them (with credit). Beyond that:', '\u2022 Subpages: a page for your own news, with Subscribe and Updates, so followers hear when you post something new.', '\u2022 Contests anyone can propose; a moderator checks each one before it opens.', '\u2022 Documentation written by the community, each entry a working program.', '\u2022 Edit a program together with friends, live.', '\u2022 Error Guy, a helper in the editor that explains mistakes in plain words.', '\u2022 Lists never run out: keep scrolling.', '\u2022 Short addresses like /codelab/program/ID, /codelab/subpage/NAME and /codelab/contest/ID.']],
             ['Why is my program a different size?', ['A ProcessingJS program can be any size from 100 to 1000 pixels wide and high: add ?width=600&height=400 to its address, or use the size box in the editor. A p5.js program starts at the size of its window (createCanvas(windowWidth, windowHeight)).']],
-            ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). There is no drawing or files yet. Pick Python in New program.']]
+            ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). It can draw with pygame too: start with import pygame, make a window with pygame.display.set_mode((400, 400)), and the picture shows above the printed text (the first run downloads a bit more). Click the picture to use the keyboard. Files aren\'t there yet. Pick Python in New program.']]
         ]],
         ['KACL and other places', [
             ['What is KACL (CloverCode), and how is it different?', ['KACL, now called CloverCode, is another community project that grew up around the same time, made by someone else (Arrow) and a different team. We are going separate ways: it has its own accounts, its own servers, its own rules and its own programs, and so do we. Your account and programs on one do not move to the other.', 'It is fine to use both, and we wish them well. We would rather make Code Lab the best it can be than argue about who is better.']],
@@ -2595,7 +2604,7 @@
         // anything that can be lost: a new program's code, changed, or a published program's changes (its owner, or someone editing it with them)
         function isUnsaved() { return !!(dirty && (editable() || (!p && !tpl))); }
         hasUnsaved = isUnsaved;
-        var unload = function (e) { if (isUnsaved()) { e.preventDefault(); e.returnValue = ''; } };
+        var unload = function (e) { if (!skipUnload && isUnsaved()) { e.preventDefault(); e.returnValue = ''; } };
         window.addEventListener('beforeunload', unload);
         // (a new program's unsaved code is kept, not thrown away, when the page closes or goes to another site: it is
         // back on the next visit, or offered back on another new program of the same kind. Only leaving it on purpose
