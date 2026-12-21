@@ -602,3 +602,5 @@ a.cl-doc:hover { border-color: var(--accent); }
     .ace_editor .ace_text-input { font-size: 16px !important; }
     body input:not([type=checkbox]):not([type=radio]):not([type=range]), body textarea, body select { font-size: 16px !important; }
 }
+/* [2026-12-21] the Docs page's waiting list folds away */
+.cl-queue > summary { cursor: pointer; font-size: 18px; font-weight: 700; padding: 6px 0; }

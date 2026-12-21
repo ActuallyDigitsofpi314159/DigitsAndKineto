@@ -1152,63 +1152,49 @@
         var box = el('div', 'adm-box');
         pane.appendChild(box);
         box.appendChild(el('p', 'adm-small', 'Reports from <b>Code Lab</b>. A program report keeps a copy of the program as it was when it was reported (Show the code). <b>Hide</b> takes it out of the lists and its owner can&rsquo;t show it again (Unhide here undoes that). <b>Delete</b> removes it for good, with its comments and votes. Nothing here bans anyone: for that, use the Players tab.'));
-        var progs = el('div', ''), coms = el('div', ''), pics = el('div', '');
-        if (me.role === 'dev') { // (the limits and the guard stay with Digits and Kineto)
-        // [2026-12-18] accounts with no limit on how many programs they make (space is still limited)
-        var freeBox = el('div', '');
-        box.appendChild(el('h3', '', 'No program limit'));
-        box.appendChild(el('p', 'adm-small', 'Accounts here have no limit on programs, saves or documentation sends (normally 10 programs an hour and 30 a day, 60 saves an hour, 10 documentation sends an hour) and no cap on total space. They can upload 50 MB of code and pictures a day. If one of them starts to act like a script (a burst of changes, the same thing again and again, machine-regular timing), the normal limits come back for a while by themselves: 15 minutes, then 2 hours, then a day.'));
-        box.appendChild(freeBox);
-        var showFree = function (j) {
-            freeBox.innerHTML = '';
-            (j.accounts || []).forEach(function (a) {
-                var row = el('div', 'adm-act');
-                row.appendChild(el('span', '', '<b>' + esc(a.name) + '</b> '));
-                if (a.script) {
-                    row.appendChild(el('span', 'adm-small', '\u26A0 looked like a script (' + esc(a.script.why) + '): limits are back for ' + Math.max(1, Math.ceil((a.script.until - Date.now()) / 60000)) + ' min '));
-                    row.appendChild(sureButton('Not a script', '', function () { adm('/lab/unlimited', { name: a.name, clear: true }).then(showFree, function (e) { note(box, (e && e.error) || 'That didn\u2019t work.'); }); }));
-                }
-                row.appendChild(sureButton('Put the limit back', '', function () { adm('/lab/unlimited', { name: a.name, on: false }).then(showFree, function (e) { note(box, (e && e.error) || 'That didn\u2019t work.'); }); }));
-                freeBox.appendChild(row);
-            });
-            if (!(j.accounts || []).length) freeBox.appendChild(el('p', 'adm-empty', 'Nobody: everyone has the normal limit.'));
-            var f = el('form', 'adm-act'), inp = el('input', 'adm-input');
-            inp.placeholder = 'Username'; inp.maxLength = 20;
-            var go = el('button', 'adm-btn', 'Remove their limit'); go.type = 'submit';
-            f.appendChild(inp); f.appendChild(go);
-            f.onsubmit = function (ev) { ev.preventDefault(); if (!inp.value.trim()) return; adm('/lab/unlimited', { name: inp.value.trim(), on: true }).then(showFree, function (e) { note(box, (e && e.error) || 'That didn\u2019t work.'); }); };
-            freeBox.appendChild(f);
+        // [2026-12-21] each queue is a dropdown saying how many wait: the ones with something
+        // waiting open by themselves, the empty ones are one line, and what was already
+        // decided is folded away inside
+        var opened = {}; // (the folded parts someone opened, kept over the 30 s refresh)
+        var queue = function (title, intro) {
+            var d = el('details', 'adm-q'), s = el('summary', '', '<span>' + title + '</span>'), n = el('b', '', '\u2026'), body = el('div', ''), touched = false;
+            s.appendChild(n);
+            s.addEventListener('click', function () { touched = true; });
+            d.appendChild(s);
+            if (intro) d.appendChild(el('p', 'adm-small', intro));
+            d.appendChild(body);
+            box.appendChild(d);
+            return { body: body, count: function (c) {
+                n.textContent = c ? c + ' waiting' : 'nothing waiting';
+                d.classList.toggle('on', c > 0);
+                if (c > 0 && !touched) d.open = true;
+            } };
         };
-        adm('/lab/unlimited').then(showFree, function () {});
-        // [2026-12-18] the site's own defence: addresses and accounts held off for hitting limits again and again
-        var guardBox = el('div', '');
-        box.appendChild(el('h3', '', 'Held off'));
-        box.appendChild(el('p', 'adm-small', 'Limits move by themselves: an address or account that keeps hitting them gets lower limits, and is held off for a while if it carries on (a minute, doubling each time; 10 minutes at most for an address). When many are hitting limits at once, the sign-in and new-account limits drop for everyone. You are never held off.'));
-        box.appendChild(guardBox);
-        var showGuard = function (g) {
-            guardBox.innerHTML = '';
-            guardBox.appendChild(el('p', 'adm-small', g.pressure < 1 ? '<b>The site is under pressure</b>: sign-in and new-account limits are at ' + Math.round(g.pressure * 100) + '%.' : 'Normal: no pressure on the limits.'));
-            (g.held || []).forEach(function (h) {
-                var row = el('div', 'adm-act');
-                row.appendChild(el('span', '', '<b>' + esc(h.who) + '</b> held for ' + h.secs + ' s '));
-                row.appendChild(sureButton('Let through', '', function () { adm('/guard', { unblock: h.who }).then(showGuard, function () {}); }));
-                guardBox.appendChild(row);
-            });
-            if (!(g.held || []).length) guardBox.appendChild(el('p', 'adm-empty', 'Nobody is held off.'));
-            if ((g.warm || []).length) guardBox.appendChild(el('p', 'adm-small', 'Getting warm: ' + g.warm.map(function (w) { return esc(w.who) + ' (' + w.heat + ')'; }).join(', ')));
+        var folded = function (into, key, title, count) {
+            var d = el('details', 'adm-done', '<summary>' + title + ' (' + count + ')</summary>');
+            d.open = !!opened[key];
+            d.addEventListener('toggle', function () { opened[key] = d.open; });
+            into.appendChild(d);
+            return d;
         };
-        adm('/guard', {}).then(showGuard, function () {});
-        }
+        var openUp = function (e) { for (; e && e !== box; e = e.parentNode) if (e.tagName === 'DETAILS') e.open = true; };
+        var docsQ = queue('Documentation');
+        var assetQ = queue('Outside addresses', 'HTML programs name pictures, sounds, videos, scripts, stylesheets and links from other sites. They load or open only after you say yes here (links to Digits and Kineto, Khan Academy and GitHub need no check). Look at the address itself: for a script, only approve one you trust, since it runs inside the program. Approving covers the address without its ?part.');
+        var picQ = queue('Profile pictures');
+        var contQ = queue('Contests');
+        var progQ = queue('Program reports');
+        var comQ = queue('Comment reports');
+        var subQ = queue('Subpage update reports');
+        var progs = progQ.body, coms = comQ.body, pics = picQ.body, contBox = contQ.body, assetBox = assetQ.body, subsBox = subQ.body;
         // [2026-12-17] profile pictures: none shows until it's approved here
-        box.appendChild(el('h3', '', 'Profile pictures to check'));
-        box.appendChild(pics);
         var loadPics = function () {
             adm('/lab/avatars').then(function (j) {
                 pics.innerHTML = '';
+                picQ.count(j.avatars.length);
                 if (!j.avatars.length) pics.appendChild(el('p', 'adm-empty', 'None waiting.'));
                 // [2026-12-19] the last week's decisions: Undo puts one back to waiting
                 if ((j.recent || []).length) {
-                    pics.appendChild(el('h3', '', 'Decided this week (Undo puts it back to waiting)'));
+                    var was = folded(pics, 'pics', 'Decided this week (Undo puts it back to waiting)', j.recent.length);
                     j.recent.forEach(function (v) {
                         var row = el('div', 'adm-act');
                         var im = document.createElement('img');
@@ -1216,7 +1202,7 @@
                         row.appendChild(im);
                         row.appendChild(el('span', '', ' <b>' + esc(v.name) + '</b> ' + (v.action === 'approve' ? 'approved' : 'rejected') + ' by ' + esc(v.by) + ' ' + esc(when(v.at)) + ' '));
                         row.appendChild(sureButton('Undo', '', function () { adm('/lab/avatar', { id: v.id, action: 'undo' }).then(function (k) { note(box, k.text); loadPics(); }, function (e) { note(box, errText(e), true); }); }));
-                        pics.appendChild(row);
+                        was.appendChild(row);
                     });
                 }
                 j.avatars.forEach(function (v) {
@@ -1232,30 +1218,19 @@
                     act.appendChild(sureButton('Approve', '', decide('approve')));
                     act.appendChild(sureButton('Reject', 'no', decide('reject')));
                     card.appendChild(act);
-                    pics.appendChild(card);
+                    pics.insertBefore(card, pics.querySelector('.adm-done'));
                 });
-                if (want.labavatars) { pics.scrollIntoView({ block: 'start' }); want.labavatars = ''; }
+                if (want.labavatars) { openUp(pics); pics.scrollIntoView({ block: 'start' }); want.labavatars = ''; }
             }, function (e) { note(box, errText(e), true); });
         };
         loadPics();
         timers.push(setInterval(function () { if (tab === 'codelab' && !document.hidden) loadPics(); }, 30000));
-        box.appendChild(el('h3', '', 'Programs'));
-        box.appendChild(progs);
-        box.appendChild(el('h3', '', 'Comments'));
-        box.appendChild(coms);
-        var contBox = el('div', '');
-        box.insertBefore(el('h3', '', 'Contests to check'), pics.previousSibling);
-        box.insertBefore(contBox, pics.previousSibling);
-        // [2026-12-19] outside addresses (pictures, sounds, videos, scripts, styles, links) that HTML programs name: only approved ones work
-        var assetBox = el('div', '');
-        box.insertBefore(el('h3', '', 'Outside addresses to check'), contBox);
-        box.insertBefore(assetBox, contBox);
         var loadAssets = function () {
             adm('/lab/assets').then(function (j) {
                 assetBox.innerHTML = '';
-                assetBox.appendChild(el('p', 'adm-small', 'HTML programs name pictures, sounds, videos, scripts, stylesheets and links from other sites. They load or open only after you say yes here (links to Digits and Kineto, Khan Academy and GitHub need no check). Look at the address itself: for a script, only approve one you trust, since it runs inside the program. Approving covers the address without its ?part.'));
+                assetQ.count(j.waiting.length);
                 if (!j.waiting.length) assetBox.appendChild(el('p', 'adm-empty', 'Nothing waiting.'));
-                var row = function (v) {
+                var row = function (v, into) {
                     var card = el('div', 'adm-reset');
                     card.appendChild(el('h3', '', '<span class="adm-tag">' + esc(j.kinds[v.kind] || v.kind) + '</span> ' + esc(v.url) + (v.state !== 'wait' ? ' <span class="adm-tag">' + (v.state === 'ok' ? 'approved' : 'turned down') + '</span>' : '')));
                     // [2026-12-20] a picture is shown, not just its address (no referrer sent to the other site)
@@ -1275,10 +1250,13 @@
                     if (v.state === 'wait') { act.appendChild(sureButton('Approve', '', decide('ok'))); act.appendChild(sureButton('Turn down', 'no', decide('no'))); }
                     else act.appendChild(sureButton('Undo', '', decide('wait')));
                     card.appendChild(act);
-                    assetBox.appendChild(card);
+                    into.appendChild(card);
                 };
-                j.waiting.forEach(row);
-                if (j.decided.length) { assetBox.appendChild(el('h3', '', 'Decided lately')); j.decided.forEach(row); }
+                j.waiting.forEach(function (v) { row(v, assetBox); });
+                if (j.decided.length) {
+                    var was = folded(assetBox, 'assets', 'Decided lately', j.decided.length);
+                    j.decided.forEach(function (v) { row(v, was); });
+                }
             }, function (e) { note(box, errText(e), true); });
         };
         loadAssets();
@@ -1286,7 +1264,10 @@
         var loadCont = function () {
             adm('/lab/contests').then(function (j) {
                 contBox.innerHTML = '';
-                if (!j.contests.length) contBox.appendChild(el('p', 'adm-empty', 'No contests waiting.'));
+                var waits = j.contests.filter(function (v) { return v.status === 'pending'; }).length;
+                contQ.count(waits);
+                if (!waits) contBox.appendChild(el('p', 'adm-empty', 'No contests waiting.'));
+                var was = j.contests.length > waits ? folded(contBox, 'conts', 'Already decided', j.contests.length - waits) : null;
                 j.contests.forEach(function (v) {
                     var card = el('div', 'adm-reset' + (v.id === want.labcontest ? ' on' : ''));
                     card.appendChild(el('h3', '', esc(v.title) + ' <span class="adm-tag">' + esc(v.status === 'ok' ? 'approved' : v.status) + '</span> <span class="adm-tag">' + (v.mode === 'team' ? 'teams' : 'solo') + ' \u00B7 ' + (v.scoring === 'bracket' ? 'bracket' : 'scores') + '</span>'));
@@ -1302,17 +1283,15 @@
                     if (v.status === 'pending') { act.appendChild(sureButton('Approve', '', decide('approve'))); act.appendChild(sureButton('Reject', 'no', decide('reject'))); }
                     else act.appendChild(sureButton('Undo', '', decide('undo')));
                     card.appendChild(act);
-                    contBox.appendChild(card);
+                    if (v.status !== 'pending') was.appendChild(card);
+                    else contBox.insertBefore(card, was);
                 });
                 var on = contBox.querySelector('.adm-reset.on');
-                if (on) { on.scrollIntoView({ block: 'center' }); want.labcontest = ''; }
+                if (on) { openUp(on); on.scrollIntoView({ block: 'center' }); want.labcontest = ''; }
             }, function (e) { note(box, errText(e), true); });
         };
         loadCont();
         timers.push(setInterval(function () { if (tab === 'codelab' && !document.hidden) loadCont(); }, 30000));
-        var subsBox = el('div', '');
-        box.appendChild(el('h3', '', 'Subpage updates'));
-        box.appendChild(subsBox);
         var roleText = function (r) { return r === 'player' ? ' (a player)' : r === 'helper' ? ' (helper)' : r === 'dev' ? ' (developer)' : ''; };
         var decided = function (v) { return v.decidedBy ? ' · ' + esc(v.state) + ' by ' + esc(v.decidedBy) + ' ' + esc(when(v.decidedAt)) : ''; };
         var open = function (id) { var a = el('a', 'adm-btn', 'Open in Code Lab'); a.href = '../codelab/?p=' + encodeURIComponent(id); a.target = '_blank'; a.rel = 'noopener'; return a; };
@@ -1320,7 +1299,15 @@
             adm('/lab/reports').then(function (j) {
                 progs.innerHTML = '';
                 coms.innerHTML = '';
-                if (!j.programs.length) progs.appendChild(el('p', 'adm-empty', 'No program reports.'));
+                // (the open ones in sight, the decided ones folded under them)
+                var split = function (list, q, into, key, none) {
+                    var open = list.filter(function (v) { return v.state === 'open'; }).length;
+                    q.count(open);
+                    if (!open) into.appendChild(el('p', 'adm-empty', none));
+                    var was = list.length > open ? folded(into, key, 'Already decided', list.length - open) : null;
+                    return function (v, card) { if (v.state !== 'open') was.appendChild(card); else into.insertBefore(card, was); };
+                };
+                var putProg = split(j.programs, progQ, progs, 'progs', 'No program reports.');
                 j.programs.forEach(function (v) {
                     var card = el('div', 'adm-reset' + (v.id === want.labreport ? ' on' : ''));
                     card.appendChild(el('h3', '', esc(v.title) + ' <span class="adm-tag">' + esc(v.state) + '</span> <span class="adm-tag">' + esc(v.reasonText) + '</span>' + (v.now ? (v.now.mod ? ' <span class="adm-tag">hidden by a moderator</span>' : v.now.hidden ? ' <span class="adm-tag">hidden by its owner</span>' : '') : ' <span class="adm-tag">deleted</span>')));
@@ -1356,9 +1343,9 @@
                     if (v.now && v.now.mod) act.appendChild(sureButton('Unhide', '', function () { adm('/lab/unhide', { id: v.pid }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); }); }));
                     card.appendChild(act);
                     card.appendChild(code);
-                    progs.appendChild(card);
+                    putProg(v, card);
                 });
-                if (!j.comments.length) coms.appendChild(el('p', 'adm-empty', 'No comment reports.'));
+                var putCom = split(j.comments, comQ, coms, 'coms', 'No comment reports.');
                 j.comments.forEach(function (v) {
                     var card = el('div', 'adm-reset' + (v.id === want.labcreport ? ' on' : ''));
                     card.appendChild(el('h3', '', esc(v.author.name) + ' <span class="adm-tag">' + esc(v.state) + '</span>' + (v.now && v.now.deleted ? ' <span class="adm-tag">comment deleted</span>' : '')));
@@ -1378,10 +1365,10 @@
                         act.appendChild(sureButton('Dismiss', '', decide('dismiss')));
                     } else act.appendChild(sureButton('Undo', '', decide('undo')));
                     card.appendChild(act);
-                    coms.appendChild(card);
+                    putCom(v, card);
                 });
                 subsBox.innerHTML = '';
-                if (!(j.subs || []).length) subsBox.appendChild(el('p', 'adm-empty', 'No subpage update reports.'));
+                var putSub = split(j.subs || [], subQ, subsBox, 'subs', 'No subpage update reports.');
                 (j.subs || []).forEach(function (v) {
                     var card = el('div', 'adm-reset' + (v.id === want.labsreport ? ' on' : ''));
                     card.appendChild(el('h3', '', esc(v.owner.name) + '&rsquo;s subpage <span class="adm-tag">' + esc(v.state) + '</span>' + (v.auto ? ' <span class="adm-tag">hidden without a report</span>' : '') + (v.now ? '' : ' <span class="adm-tag">update deleted</span>')));
@@ -1397,14 +1384,82 @@
                         act.appendChild(sureButton('Dismiss', '', decide('dismiss')));
                     } else act.appendChild(sureButton('Undo', '', decide('undo')));
                     card.appendChild(act);
-                    subsBox.appendChild(card);
+                    putSub(v, card);
                 });
                 var on = box.querySelector('.adm-reset.on');
-                if (on) { on.scrollIntoView({ block: 'center' }); want.labreport = want.labcreport = want.labsreport = ''; }
+                if (on) { openUp(on); on.scrollIntoView({ block: 'center' }); want.labreport = want.labcreport = want.labsreport = ''; }
             }, function (e) { note(box, errText(e), true); });
         };
         load();
         timers.push(setInterval(function () { if (tab === 'codelab' && !document.hidden) load(); }, 30000));
+            // [2026-12-21] documentation waiting for a check (it's approved on Code Lab's Docs page)
+        var loadDocs = function () {
+            S.call('/lab/docs/pending').then(function (j) {
+                var docs = docsQ.body;
+                docs.innerHTML = '';
+                docsQ.count(j.pending.length);
+                if (!j.pending.length) { docs.appendChild(el('p', 'adm-empty', 'None waiting.')); return; }
+                var go = el('a', 'adm-btn', 'Review them in Code Lab'); go.href = '../codelab/?docs=1'; go.target = '_blank'; go.rel = 'noopener';
+                var act = el('div', 'adm-act');
+                act.appendChild(go);
+                docs.appendChild(act);
+                j.pending.forEach(function (v) {
+                    var p = el('p', 'adm-small', '<b>' + esc(v.entryName || v.entry) + '</b> from ' + esc(v.author && v.author.name) + ', ' + esc(when(v.at)) + ' ');
+                    if (v.program) { var a = el('a', '', 'Open the program'); a.href = '../codelab/?p=' + encodeURIComponent(v.program.id); a.target = '_blank'; a.rel = 'noopener'; p.appendChild(a); }
+                    docs.appendChild(p);
+                });
+            }, function (e) { docsQ.body.innerHTML = ''; docsQ.body.appendChild(el('p', 'adm-empty', esc((e && (e.error || e.message)) || 'Couldn\u2019t load it.'))); });
+        };
+        loadDocs();
+        timers.push(setInterval(function () { if (tab === 'codelab' && !document.hidden) loadDocs(); }, 30000));
+        if (me.role === 'dev') { // (the limits and the guard stay with Digits and Kineto)
+        // [2026-12-18] accounts with no limit on how many programs they make (space is still limited)
+        var freeBox = el('div', '');
+        var freeQ = el('details', 'adm-q', '<summary><span>No program limit</span></summary>');
+        box.appendChild(freeQ);
+        freeQ.appendChild(el('p', 'adm-small', 'Accounts here have no limit on programs, saves or documentation sends (normally 10 programs an hour and 30 a day, 60 saves an hour, 10 documentation sends an hour) and no cap on total space. They can upload 50 MB of code and pictures a day. If one of them starts to act like a script (a burst of changes, the same thing again and again, machine-regular timing), the normal limits come back for a while by themselves: 15 minutes, then 2 hours, then a day.'));
+        freeQ.appendChild(freeBox);
+        var showFree = function (j) {
+            freeBox.innerHTML = '';
+            (j.accounts || []).forEach(function (a) {
+                var row = el('div', 'adm-act');
+                row.appendChild(el('span', '', '<b>' + esc(a.name) + '</b> '));
+                if (a.script) {
+                    row.appendChild(el('span', 'adm-small', '\u26A0 looked like a script (' + esc(a.script.why) + '): limits are back for ' + Math.max(1, Math.ceil((a.script.until - Date.now()) / 60000)) + ' min '));
+                    row.appendChild(sureButton('Not a script', '', function () { adm('/lab/unlimited', { name: a.name, clear: true }).then(showFree, function (e) { note(box, (e && e.error) || 'That didn\u2019t work.'); }); }));
+                }
+                row.appendChild(sureButton('Put the limit back', '', function () { adm('/lab/unlimited', { name: a.name, on: false }).then(showFree, function (e) { note(box, (e && e.error) || 'That didn\u2019t work.'); }); }));
+                freeBox.appendChild(row);
+            });
+            if (!(j.accounts || []).length) freeBox.appendChild(el('p', 'adm-empty', 'Nobody: everyone has the normal limit.'));
+            var f = el('form', 'adm-act'), inp = el('input', 'adm-input');
+            inp.placeholder = 'Username'; inp.maxLength = 20;
+            var go = el('button', 'adm-btn', 'Remove their limit'); go.type = 'submit';
+            f.appendChild(inp); f.appendChild(go);
+            f.onsubmit = function (ev) { ev.preventDefault(); if (!inp.value.trim()) return; adm('/lab/unlimited', { name: inp.value.trim(), on: true }).then(showFree, function (e) { note(box, (e && e.error) || 'That didn\u2019t work.'); }); };
+            freeBox.appendChild(f);
+        };
+        adm('/lab/unlimited').then(showFree, function () {});
+        // [2026-12-18] the site's own defence: addresses and accounts held off for hitting limits again and again
+        var guardBox = el('div', '');
+        var guardQ = el('details', 'adm-q', '<summary><span>Held off</span></summary>');
+        box.appendChild(guardQ);
+        guardQ.appendChild(el('p', 'adm-small', 'Limits move by themselves: an address or account that keeps hitting them gets lower limits, and is held off for a while if it carries on (a minute, doubling each time; 10 minutes at most for an address). When many are hitting limits at once, the sign-in and new-account limits drop for everyone. You are never held off.'));
+        guardQ.appendChild(guardBox);
+        var showGuard = function (g) {
+            guardBox.innerHTML = '';
+            guardBox.appendChild(el('p', 'adm-small', g.pressure < 1 ? '<b>The site is under pressure</b>: sign-in and new-account limits are at ' + Math.round(g.pressure * 100) + '%.' : 'Normal: no pressure on the limits.'));
+            (g.held || []).forEach(function (h) {
+                var row = el('div', 'adm-act');
+                row.appendChild(el('span', '', '<b>' + esc(h.who) + '</b> held for ' + h.secs + ' s '));
+                row.appendChild(sureButton('Let through', '', function () { adm('/guard', { unblock: h.who }).then(showGuard, function () {}); }));
+                guardBox.appendChild(row);
+            });
+            if (!(g.held || []).length) guardBox.appendChild(el('p', 'adm-empty', 'Nobody is held off.'));
+            if ((g.warm || []).length) guardBox.appendChild(el('p', 'adm-small', 'Getting warm: ' + g.warm.map(function (w) { return esc(w.who) + ' (' + w.heat + ')'; }).join(', ')));
+        };
+        adm('/guard', {}).then(showGuard, function () {});
+        }
     }
 
 

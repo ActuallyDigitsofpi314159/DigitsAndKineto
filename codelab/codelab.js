@@ -1308,7 +1308,9 @@
         root.appendChild(tabs);
         var top = el('div', { 'class': 'cl-docstaff' });
         var box = el('div', {}, [el('p', { 'class': 'cl-wait', text: 'Loading…' })]);
+        var waiting = el('div', {});
         root.appendChild(top);
+        root.appendChild(waiting);
         root.appendChild(box);
         S.call('/lab/docs?lib=' + lib).then(function (j) {
             box.innerHTML = '';
@@ -1319,16 +1321,17 @@
                 if (j.pending) top.appendChild(el('span', { 'class': 'cl-tag warn', text: j.pending + ' waiting for a check, in all languages' }));
             }
             docList(box, j.entries, {});
-            if (j.staff && j.pending) queueBox(root);
+            if (j.staff && j.pending) queueBox(waiting);
         }, function (e) { box.innerHTML = ''; box.appendChild(el('p', { 'class': 'cl-empty', text: errText(e) })); docsOld(box, lib); });
     }
     // everything waiting for a check (staff), each with Approve and Turn down
     function queueBox(parent) {
-        var sec = el('section', { 'class': 'cl-sec' }, [el('h2', { text: 'Waiting for a check' }), el('p', { 'class': 'cl-wait', text: 'Loading\u2026' })]);
+        var head = el('summary', { text: 'Waiting for a check\u2026' });
+        var sec = el('details', { 'class': 'cl-sec cl-queue' }, [head]);
+        sec.open = true;
         parent.appendChild(sec);
         S.call('/lab/docs/pending').then(function (j) {
-            sec.innerHTML = '';
-            sec.appendChild(el('h2', { text: 'Waiting for a check (' + j.pending.length + ')' }));
+            head.textContent = 'Waiting for a check (' + j.pending.length + ')';
             if (!j.pending.length) sec.appendChild(el('p', { 'class': 'cl-empty', text: 'Nothing waiting.' }));
             j.pending.forEach(function (s) { sec.appendChild(subRow(s, function () { sec.remove(); queueBox(parent); }, true)); });
         }, function (e) { sec.appendChild(el('p', { 'class': 'cl-empty', text: errText(e) })); });
