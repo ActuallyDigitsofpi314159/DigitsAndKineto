@@ -36,7 +36,9 @@
         var soon = soonOf(game);
         featuredEl.style.setProperty('--game-color', game.color);
         featuredEl.classList.toggle('is-upcoming', !!soon);
+        featuredEl.classList.toggle('has-event', !!(game.event && game.event.tag)); // [2026-12-16]
         featuredEl.innerHTML =
+            (game.event && game.event.tag ? '<a class="event-tag" href="' + esc(game.page) + '">' + esc(game.event.tag) + '</a>' : '') +
             '<a class="featured-cover" href="' + esc(game.page) + '" aria-label="' + esc(game.title) + (soon ? ' (' + esc(soon.toLowerCase()) + ')' : '') + ' — open game page">' +
                 '<img src="' + esc(game.cover) + '" alt="" width="800" height="800">' +
                 (soon ? '<span class="soon-ribbon">' + esc(soon) + '</span>' : '') +
@@ -77,6 +79,7 @@
         return '<a class="game-card' + (upcoming ? ' is-upcoming' : '') + '" style="--i:' + i + ';--game-color:' + esc(game.color) + '" href="' + esc(game.page) + '"' +
             (upcoming ? ' aria-label="' + esc(game.title) + ' (' + esc(upcoming.toLowerCase()) + ')"' : '') + '>' +
             '<div class="cover"><img src="' + esc(game.cover) + '" alt="" loading="lazy" width="800" height="800">' +
+                (game.event && game.event.tag ? '<span class="event-tag">' + esc(game.event.tag) + '</span>' : '') +
                 (upcoming ? '<span class="soon-ribbon">' + esc(upcoming) + '</span>' : '') + '</div>' +
             '<span class="title">' + esc(game.title) + '</span></a>';
     }

@@ -480,3 +480,37 @@
 }
 .gp-post-list a:hover { background: rgba(255, 255, 255, 0.06); color: var(--game-color); }
 .gp-post-list time { flex: 0 0 auto; font-size: 0.8rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* [2026-12-16] an event going on in the game (game.js `event`) */
+.gp-event {
+    position: relative;
+    width: min(100%, 860px);
+    margin: clamp(32px, 5vw, 56px) auto 0;
+    padding: clamp(20px, 3.5vw, 30px) clamp(20px, 4vw, 44px);
+    border-radius: 18px;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    background:
+        radial-gradient(ellipse 50% 90% at 100% 0%, rgba(31, 154, 72, 0.35), transparent 70%),
+        linear-gradient(120deg, #6d0d16 0%, #a5161f 55%, #7a1018 100%);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    color: #fff;
+    animation: gp-rise 700ms var(--ease-out) 300ms backwards;
+}
+.gp-event-tag {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 4px 12px 3px;
+    border-radius: 999px;
+    background: #fff;
+    color: #c4161f;
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+}
+.gp-event h2 {
+    margin: 0 0 6px;
+    font-family: var(--font-head);
+    font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+.gp-event p { margin: 0; line-height: 1.65; font-size: clamp(1rem, 1.6vw, 1.1rem); color: #ffe9ea; }

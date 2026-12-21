@@ -30,6 +30,14 @@
    ========================================================================== */
 window.DK_UPDATES = [
     {
+        title: 'Special Event: Dashing All the Way',
+        date: '2026-12-21',
+        publishAt: '2026-12-21T07:00:00-06:00',   // shows (and is emailed) from 7:00 am Central
+        description: "DASH Parkour's first holiday event, Dashing All the Way, is here! Santa Parkour Master and his reindeer have hidden 20 presents all over the Parkour Challenge. Press the event button on the title screen to start it.\n\nGrab a present and finish its level to keep it. Find all 20 to win the Santa Dash costume and the Legendary Dashing All the Way badge. Hurry: the event ends after January 1st!",
+        image: 'images/dashing-all-the-way.jpg',
+        games: ['dash-parkour']
+    },
+    {
         title: 'New Feature: Leaderboards!',
         date: '2026-12-07',
         publishAt: '2026-12-07T07:00:00-06:00',   // shows (and is emailed) from 7:00 am Central

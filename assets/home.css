@@ -400,3 +400,40 @@ a.game-card.is-upcoming:hover .cover img,
     pointer-events: none;
 }
 .featured-cover .soon-ribbon { top: 26px; right: -46px; width: 210px; padding: 8px 0; font-size: 0.8rem; }
+
+/* [2026-12-16] an event going on in a game (game.js `event`): a tag at the top of its card */
+.featured.has-event { padding-top: calc(clamp(20px, 3.8vw, 42px) + 34px); }
+.event-tag {
+    position: absolute;
+    z-index: 3;
+    font-family: var(--font-head);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+    background: linear-gradient(90deg, #d81e2a, #f0413b 50%, #1f9a48);
+    border: 2px solid #fff;
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(216, 30, 42, 0.45);
+    animation: event-glow 1.6s ease-in-out infinite alternate;
+}
+.featured .event-tag {
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(0.85rem, 1.6vw, 1.05rem);
+    padding: 6px 18px 5px;
+}
+.game-card .cover .event-tag {
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.72rem;
+    padding: 3px 10px 2px;
+}
+@keyframes event-glow {
+    from { box-shadow: 0 4px 12px rgba(216, 30, 42, 0.35); }
+    to { box-shadow: 0 4px 22px rgba(255, 210, 60, 0.75); }
+}
+@media (prefers-reduced-motion: reduce) { .event-tag { animation: none; } }

@@ -78,6 +78,11 @@
                     '<div class="gp-plays-label">your plays</div>') +
                 '</div>' +
             '</div>' +
+            (game.event && !upcoming ? '<section class="gp-event" aria-label="Event">' +
+                '<span class="gp-event-tag">' + esc(game.event.tag || 'EVENT') + '</span>' +
+                '<h2>' + esc(game.event.title || '') + '</h2>' +
+                '<p>' + esc(game.event.text || '') + '</p>' +
+            '</section>' : '') +
             '<section class="gp-desc" aria-label="About this game">' +
                 '<h2>About the game</h2>' +
                 '<p>' + esc(game.description) + '</p>' +

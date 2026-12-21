@@ -22,6 +22,14 @@
     }
 
     function register(meta) {
+        function eventLive(ev) {
+            if (!ev) return null;
+            function day(t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]).getTime() : null; }
+            var now = Date.now(), from = day(ev.from), to = day(ev.to);
+            if (from !== null && now < from) return null;
+            if (to !== null && now >= to) return null;
+            return ev;
+        }
         var script = document.currentScript;
         var where = folderOf(script ? script.src : window.location.href);
         var game = {
@@ -40,7 +48,11 @@
             release: meta.release || '',
             screenshots: (meta.screenshots || []).map(function (s) { return resolve(s, where.base); }),
             trailer: meta.trailer ? (/^https?:/i.test(meta.trailer) ? meta.trailer : resolve(meta.trailer, where.base)) : '',
-            showUpdates: meta.updates === true
+            showUpdates: meta.updates === true,
+            // an event going on in the game: { tag, title, text, from, to } (the homepage tag and a
+            // notice on its page). [2026-12-20] from/to (optional, 'YYYY-MM-DD'): shown from the
+            // start of `from` until the start of `to`, on the visitor's own clock
+            event: eventLive(meta.event)
         };
         games[game.slug] = game;
         lastRegistered = game;
