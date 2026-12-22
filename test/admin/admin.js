@@ -1196,7 +1196,7 @@
         };
         var openUp = function (e) { for (; e && e !== box; e = e.parentNode) if (e.tagName === 'DETAILS') e.open = true; };
         var docsQ = queue('Documentation');
-        var assetQ = queue('Outside addresses', 'HTML programs name pictures, sounds, videos, scripts, stylesheets and links from other sites. They load or open only after you say yes here (links to Digits and Kineto, Khan Academy and GitHub need no check). Look at the address itself: for a script, only approve one you trust, since it runs inside the program. Approving covers the address without its ?part. A \u201Cgame\u201D is a Godot or Unity program\u2019s own GitHub Pages site: open it, play a little, and approve it only if it is fine for everyone (it runs on their site, in a frame of its own, and can\u2019t reach Code Lab).');
+        var assetQ = queue('Outside addresses', 'HTML programs name pictures, sounds, videos, scripts, stylesheets and links from other sites. They load or open only after you say yes here (links to Digits and Kineto, Khan Academy and GitHub need no check). Look at the address itself: for a script, only approve one you trust, since it runs inside the program. Approving covers the address without its ?part. An \u201Cuploaded game\u201D is a Godot or Unity web export someone zipped and sent: play it from the button (it can only load what is in the zip, and can\u2019t reach Code Lab), look for anything that isn\u2019t a game, and approve it only if it is fine for everyone. A \u201Cgame\u201D is a Godot or Unity program\u2019s own GitHub Pages site: open it, play a little, and approve it only if it is fine for everyone (it runs on their site, in a frame of its own, and can\u2019t reach Code Lab).');
         var picQ = queue('Profile pictures');
         var contQ = queue('Contests');
         var progQ = queue('Program reports');
@@ -1249,7 +1249,7 @@
                 if (!j.waiting.length) assetBox.appendChild(el('p', 'adm-empty', 'Nothing waiting.'));
                 var row = function (v, into) {
                     var card = el('div', 'adm-reset');
-                    card.appendChild(el('h3', '', '<span class="adm-tag">' + esc(j.kinds[v.kind] || v.kind) + '</span> ' + esc(v.url) + (v.state !== 'wait' ? ' <span class="adm-tag">' + (v.state === 'ok' ? 'approved' : 'turned down') + '</span>' : '')));
+                    card.appendChild(el('h3', '', '<span class="adm-tag">' + esc(j.kinds[v.kind] || v.kind) + '</span> ' + esc(v.kind === 'build' ? (v.info || 'an uploaded game') : v.url) + (v.state !== 'wait' ? ' <span class="adm-tag">' + (v.state === 'ok' ? 'approved' : 'turned down') + '</span>' : '')));
                     // [2026-12-20] a picture is shown, not just its address (no referrer sent to the other site)
                     if (v.kind === 'image' && /^https:\/\//.test(v.url)) {
                         var im = document.createElement('img');
@@ -1263,7 +1263,7 @@
                     var act = el('div', 'adm-act');
                     var decide = function (state) { return function () { adm('/lab/asset', { url: v.url, state: state }).then(function () { loadAssets(); }, function (e) { note(box, errText(e), true); }); }; };
                     if (v.pid) { var a = el('a', 'adm-btn', 'Open its program'); a.href = '../codelab/?p=' + encodeURIComponent(v.pid); a.target = '_blank'; a.rel = 'noopener'; act.appendChild(a); }
-                    var t = el('a', 'adm-btn', 'Look at the address'); t.href = v.url; t.target = '_blank'; t.rel = 'noopener noreferrer'; act.appendChild(t);
+                    var t = el('a', 'adm-btn', v.kind === 'build' ? 'Play it (only you can)' : 'Look at the address'); t.href = v.kind === 'build' ? S.api + '/api' + v.look : v.url; t.target = '_blank'; t.rel = 'noopener noreferrer'; act.appendChild(t);
                     if (v.state === 'wait') { act.appendChild(sureButton('Approve', '', decide('ok'))); act.appendChild(sureButton('Turn down', 'no', decide('no'))); }
                     else act.appendChild(sureButton('Undo', '', decide('wait')));
                     card.appendChild(act);

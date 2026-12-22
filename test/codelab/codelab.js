@@ -1075,8 +1075,9 @@
         // [2026-12-21] Godot and Unity: the maker's exported game, a page on their own GitHub Pages, in a frame of its own
         // (another site: it can't reach Code Lab's page or storage; it can't open pages or send us messages we'd believe, because it doesn't know the run's nonce)
         var GUIDE = {
-            godot: ['This program shows a game made in Godot, from your own GitHub Pages site.', '1. In Godot (4.3 or newer): Project > Export > Add > Web. Leave Thread Support off (GitHub Pages can’t send what it needs).', '2. Export Project as index.html into an empty folder.', '3. Put everything in that folder in a GitHub repository, then turn on Settings > Pages (deploy from a branch).', '4. Put its address (like https://yourname.github.io/yourgame/) in the editor, and press Restart.', 'A moderator looks at each new address before other people can play it. Until then only you see it.'],
-            unity: ['This program shows a game made in Unity, from your own GitHub Pages site.', '1. In Unity: File > Build Profiles > Web. In Player Settings > Publishing, set Compression Format to Disabled (GitHub Pages can’t send what the other kinds need).', '2. Build into an empty folder.', '3. Put everything in that folder (index.html, Build, TemplateData) in a GitHub repository, then turn on Settings > Pages (deploy from a branch).', '4. Put its address (like https://yourname.github.io/yourgame/) in the editor, and press Restart.', 'A moderator looks at each new address before other people can play it. Until then only you see it.']
+            godot: ['This program shows a game made in Godot.', 'Easiest: 1. In Godot (4.3 or newer): Project > Export > Add > Web. Leave Thread Support off.', '2. Export Project as index.html into an empty folder, then zip what is inside it (index.html must be at the top of the zip).', '3. Press Publish, then Upload game, and pick the zip. A moderator looks at it before other people can play it; until then only you see it.', 'Or: host the export on your own GitHub Pages site and put its address (https://yourname.github.io/yourgame/) in the editor, then press Restart.'],
+            unity: ['This program shows a game made in Unity.', 'Easiest: 1. In Unity: File > Build Profiles > Web, and build into an empty folder (Gzip, Brotli or no compression all work).', '2. Zip what is inside the folder (index.html, Build, TemplateData: index.html must be at the top of the zip).', '3. Press Publish, then Upload game, and pick the zip. A moderator looks at it before other people can play it; until then only you see it.', 'Or: host the build on your own GitHub Pages site (Compression Format: Disabled) and put its address (https://yourname.github.io/yourgame/) in the editor, then press Restart.']
+
         };
         function pagesAddress(s) {
             s = String(s || '').trim();
@@ -1096,6 +1097,18 @@
             consoleBox.innerHTML = '';
             lines = 0;
             nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            // an uploaded build comes first (the address is the other way): the public link once a moderator said yes, the maker's private one till then
+            var bd = on.build && on.build();
+            // (an uploaded game's own server answer carries a "sandbox" header with no allow-same-origin: that, not this list, is what decides: the game gets no origin, no storage, and can't touch Code Lab. The list is only here because some browsers won't load a frame whose own list leaves it out.)
+            if (bd && (bd.approved ? bd.url : bd.preview)) {
+                var bf = frame = el('iframe', { sandbox: 'allow-scripts allow-same-origin allow-pointer-lock', allow: 'fullscreen; gamepad; autoplay', title: 'The game', referrerpolicy: 'no-referrer' });
+                bf.sent = true; bf.at = Date.now(); bf.files = {}; bf.src = S.api + '/api' + (bd.approved ? bd.url : bd.preview);
+                holder.appendChild(bf);
+                if (!bd.approved) log('Only you can play this until a moderator looks at it.', 'warn');
+                if (on.frame) on.frame(bf);
+                return;
+            }
+            if (bd) { note(['This game is waiting for a moderator.', 'They look at each new game before other people can play it.']); return; }
             var raw = String(files.web || '').trim(), url = pagesAddress(raw);
             if (!raw) { note(GUIDE[format]); return; }
             if (!url) { note(['That isn’t a GitHub Pages address.', 'It has to look like https://yourname.github.io/yourgame/ (https, and no port, ? or #).'], 'bad'); return; }
@@ -1355,7 +1368,7 @@
             ['Why is my program a different size?', ['A ProcessingJS program can be any size from 100 to 1000 pixels wide and high: add ?width=600&height=400 to its address, or use the size box in the editor. A p5.js program starts at the size of its window (createCanvas(windowWidth, windowHeight)).']],
             ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). It can draw with pygame too: start with import pygame, make a window with pygame.display.set_mode((400, 400)), and the picture shows above the printed text (the first run downloads a bit more). Click the picture to use the keyboard. Files aren\'t there yet. Pick Python in New program.']],
             ['What about Lua, C++ and C#?', ['They run in your browser too, and print text: Lua 5.4 (print, tables, functions), C++ compiled by Clang 22 with the whole standard library (cout, vector, map, algorithm...), and C# on Mono with the Roslyn compiler. Press Restart to run. What the program reads (io.read, cin, Console.ReadLine) comes from the Input box above the output, one line each. The first time takes a download (Lua about 1 MB, C# about 25 MB, C++ about 30 MB), then it is quick; if a program never ends, Restart throws it away. The C# is an older one, so very new features may not compile, and it needs a static Main method. There is no drawing, files or network. Pick one in New program.']],
-            ['Can I use Godot or Unity?', ['Yes, as a web export: you build your game for the web, put it on your own GitHub Pages site, and a Code Lab program shows it. Pick Godot or Unity in New program, and the program tells you the steps. Godot has to be 4.3 or newer with threads off; Unity needs Compression Format set to Disabled. A moderator looks at the address before other people can play it. Code Lab doesn’t store the game itself (it is yours, on your site), so it’s as fast and as big as GitHub Pages allows, and it has no Code Lab scores or saving.']]
+            ['Can I use Godot or Unity?', ['Yes, as a web export. Export your game for the web (Godot 4.3 or newer with Thread Support off; Unity: Build Profiles > Web), zip what is in the export folder (index.html at the top), pick Godot or Unity in New program, Publish, then press Upload game. Up to 80 MB zipped. You can instead host it on your own GitHub Pages site and put its address in the program. A moderator looks at each new game before other people can play it. The game runs in a box of its own with no access to your account or to other sites, and it can’t save to the browser. There is no documentation for these two: they show a finished game.']]
         ]],
         ['KACL and other places', [
             ['What is KACL (CloverCode), and how is it different?', ['KACL, now called CloverCode, is another community project that grew up around the same time, made by someone else (Arrow) and a different team. We are going separate ways: it has its own accounts, its own servers, its own rules and its own programs, and so do we. Your account and programs on one do not move to the other.', 'It is fine to use both, and we wish them well. We would rather make Code Lab the best it can be than argue about who is better.']],
@@ -2192,7 +2205,8 @@
             frame: function () { fit(); },
             storeKey: function () { return p ? p.id : 'new-' + format; },
             // (a game's address that nobody has checked yet runs for the people who made the program only)
-            canTry: function () { return !p || !!(p.mine || p.collab); }
+            canTry: function () { return !p || !!(p.mine || p.collab); },
+            build: function () { return p && p.build ? p.build : null; }
         });
         function run() {
             if (!problems.length) guy.hide();
@@ -2441,6 +2455,7 @@
                     toolbar.appendChild(save);
                 }
             }
+            if (EMBED[format] && mine) toolbar.appendChild(btn(p.build ? 'Replace game' : 'Upload game', '', uploadGame, 'upload'));
             var right = el('div', { 'class': 'cl-tools-r' });
             if (p) right.appendChild(mine ? el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)])
                 : el('button', { type: 'button', 'class': 'cl-votes' + (p.voted ? ' on' : ''), title: p.voted ? 'Take your vote back' : 'Vote for this program', 'aria-pressed': String(!!p.voted), onclick: doVote }, [svg('up'), String(p.votes)]));
@@ -2448,6 +2463,41 @@
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
             right.appendChild(gear);
             toolbar.appendChild(right);
+        }
+        // [2026-12-21] Godot and Unity: the web export, zipped, sent to Code Lab (kept in files; a moderator says yes before others can play it)
+        function uploadGame() {
+            dialog(p && p.build ? 'Replace the game' : 'Upload the game', function (box, close) {
+                var b = p.build;
+                box.appendChild(el('p', { 'class': 'cl-note', text: 'A .zip of your game’s web export, with index.html at the top (a folder around everything is fine). Up to 80 MB zipped and 250 MB unpacked. It can hold .html, .js, .wasm, .pck, .data, pictures, sounds and fonts (Unity’s .unityweb, .gz and .br files too). It runs in a box of its own: it can’t reach your account, Code Lab or other sites, so it can load only what is in the zip.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'godot' ? 'Godot: export with Project > Export > Web (4.3 or newer, Thread Support off). Saving to the browser’s storage isn’t available.' : 'Unity: File > Build Profiles > Web. Anything saved to the browser (PlayerPrefs, caches) isn’t kept.' }));
+                if (b) box.appendChild(el('p', { 'class': 'cl-note', text: 'Now: ' + b.n + ' files, ' + (b.size / 1048576).toFixed(1) + ' MB, ' + (b.approved ? 'approved: everyone can play it.' : 'waiting for a moderator (only you can play it).') }));
+                var err = el('p', { 'class': 'cl-err', role: 'alert' });
+                var bar = el('div', { 'class': 'cl-bar', hidden: true }, [el('i')]);
+                var file = el('input', { type: 'file', accept: '.zip,application/zip' });
+                var go = btn('Upload', 'go', function () {
+                    err.textContent = '';
+                    var f = file.files && file.files[0];
+                    if (!f) { err.textContent = 'Pick the .zip first.'; return; }
+                    if (f.size > 80 * 1048576) { err.textContent = 'That zip is ' + (f.size / 1048576).toFixed(0) + ' MB. The most is 80 MB.'; return; }
+                    go.disabled = true; file.disabled = true; bar.hidden = false;
+                    var label = go.lastChild; label.textContent = 'Sending…';
+                    S.upload('/lab/build?id=' + encodeURIComponent(p.id), f, function (x) { bar.firstChild.style.width = Math.round(x * 100) + '%'; label.textContent = x >= 1 ? 'Unpacking…' : 'Sending ' + Math.round(x * 100) + '%'; }, 'application/zip').then(function (j) {
+                        close();
+                        p.build = j.program.build;
+                        toast(p.build.approved ? 'The game is up.' : 'The game is up. A moderator looks at it before others can play it.');
+                        run();
+                        drawActions();
+                    }, function (e) { go.disabled = false; file.disabled = false; bar.hidden = true; label.textContent = 'Upload'; err.textContent = errText(e); });
+                }, 'upload');
+                box.appendChild(el('div', { 'class': 'cl-row' }, [file]));
+                box.appendChild(bar);
+                box.appendChild(err);
+                var row = el('div', { 'class': 'cl-row' }, [go, btn('Cancel', '', close)]);
+                if (b) row.appendChild(btn('Take the game away', 'bad', function () {
+                    S.call('/lab/build/remove', { id: p.id }).then(function (j) { close(); p.build = undefined; toast('The game is taken away.'); run(); drawActions(); }, function (e) { err.textContent = errText(e); });
+                }));
+                box.appendChild(row);
+            });
         }
         drawActions();
         // the settings: run as I type, the canvas (ProcessingJS), the code's size, and the
@@ -2552,7 +2602,7 @@
             }
             if (!p) {
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'Error Guy checks your code as you type, and the program waits until he’s happy. To turn him off, put //ignore errors at the top of the code. Loops that run over 2.5 seconds get stopped; to allow them, put //forever loops at the top.' }));
-                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : EMBED[format] ? FMT[format] + ' games run from the maker’s own GitHub Pages site (an export of the game for the web), shown here in a frame of its own. Put the address of the exported game in the editor (like https://yourname.github.io/yourgame/) and press Restart. A moderator looks at each new address before other people can play it; until then only you see it. The game is yours: Code Lab only shows it, and it can’t see anything of Code Lab or your account. Report a game that breaks the rules like any program.' : format === 'cs' ? 'C# in your browser (Mono and the Roslyn compiler). The first run downloads about 25 MB. It needs a static Main method (as in the starting code); it is an older C# than the newest, so very new features may not compile. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). There is no drawing or files yet.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : EMBED[format] ? FMT[format] + ' games are a web export of your game. Publish the program, then press Upload game and send a .zip of the export (index.html at its top), or host it on your own GitHub Pages site and put its address in the editor. It runs in a box of its own: it can’t see anything of Code Lab or your account, and can’t load anything from other sites. A moderator looks at each new game before other people can play it; until then only you can. Report a game that breaks the rules like any program.' : format === 'cs' ? 'C# in your browser (Mono and the Roslyn compiler). The first run downloads about 25 MB. It needs a static Main method (as in the starting code); it is an older C# than the newest, so very new features may not compile. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). There is no drawing or files yet.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));

@@ -1082,6 +1082,26 @@
         player: player,
         on: function (fn) { listeners.push(fn); },
         call: call,
+        // [2026-12-21] a file sent as it is (Code Lab's game builds), with progress: upload('/lab/build?id=..', blob, function (0..1) {})
+        upload: function (path, blob, onProgress, type) {
+            return new Promise(function (ok, no) {
+                var x = new XMLHttpRequest(), key = store.get(KEY), dev = device();
+                x.open('POST', API + '/api' + path);
+                x.setRequestHeader('Content-Type', type || 'application/octet-stream');
+                if (key) x.setRequestHeader('X-DK-Key', key);
+                if (dev) x.setRequestHeader('X-DK-Dev', dev);
+                x.responseType = 'text';
+                x.timeout = 10 * 60 * 1000;
+                if (x.upload && onProgress) x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+                x.onload = function () {
+                    var j = {}; try { j = JSON.parse(x.responseText || '{}'); } catch (e) {}
+                    if (j && j.ban) keepBan(j.ban);
+                    if (x.status >= 200 && x.status < 300) ok(j); else no({ code: x.status, error: j.error || 'The scores server said ' + x.status + '.', data: j });
+                };
+                x.onerror = x.ontimeout = function () { no({ code: 0, error: "Can't reach the scores server (offline?)." }); };
+                x.send(blob);
+            });
+        },
         refresh: refresh,
         ban: banNow, // [2026-12-15] { name, until, msgs } or null
         banBox: banBox,
