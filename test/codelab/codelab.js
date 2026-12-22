@@ -1276,13 +1276,16 @@
     // ---- [2026-12-18] documentation, from the server: a list of entries (a function or an idea),
     // blank until someone's program is approved as its docs. Pages: ?docs=1 (the list), ?doc=ID
     // (an entry: its docs, how to write them), and ?new=pjs&doc=ID (the editor, with the template) ----
-    var LIBNAME = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML and CSS', py: 'Python' };
+    var LIBNAME = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML and CSS', py: 'Python', lua: 'Lua', cpp: 'C++', cs: 'C#' };
     // what the editor starts with for an entry (title, description with the parameters, commented examples)
     function docTemplate(e) {
         var n = e.name, jsCall = /^[A-Za-z_$][\w$]*$/.test(n) ? n : 'name';
         var files;
         if (e.lib === 'pjs') files = { js: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   ' + jsCall + '(a, b);\n//   ' + jsCall + '(a, b, c);\n\nbackground(255, 255, 255);\n\n// Your demo goes here: show ' + n + ' working, with a comment on each line.\n' };
         else if (e.lib === 'py') files = { py: '# Documentation: ' + n + '\n# ' + (e.about || 'Say in one line what it does.') + '\n#\n# Usage examples (take away the # to try one):\n#   (an example here)\n\n# Your demo goes here: show ' + n + ' working, with a comment on each part.\nprint("Hello from the documentation for ' + n.replace(/["\\]/g, '') + '")\n' };
+        else if (e.lib === 'lua') files = { lua: '-- Documentation: ' + n + '\n-- ' + (e.about || 'Say in one line what it does.') + '\n--\n-- Usage examples (take away the -- to try one):\n--   (an example here)\n\n-- Your demo goes here: show ' + n + ' working, with a comment on each part.\nprint("Hello from the documentation for ' + n.replace(/["\\]/g, '') + '")\n' };
+        else if (e.lib === 'cpp') files = { cpp: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   (an example here)\n\n#include <iostream>\n\nint main() {\n    // Your demo goes here: show ' + n.replace(/[\r\n]/g, ' ') + ' working, with a comment on each part.\n    std::cout << "Hello from the documentation" << std::endl;\n    return 0;\n}\n' };
+        else if (e.lib === 'cs') files = { cs: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   (an example here)\n\nusing System;\n\npublic class Program\n{\n    public static void Main()\n    {\n        // Your demo goes here: show ' + n.replace(/[\r\n]/g, ' ') + ' working, with a comment on each part.\n        Console.WriteLine("Hello from the documentation");\n    }\n}\n' };
         else if (e.lib === 'p5') files = { js: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   ' + jsCall + '(a, b);\n//   ' + jsCall + '(a, b, c);\n\nfunction setup() {\n  createCanvas(windowWidth, windowHeight);\n}\n\nfunction windowResized() {\n  resizeCanvas(windowWidth, windowHeight);\n}\n\nfunction draw() {\n  background(240);\n  // Your demo goes here: show ' + n + ' working, with a comment on each line.\n}\n' };
         else files = { html: '<!DOCTYPE html>\n<html>\n<head>\n    <meta charset="utf-8">\n    <title>Documentation: ' + n.replace(/[<>&]/g, '') + '</title>\n</head>\n<body>\n    <!-- Usage example: show ' + n.replace(/[<>&-]/g, '') + ' working here, with a comment on each part. -->\n</body>\n</html>\n', css: '/* Documentation: ' + n.replace(/\*\//g, '') + '\n   ' + (e.about || 'Say in one line what it does.').replace(/\*\//g, '') + '\n   Usage examples: write them as comments, then a demo below. */\n', js: '// (optional) code for your demo\n' };
         return {
@@ -1325,8 +1328,6 @@
     }
     // the Documentation tab under a program: that language's entries (docs.txt if the server can't be reached)
     function docs(box, format) {
-        // ([2026-12-21] Lua, C++ and C# have no documentation list yet)
-        if (!LIBNAME[format]) { box.appendChild(el('h2', { text: FMT[format] + ' documentation' })); box.appendChild(el('p', { 'class': 'cl-empty', text: 'Documentation for ' + FMT[format] + ' is coming soon.' })); return; }
         box.appendChild(el('h2', { text: LIBNAME[format] + ' documentation' }));
         var wrap = el('div', {}, [el('p', { 'class': 'cl-wait', text: 'Loading…' })]);
         box.appendChild(wrap);
@@ -2526,7 +2527,8 @@
             var list = [['about', 'About']];
             if (isSubpage()) list.push(['updates', 'Updates (' + subInfo.s.posts.length + ')']);
             else if (tab === 'updates') tab = 'about';
-            list.push(['docs', 'Documentation'], ['rules', 'Guidelines']);
+            if (!EMBED[format]) list.push(['docs', 'Documentation']); // (a Godot or Unity program shows a finished game: nothing to document)
+            list.push(['rules', 'Guidelines']);
             if (p) list.push(['spin', 'Spin-offs (' + p.spinoffs + ')']);
             below.appendChild(el('div', { 'class': 'cl-tabs cl-ptabs', role: 'tablist' }, list.map(function (t) {
                 return el('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), 'class': 'cl-tab' + (tab === t[0] ? ' on' : ''), text: t[1], onclick: function () { tab = t[0]; drawBelow(); } });
