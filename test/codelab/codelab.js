@@ -18,9 +18,15 @@
     var root = document.getElementById('cl');
     var page = document.querySelector('.cl-page');
     var ACE = 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/';
-    var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python' };
-    var FILES = { pjs: ['js'], p5: ['js'], html: ['html', 'css', 'js'], py: ['py'] };
-    var FILE_NAMES = { html: 'index.html', css: 'style.css', js: 'script.js', py: 'main.py' };
+    var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python', lua: 'Lua', cpp: 'C++', cs: 'C#', godot: 'Godot', unity: 'Unity' };
+    // [2026-12-21] Godot and Unity programs are a web export on the maker's own GitHub Pages: the one file, "web", is its address
+    var EMBED = { godot: 1, unity: 1 };
+    // the languages that print text and take no live edits (Python, Lua, C++, C#): one file, a Restart to run it
+    var SINGLE = { py: 1, lua: 1, cpp: 1, cs: 1, godot: 1, unity: 1 };
+    // (Lua, C++ and C# run in runner-text.html, on engines from jsDelivr)
+    var TEXTRUN = { lua: 1, cpp: 1, cs: 1 };
+    var FILES = { pjs: ['js'], p5: ['js'], html: ['html', 'css', 'js'], py: ['py'], lua: ['lua'], cpp: ['cpp'], cs: ['cs'], godot: ['web'], unity: ['web'] };
+    var FILE_NAMES = { html: 'index.html', css: 'style.css', js: 'script.js', py: 'main.py', lua: 'main.lua', cpp: 'main.cpp', cs: 'Program.cs', web: 'game address' };
     var MAX = 1024 * 1024;
     var config = { reasons: {}, titleMax: 80, descMax: 2000, commentMax: 1000 };
     var leave = null; // (the open program: what to do before leaving it)
@@ -561,7 +567,7 @@
     // [2026-12-21] a program's #tags (from its description): each one opens the programs that have it
     function tagRow(tags) { return el('div', { 'class': 'cl-hashes' }, tags.map(function (t) { return link('?tag=' + encodeURIComponent(t), '#' + t, 'cl-hash'); })); }
     // the languages to show in the lists, as chosen before ('' = all of them)
-    var LANGS = ['pjs', 'p5', 'html', 'py'];
+    var LANGS = ['pjs', 'p5', 'html', 'py', 'lua', 'cpp', 'cs', 'godot', 'unity'];
     function langsKept() { try { return cleanLangs(localStorage.getItem('dkcl-langs') || ''); } catch (e) { return ''; } }
     function cleanLangs(s) { var on = String(s).split(',').filter(function (f) { return LANGS.indexOf(f) >= 0; }); return on.length && on.length < LANGS.length ? on.join(',') : ''; }
     // a list of programs: path gives the address for a page. [2026-12-17] The next page loads by
@@ -608,7 +614,12 @@
         ['pjs', 'ProcessingJS', 'Drawing and animation, as on Khan Academy: draw = function() { ... }'],
         ['p5', 'p5.js', 'The Processing Foundation’s JavaScript library: setup() and draw()'],
         ['html', 'HTML', 'A web page: HTML, CSS and JavaScript'],
-        ['py', 'Python', 'Basic Python: print, input(), loops and functions, run in your browser']
+        ['py', 'Python', 'Basic Python: print, input(), loops and functions, run in your browser'],
+        ['lua', 'Lua', 'The small scripting language games use: print, tables and functions (Lua 5.4)'],
+        ['cpp', 'C++', 'Real C++ (Clang): the standard library, cin and cout. Loads about 30 MB the first time'],
+        ['cs', 'C#', 'Console programs: Console.WriteLine, LINQ, classes. Loads about 25 MB the first time (an older C#)'],
+        ['godot', 'Godot', 'A game made in the Godot engine (4.3 or newer), shown from your GitHub Pages site'],
+        ['unity', 'Unity', 'A game made in Unity (Web build), shown from your GitHub Pages site']
     ];
     function newProgram() {
         dialog('New program', function (box, close) {
@@ -847,7 +858,7 @@
         return out.sort(function (a, b) { return a.line - b.line; });
     }
     function lint(files, fmt) {
-        if (fmt === 'py') return Promise.resolve([]); // (Python's own mistakes show when it runs)
+        if (SINGLE[fmt]) return Promise.resolve([]); // (Python's, Lua's, C++'s and C#'s own mistakes show when it runs)
         return loadHint().then(function () {
             var out = fmt === 'html' ? lintHtml(files.html || '').concat(lintCss(files.css || ''), lintJs(files.js || '', 'html', 'js', /<script[^>]*\ssrc\s*=/i.test(files.html || ''))) : lintJs(files.js || '', fmt, 'js');
             return out.slice(0, 100);
@@ -919,7 +930,35 @@
         }).catch(function (e) { pgFile = null; throw e; });
         return pgFile.then(function (w) { return { base: base.base, names: base.names.concat(w.name), bufs: base.bufs.concat(w.buf) }; }, function () { return base; });
     }
+    // [2026-12-21] Lua, C++ and C#: runner-text.html, and the engine's files (fetched here, so the browser's cache works, and kept for every run).
+    // Each is pinned to one version on jsDelivr; runner-text.html only takes files from these addresses.
+    var ENG = {
+        lua: { root: 'https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/', files: ['index.js', 'glue.wasm'] },
+        cpp: { root: 'https://cdn.jsdelivr.net/npm/@live-codes/clang-wasm@0.3.0/', files: ['dist/clang-wasm.global.js', 'assets/runtime-manifest.v1.json', 'assets/bin/memfs.wasm.gz', 'assets/bin/clang.wasm.gz', 'assets/bin/lld.wasm.gz', 'assets/bin/sysroot.tar.gz'] },
+        cs: { root: 'https://cdn.jsdelivr.net/npm/csharp-wasm-runner@0.0.3-a/runtime/', files: ['mono-config.js', 'dotnet.js', 'dotnet.wasm'] }
+    };
+    var engKept = {}, runnerText = null;
+    function engineFiles(lang) {
+        if (!engKept[lang]) {
+            var e = ENG[lang], names = Promise.resolve(e.files);
+            // (C#: the list of its .NET files is in its own mono-config.js)
+            if (lang === 'cs') names = fetch(e.root + 'mono-config.js').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
+                return e.files.concat((t.match(/"[^"\/]+\.dll"/g) || []).map(function (x) { return 'managed/' + x.slice(1, -1); }));
+            });
+            engKept[lang] = names.then(function (list) {
+                return Promise.all(list.map(function (n) { return fetch(e.root + n).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }); })).then(function (bufs) {
+                    return { urls: list.map(function (n) { return e.root + n; }), bufs: bufs };
+                });
+            }).catch(function (x) { engKept[lang] = null; throw x; });
+        }
+        return engKept[lang];
+    }
     function getRunner(fmt) {
+        if (TEXTRUN[fmt]) {
+            engineFiles(fmt).catch(function () {});   // (start fetching the engine now)
+            if (!runnerText) runnerText = fetch(CL + 'runner-text.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).catch(function () { runnerText = null; throw { error: 'The ' + FMT[fmt] + ' runner couldn’t load (offline?).' }; });
+            return runnerText;
+        }
         if (fmt === 'py') {
             pyodideFiles().catch(function () {});   // (start fetching Python's files now)
             if (!runnerPy) runnerPy = fetch(CL + 'runner-py.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).catch(function () { runnerPy = null; throw { error: 'The Python runner couldn’t load (offline?).' }; });
@@ -1007,12 +1046,14 @@
             if (!d || typeof d !== 'object') return;
             if (d.type === 'ready' && !frame.sent) {
                 frame.sent = true;
-                var go = function (py) {
+                var go = function (py, eng) {
                     if (!frame || !frame.contentWindow) return;
-                    frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: format, files: frame.files, canvas: frame.canvas, allow: frame.okAssets || [], store: on.storeKey ? storeGet(on.storeKey()) : {}, py: py || null }, '*');
+                    frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: format, files: frame.files, canvas: frame.canvas, allow: frame.okAssets || [], store: on.storeKey ? storeGet(on.storeKey()) : {}, py: py || null, eng: eng || null }, '*');
                 };
                 // Python: Pyodide's files come from here, kept in memory, so a run doesn't download them again (the sandboxed frame has no cache of its own)
-                if (format === 'py') pyodideFiles().then(function (f) { return frame && frame.pg ? pygameFiles(f) : f; }).then(go, function () { go(null); }); else go(null);
+                if (format === 'py') pyodideFiles().then(function (f) { return frame && frame.pg ? pygameFiles(f) : f; }).then(go, function () { go(null); });
+                else if (TEXTRUN[format]) engineFiles(format).then(function (f) { go(null, f); }, function () { go(null, null); });
+                else go(null);
                 return;
             }
             if (d.nonce !== nonce) return;
@@ -1031,11 +1072,50 @@
         }
         window.addEventListener('message', onMsg);
         window.addEventListener('pagehide', storeFlush);
+        // [2026-12-21] Godot and Unity: the maker's exported game, a page on their own GitHub Pages, in a frame of its own
+        // (another site: it can't reach Code Lab's page or storage; it can't open pages or send us messages we'd believe, because it doesn't know the run's nonce)
+        var GUIDE = {
+            godot: ['This program shows a game made in Godot, from your own GitHub Pages site.', '1. In Godot (4.3 or newer): Project > Export > Add > Web. Leave Thread Support off (GitHub Pages can’t send what it needs).', '2. Export Project as index.html into an empty folder.', '3. Put everything in that folder in a GitHub repository, then turn on Settings > Pages (deploy from a branch).', '4. Put its address (like https://yourname.github.io/yourgame/) in the editor, and press Restart.', 'A moderator looks at each new address before other people can play it. Until then only you see it.'],
+            unity: ['This program shows a game made in Unity, from your own GitHub Pages site.', '1. In Unity: File > Build Profiles > Web. In Player Settings > Publishing, set Compression Format to Disabled (GitHub Pages can’t send what the other kinds need).', '2. Build into an empty folder.', '3. Put everything in that folder (index.html, Build, TemplateData) in a GitHub repository, then turn on Settings > Pages (deploy from a branch).', '4. Put its address (like https://yourname.github.io/yourgame/) in the editor, and press Restart.', 'A moderator looks at each new address before other people can play it. Until then only you see it.']
+        };
+        function pagesAddress(s) {
+            s = String(s || '').trim();
+            var u; try { u = new URL(s); } catch (e) { return ''; }
+            if (u.protocol !== 'https:' || u.username || u.password || u.port || !/^[a-z0-9][a-z0-9-]*\.github\.io$/.test(u.hostname) || /[\s"'<>`\\;,|]/.test(s)) return '';
+            return u.origin + u.pathname;
+        }
+        // (words in the picture's own place, since there's no game to show yet)
+        function note(lines, cls) {
+            var d = el('div', { 'class': 'cl-embednote' }, lines.map(function (t, i) { return el('p', { 'class': (i === 0 ? 'cl-embedhead' : '') + (cls ? ' ' + cls : ''), text: t }); }));
+            holder.appendChild(d);
+            if (on.frame) on.frame(d);
+        }
+        function embed(files, canvas) {
+            if (frame) { frame.remove(); frame = null; }
+            [].slice.call(holder.querySelectorAll('.cl-embednote')).forEach(function (n) { n.remove(); });
+            consoleBox.innerHTML = '';
+            lines = 0;
+            nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            var raw = String(files.web || '').trim(), url = pagesAddress(raw);
+            if (!raw) { note(GUIDE[format]); return; }
+            if (!url) { note(['That isn’t a GitHub Pages address.', 'It has to look like https://yourname.github.io/yourgame/ (https, and no port, ? or #).'], 'bad'); return; }
+            assetsAt = 0;
+            loadAssets().then(function (ok) {
+                var good = ok.some(function (a) { return a.k === 'game' && a.u === url; });
+                if (!good && !(on.canTry && on.canTry())) { note(['This game is waiting for a moderator.', 'They look at each new address before other people can play it.']); return; }
+                if (!good) log('Only you can see it until a moderator looks at this address. (Press Publish, and they’re told.)', 'warn');
+                var f = frame = el('iframe', { sandbox: 'allow-scripts allow-same-origin allow-pointer-lock', allow: 'fullscreen; gamepad; autoplay', allowfullscreen: 'true', title: 'The game', referrerpolicy: 'no-referrer' });
+                f.sent = true; f.at = Date.now(); f.files = {}; f.src = url;
+                holder.appendChild(f);
+                if (on.frame) on.frame(f);
+            });
+        }
         return {
             run: function (files, canvas) {
                 storeFlush();
+                if (EMBED[format]) { embed(files, canvas); return; }
                 // [2026-12-20] Python: Restart goes to the same page (Python stays loaded there, a spare is ready), not a new one
-                if (format === 'py' && frame && frame.sent && frame.contentWindow && frame.isConnected && !frame.pg && !usesPygame(files)) {
+                if ((TEXTRUN[format] || format === 'py') && frame && frame.sent && frame.contentWindow && frame.isConnected && !frame.pg && !usesPygame(files)) {
                     consoleBox.innerHTML = '';
                     lines = 0;
                     nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -1073,6 +1153,7 @@
             },
             // an edit, into the running program (live editing): false if there's nothing running
             update: function (files) {
+                if (EMBED[format]) return false;
                 if (!frame || !frame.sent || !frame.contentWindow) return false;
                 frame.files = JSON.parse(JSON.stringify(files));
                 frame.contentWindow.postMessage({ type: 'update', nonce: nonce, files: frame.files }, '*');
@@ -1080,6 +1161,7 @@
             },
             // [2026-12-17] the program's thumbnail as it is now ('' if there's none)
             shot: function () {
+                if (EMBED[format]) return Promise.resolve('');
                 if (!frame || !frame.sent || !frame.contentWindow) return Promise.resolve('');
                 return new Promise(function (ok) {
                     var t = setTimeout(function () { shotWait = null; ok(''); }, 1500);
@@ -1102,6 +1184,11 @@
         }
     };
     START.py = { py: '# Python in Code Lab. Press Restart to run it.\n# print() shows its text in the box above, and input() asks for an answer there.\n\nname = input("What is your name? ")\nprint("Hello,", name)\n\nfor i in range(1, 6):\n    print(i, "squared is", i * i)\n\ntotal = sum(i * i for i in range(1, 6))\nprint("Together:", total)\n' };
+    START.lua = { lua: '-- Lua in Code Lab. Press Restart to run it.\n-- print() shows its text in the box above. io.read() reads the Input box.\n\nlocal name = "world"\nprint("Hello, " .. name .. "!")\n\nlocal total = 0\nfor i = 1, 5 do\n    print(i .. " squared is " .. i * i)\n    total = total + i * i\nend\nprint("Together: " .. total)\n\nlocal function fact(n)\n    if n <= 1 then return 1 end\n    return n * fact(n - 1)\nend\nprint("5! = " .. fact(5))\n' };
+    START.cpp = { cpp: '// C++ in Code Lab (Clang 22). Press Restart to run it.\n// cout shows its text in the box above. cin reads the Input box.\n#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> numbers = {5, 3, 8, 1, 9, 2};\n    sort(numbers.begin(), numbers.end());\n    cout << "Sorted:";\n    for (int n : numbers) cout << " " << n;\n    cout << endl;\n\n    string name = "world";\n    cout << "Hello, " << name << "!" << endl;\n    return 0;\n}\n' };
+    START.cs = { cs: '// C# in Code Lab (Mono and Roslyn, an older C#). Press Restart to run it.\n// Console.WriteLine shows its text in the box above. Console.ReadLine reads the Input box.\nusing System;\nusing System.Linq;\n\npublic class Program\n{\n    public static void Main()\n    {\n        var squares = Enumerable.Range(1, 5).Select(n => n * n);\n        Console.WriteLine("Squares: " + string.Join(", ", squares));\n\n        string name = "world";\n        Console.WriteLine($"Hello, {name}!");\n    }\n}\n' };
+    START.godot = { web: '' };
+    START.unity = { web: '' };
     var DRAFT = function (fmt) { return 'dk-codelab-draft-' + fmt; };
     function draft(fmt) { try { var d = JSON.parse(localStorage.getItem(DRAFT(fmt))); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
     var SIZES = [400, 500, 600]; // (the usual ones; any whole number from 100 to 1000 works)
@@ -1238,6 +1325,8 @@
     }
     // the Documentation tab under a program: that language's entries (docs.txt if the server can't be reached)
     function docs(box, format) {
+        // ([2026-12-21] Lua, C++ and C# have no documentation list yet)
+        if (!LIBNAME[format]) { box.appendChild(el('h2', { text: FMT[format] + ' documentation' })); box.appendChild(el('p', { 'class': 'cl-empty', text: 'Documentation for ' + FMT[format] + ' is coming soon.' })); return; }
         box.appendChild(el('h2', { text: LIBNAME[format] + ' documentation' }));
         var wrap = el('div', {}, [el('p', { 'class': 'cl-wait', text: 'Loading…' })]);
         box.appendChild(wrap);
@@ -1263,7 +1352,9 @@
             ['Can I bring my Khan Academy programs?', ['Yes. Open one on Khan Academy, copy its code, make a new program here in the same language and paste it in. Plain drawing and logic code usually works as it is. Pictures and sounds that Khan Academy gives you built in (getImage and getSound) come from Code Lab\u2019s own library here, so a few names may need changing. The editor has a picker to help.', 'Please only post programs that are yours, or that you have permission to share, and say so in the top comments if you built on someone else\u2019s work.']],
             ['What is different from Khan Academy?', ['Programs are shared under the MIT license, so anyone can learn from and build on them (with credit). Beyond that:', '\u2022 Subpages: a page for your own news, with Subscribe and Updates, so followers hear when you post something new.', '\u2022 Contests anyone can propose; a moderator checks each one before it opens.', '\u2022 Documentation written by the community, each entry a working program.', '\u2022 Edit a program together with friends, live.', '\u2022 Error Guy, a helper in the editor that explains mistakes in plain words.', '\u2022 Lists never run out: keep scrolling.', '\u2022 Short addresses like /codelab/program/ID, /codelab/subpage/NAME and /codelab/contest/ID.']],
             ['Why is my program a different size?', ['A ProcessingJS program can be any size from 100 to 1000 pixels wide and high: add ?width=600&height=400 to its address, or use the size box in the editor. A p5.js program starts at the size of its window (createCanvas(windowWidth, windowHeight)).']],
-            ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). It can draw with pygame too: start with import pygame, make a window with pygame.display.set_mode((400, 400)), and the picture shows above the printed text (the first run downloads a bit more). Click the picture to use the keyboard. Files aren\'t there yet. Pick Python in New program.']]
+            ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). It can draw with pygame too: start with import pygame, make a window with pygame.display.set_mode((400, 400)), and the picture shows above the printed text (the first run downloads a bit more). Click the picture to use the keyboard. Files aren\'t there yet. Pick Python in New program.']],
+            ['What about Lua, C++ and C#?', ['They run in your browser too, and print text: Lua 5.4 (print, tables, functions), C++ compiled by Clang 22 with the whole standard library (cout, vector, map, algorithm...), and C# on Mono with the Roslyn compiler. Press Restart to run. What the program reads (io.read, cin, Console.ReadLine) comes from the Input box above the output, one line each. The first time takes a download (Lua about 1 MB, C# about 25 MB, C++ about 30 MB), then it is quick; if a program never ends, Restart throws it away. The C# is an older one, so very new features may not compile, and it needs a static Main method. There is no drawing, files or network. Pick one in New program.']],
+            ['Can I use Godot or Unity?', ['Yes, as a web export: you build your game for the web, put it on your own GitHub Pages site, and a Code Lab program shows it. Pick Godot or Unity in New program, and the program tells you the steps. Godot has to be 4.3 or newer with threads off; Unity needs Compression Format set to Disabled. A moderator looks at the address before other people can play it. Code Lab doesn’t store the game itself (it is yours, on your site), so it’s as fast and as big as GitHub Pages allows, and it has no Code Lab scores or saving.']]
         ]],
         ['KACL and other places', [
             ['What is KACL (CloverCode), and how is it different?', ['KACL, now called CloverCode, is another community project that grew up around the same time, made by someone else (Arrow) and a different team. We are going separate ways: it has its own accounts, its own servers, its own rules and its own programs, and so do we. Your account and programs on one do not move to the other.', 'It is fine to use both, and we wish them well. We would rather make Code Lab the best it can be than argue about who is better.']],
@@ -2094,11 +2185,13 @@
             // (a mistake while it runs: Error Guy says it too, unless he has something already)
             error: function (d) {
                 if (flags.ignore || problems.length) return;
-                guy.show([{ file: format === 'py' ? 'py' : format === 'html' ? (d.file === 'html' ? 'html' : 'js') : 'js', line: d.line, text: 'Something went wrong while it ran: ' + String(d.message || 'an error') }]);
+                guy.show([{ file: SINGLE[format] ? FILES[format][0] : format === 'html' ? (d.file === 'html' ? 'html' : 'js') : 'js', line: d.line, text: 'Something went wrong while it ran: ' + String(d.message || 'an error') }]);
             },
             live: function (result) { if (result === 'swapped' && !problems.length) guy.hide(); },
             frame: function () { fit(); },
-            storeKey: function () { return p ? p.id : 'new-' + format; }
+            storeKey: function () { return p ? p.id : 'new-' + format; },
+            // (a game's address that nobody has checked yet runs for the people who made the program only)
+            canTry: function () { return !p || !!(p.mine || p.collab); }
         });
         function run() {
             if (!problems.length) guy.hide();
@@ -2129,7 +2222,7 @@
         function afterEdit() {
             check().then(function (list) {
                 if (list === null || list.length || !auto.checked) return;
-                if (format === 'py') return; // (Python runs when Restart is pressed: loading it takes a moment)
+                if (SINGLE[format]) return; // (Python, Lua, C++ and C# run when Restart is pressed: loading them takes a moment)
                 if (format === 'html' || !R.update(files)) run();
             });
         }
@@ -2185,7 +2278,7 @@
             if (!edBox.isConnected) return;
             editor = ace.edit(edBox, { theme: aceTheme(), fontSize: 14, tabSize: 4, useSoftTabs: true, showPrintMargin: false, wrap: wrapPref() });
             FILES[format].forEach(function (k) {
-                var mode = k === 'js' ? 'javascript' : k === 'py' ? 'python' : k;
+                var mode = k === 'js' ? 'javascript' : k === 'py' ? 'python' : k === 'cpp' ? 'c_cpp' : k === 'cs' ? 'csharp' : k === 'web' ? 'text' : k;
                 sessions[k] = ace.createEditSession(files[k], 'ace/mode/' + mode);
                 sessions[k].setUseWorker(false); // (Error Guy checks it instead)
                 sessions[k].setUseWrapMode(wrapPref());
@@ -2350,7 +2443,7 @@
             var right = el('div', { 'class': 'cl-tools-r' });
             if (p) right.appendChild(mine ? el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)])
                 : el('button', { type: 'button', 'class': 'cl-votes' + (p.voted ? ' on' : ''), title: p.voted ? 'Take your vote back' : 'Vote for this program', 'aria-pressed': String(!!p.voted), onclick: doVote }, [svg('up'), String(p.votes)]));
-            if (format !== 'pjs' && format !== 'py') right.appendChild(iconBtn('open', 'Open it in a full tab', fullTab));
+            if (format !== 'pjs' && !SINGLE[format]) right.appendChild(iconBtn('open', 'Open it in a full tab', fullTab));
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
             right.appendChild(gear);
             toolbar.appendChild(right);
@@ -2457,7 +2550,7 @@
             }
             if (!p) {
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'Error Guy checks your code as you type, and the program waits until he’s happy. To turn him off, put //ignore errors at the top of the code. Loops that run over 2.5 seconds get stopped; to allow them, put //forever loops at the top.' }));
-                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). There is no drawing or files yet.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : EMBED[format] ? FMT[format] + ' games run from the maker’s own GitHub Pages site (an export of the game for the web), shown here in a frame of its own. Put the address of the exported game in the editor (like https://yourname.github.io/yourgame/) and press Restart. A moderator looks at each new address before other people can play it; until then only you see it. The game is yours: Code Lab only shows it, and it can’t see anything of Code Lab or your account. Report a game that breaks the rules like any program.' : format === 'cs' ? 'C# in your browser (Mono and the Roslyn compiler). The first run downloads about 25 MB. It needs a static Main method (as in the starting code); it is an older C# than the newest, so very new features may not compile. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). There is no drawing or files yet.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));

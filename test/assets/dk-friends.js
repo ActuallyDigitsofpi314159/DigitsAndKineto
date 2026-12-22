@@ -5,7 +5,9 @@
 
      DKFriends.panel(host, { profileUrl, chat })   your friends, requests and chats
      DKFriends.profile(host, name, { profileUrl }) on someone else's profile: add or
-                                                   message them, and their friends if shown
+                                                   message them, report them, and their friends if shown
+   [2026-12-21] Messages are deleted 24 hours after they are sent. Group chats: up to 8 friends who
+   are all friends with each other.
    ========================================================================== */
 (function () {
     'use strict';
@@ -112,8 +114,8 @@
 
         function safety(short) {
             return el('div', { 'class': 'fr-safe', role: 'note' }, [el('p', {}, short ?
-                [el('b', { text: 'Stay safe: ' }), 'never share personal details or passwords. If something feels wrong, report it, block them and tell an adult you trust.'] :
-                [el('b', { text: 'Stay safe. ' }), 'Only add people you know or trust. Never share your real name, age, school, address, phone number, photos or passwords, and don\u2019t agree to meet anyone. If someone makes you uncomfortable, block them, report the chat and tell an adult you trust. Digits and Kineto read the chats that are reported.'])]);
+                [el('b', { text: 'Stay safe: ' }), 'never share personal details or passwords. If something feels wrong, report it, block them and tell an adult you trust. Messages disappear after 24 hours.'] :
+                [el('b', { text: 'Stay safe. ' }), 'Only add people you know or trust. Never share your real name, age, school, address, phone number, photos or passwords, and don\u2019t agree to meet anyone. If someone makes you uncomfortable, block them, report the chat and tell an adult you trust. Messages disappear 24 hours after they are sent, but Digits and Kineto keep and read the ones that are reported.'])]);
         }
 
         function home() {
@@ -140,7 +142,8 @@
             }
 
             // the list can be folded away (it stays folded on this device)
-            var list = el('details', { open: store.get('dk.friends.closed') !== '1' }, [el('summary', {}, ['Friends (' + data.friends.length + ') ', data.unread ? el('span', { 'class': 'fr-count', text: String(data.unread) }) : null])]);
+            var friendsNew = data.friends.reduce(function (n, f) { return n + (f.unread || 0); }, 0);
+            var list = el('details', { open: store.get('dk.friends.closed') !== '1' }, [el('summary', {}, ['Friends (' + data.friends.length + ') ', friendsNew ? el('span', { 'class': 'fr-count', text: String(friendsNew) }) : null])]);
             list.addEventListener('toggle', function () { store.set('dk.friends.closed', list.open ? '0' : '1'); });
             if (!data.friends.length) list.appendChild(el('p', { text: 'No friends yet. Add someone by their username.' }));
             data.friends.forEach(function (f) {
@@ -154,6 +157,23 @@
                 ]));
             });
             box.appendChild(list);
+
+            // [2026-12-21] group chats
+            var gs = data.groups || [];
+            var groupsNew = gs.reduce(function (n, g) { return n + (g.unread || 0); }, 0);
+            var gl = el('details', { open: store.get('dk.groups.closed') !== '1' }, [el('summary', {}, ['Group chats (' + gs.length + ') ', groupsNew ? el('span', { 'class': 'fr-count', text: String(groupsNew) }) : null])]);
+            gl.addEventListener('toggle', function () { store.set('dk.groups.closed', gl.open ? '0' : '1'); });
+            if (!gs.length) gl.appendChild(el('p', { text: 'No group chats yet. Make one with two or more friends who are friends with each other.' }));
+            gs.forEach(function (g) {
+                gl.appendChild(el('div', { 'class': 'fr-row' }, [
+                    btn(g.name, 'fr-name', function () { openGroup(g.id); }),
+                    g.unread ? el('span', { 'class': 'fr-count', text: String(g.unread), 'aria-label': g.unread + ' new messages' }) : null,
+                    el('span', { text: g.members.length + ' people', style: 'font-size:12px;color:var(--text-2,#a9b1c6)' }),
+                    btn('Open', '', function () { openGroup(g.id); })
+                ]));
+            });
+            if (data.friends.filter(function (f) { return f.dm; }).length >= 2) gl.appendChild(btn('New group chat', '', newGroup));
+            box.appendChild(gl);
 
             if (data.outgoing.length) {
                 box.appendChild(el('h3', { text: 'Waiting for an answer' }));
@@ -193,6 +213,139 @@
                 if (!alive() || chat) return;
                 if (JSON.stringify(j) !== JSON.stringify(data)) { data = j; toldSite(j); home(); } else timer = setTimeout(refreshHome, 20000);
             }, function () { timer = setTimeout(refreshHome, 40000); });
+        }
+
+        // [2026-12-21] a new group chat: a name (optional) and two or more friends. Everyone in it has to be
+        // friends with everyone else in it (the server checks)
+        function newGroup() {
+            clearTimeout(timer);
+            chat = 'new-group';
+            say('');
+            box.innerHTML = '';
+            var name = el('input', { type: 'text', maxlength: 30, placeholder: 'Name (optional)', 'aria-label': 'Group name' });
+            var picks = [];
+            var rows = data.friends.filter(function (f) { return f.dm; }).map(function (f) {
+                var c = el('input', { type: 'checkbox', 'aria-label': 'Add ' + f.name });
+                picks.push({ name: f.name, box: c });
+                return el('label', { 'class': 'fr-set' }, [c, el('span', { text: f.name })]);
+            });
+            var go = btn('Make the group', '', function () {
+                var who = picks.filter(function (x) { return x.box.checked; }).map(function (x) { return x.name; });
+                if (who.length < 2) { say('Pick at least two friends.'); return; }
+                if (who.length > 7) { say('A group chat is up to 8 people, with you.'); return; }
+                go.disabled = true;
+                say('');
+                S.call('/social/group/new', { name: name.value, members: who }).then(function (j) { data = j; toldSite(j); openGroup(j.group); }, function (e) { go.disabled = false; fail(e); });
+            });
+            box.appendChild(el('div', { 'class': 'fr-head' }, [btn('\u2190 Back', '', function () { chat = ''; home(); load(); }), el('b', { text: 'New group chat' })]));
+            box.appendChild(safety(true));
+            box.appendChild(el('p', { text: 'Pick two or more friends. They all have to be friends with each other: you can only put people together who already know each other here.' }));
+            box.appendChild(name);
+            box.appendChild(el('h3', { text: 'Friends' }));
+            rows.forEach(function (r) { box.appendChild(r); });
+            box.appendChild(el('div', { 'class': 'fr-row', style: 'border:0' }, [go]));
+            box.appendChild(err);
+        }
+        function openGroup(gid) {
+            clearTimeout(timer);
+            var key = 'g:' + gid;
+            chat = key;
+            say('');
+            box.innerHTML = '';
+            var title = el('b', { text: 'Group chat' });
+            var who = el('p', {});
+            var msgs = el('div', { 'class': 'fr-msgs', 'aria-live': 'polite' }, [el('p', { text: 'Loading\u2026' })]);
+            var reportHost = el('div', {});
+            var addHost = el('div', {});
+            var text = el('textarea', { rows: 2, maxlength: 500, placeholder: 'Message the group', 'aria-label': 'Message the group' });
+            var send = el('button', { type: 'submit', text: 'Send' });
+            var last = null, sending = false, members = [];
+            var form = el('form', { 'class': 'fr-send', onsubmit: function (e) {
+                e.preventDefault();
+                var t = text.value.trim();
+                if (!t || sending) return;
+                sending = true;
+                send.disabled = true;
+                say('');
+                S.call('/social/group/send', { id: gid, text: t }).then(function () { sending = false; send.disabled = false; text.value = ''; poll(true); }, function (x) { sending = false; send.disabled = false; fail(x); });
+            } }, [text, send]);
+            text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send.click(); } });
+
+            function report(id, author) {
+                reportHost.innerHTML = '';
+                var why = el('select', { 'aria-label': 'What is wrong?' });
+                Object.keys(data.reasons).forEach(function (k) { why.appendChild(el('option', { value: k, text: data.reasons[k] })); });
+                var go = btn('Send report', 'fr-bad', function () {
+                    go.disabled = true;
+                    S.call('/social/group/report', { id: gid, msg: id, reason: why.value }).then(function () {
+                        reportHost.innerHTML = '';
+                        reportHost.appendChild(el('div', { 'class': 'fr-report' }, [el('p', { text: 'Thanks. Digits and Kineto will look at it. You can leave the group chat if you want to. If you\u2019re in danger, tell an adult you trust now.' }),
+                            sure('Leave the group', 'fr-bad', leave), btn('Close', '', function () { reportHost.innerHTML = ''; })]));
+                    }, function (x) { go.disabled = false; fail(x); });
+                });
+                reportHost.appendChild(el('div', { 'class': 'fr-report' }, [el('p', { text: 'Report that message from ' + author + ' (the messages around it are sent with it).' }), why, go, btn('Cancel', '', function () { reportHost.innerHTML = ''; })]));
+                why.focus();
+            }
+            function leave() { S.call('/social/group/leave', { id: gid }).then(function (j) { data = j; toldSite(j); chat = ''; home(); say('You left the group chat.', true); }, fail); }
+            function addBox() {
+                addHost.innerHTML = '';
+                var inGroup = members.map(function (m) { return m.name; });
+                var pick = el('select', { 'aria-label': 'Friend to add' });
+                data.friends.filter(function (f) { return f.dm && inGroup.indexOf(f.name) < 0; }).forEach(function (f) { pick.appendChild(el('option', { value: f.name, text: f.name })); });
+                if (!pick.options.length) { addHost.appendChild(el('p', { text: 'None of your other friends can be added.' })); return; }
+                var go = btn('Add', '', function () {
+                    go.disabled = true;
+                    S.call('/social/group/add', { id: gid, name: pick.value }).then(function () { addHost.innerHTML = ''; poll(true); }, function (x) { go.disabled = false; fail(x); });
+                });
+                addHost.appendChild(el('div', { 'class': 'fr-report' }, [el('p', { text: 'Add a friend. They have to be friends with everyone here.' }), pick, go, btn('Cancel', '', function () { addHost.innerHTML = ''; })]));
+            }
+
+            box.appendChild(el('div', { 'class': 'fr-head' }, [btn('\u2190 Back', '', function () { chat = ''; home(); load(); }), title,
+                btn('Add someone', '', addBox), sure('Leave', 'fr-bad', leave)]));
+            box.appendChild(who);
+            box.appendChild(addHost);
+            box.appendChild(reportHost);
+            box.appendChild(safety(true));
+            box.appendChild(msgs);
+            box.appendChild(form);
+            box.appendChild(err);
+
+            function draw(j) {
+                var k = JSON.stringify(j);
+                if (k === last) return;
+                var first = last === null, atEnd = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60;
+                last = k;
+                members = j.members;
+                title.textContent = j.name;
+                who.textContent = 'With ' + (j.members.filter(function (m) { return !m.you; }).map(function (m) { return m.name; }).join(', ') || 'no one else');
+                form.style.display = j.can ? '' : 'none';
+                msgs.innerHTML = '';
+                if (!j.msgs.length) msgs.appendChild(el('p', { text: 'No messages in the last 24 hours. Say hi!' }));
+                j.msgs.forEach(function (m) {
+                    msgs.appendChild(el('div', { 'class': 'fr-msg' + (m.mine ? ' mine' : '') }, [
+                        m.mine ? null : el('div', { 'class': 'fr-when', text: m.from }),
+                        el('div', { 'class': 'fr-bubble', text: m.x }),
+                        el('div', { 'class': 'fr-when' }, [when(m.at) + ' ', m.mine ? null : btn('Report', 'fr-link', function () { report(m.id, m.from); })])]));
+                });
+                if (first || atEnd) msgs.scrollTop = msgs.scrollHeight;
+            }
+            function poll(now) {
+                clearTimeout(timer);
+                if (!alive() || chat !== key) return;
+                if (document.hidden && !now) { timer = setTimeout(poll, 6000); return; }
+                S.call('/social/group?id=' + encodeURIComponent(gid)).then(function (j) {
+                    if (!alive() || chat !== key) return;
+                    draw(j);
+                    timer = setTimeout(poll, 6000);
+                }, function (x) {
+                    if (!alive() || chat !== key) return;
+                    fail(x);
+                    if (x && x.code === 404) { form.style.display = 'none'; msgs.innerHTML = ''; return; }
+                    timer = setTimeout(poll, 12000);
+                });
+            }
+            poll(true);
+            S.call('/social/me').then(function (j) { data = j; toldSite(j); }, function () {});
         }
 
         function open(name) {
@@ -252,7 +405,7 @@
                 note.textContent = j.can ? '' : 'Messages need an email on both accounts (it\u2019s where you say you\u2019re 13 or older).';
                 form.style.display = j.can ? '' : 'none';
                 msgs.innerHTML = '';
-                if (!j.msgs.length) msgs.appendChild(el('p', { text: 'No messages yet. Say hi!' }));
+                if (!j.msgs.length) msgs.appendChild(el('p', { text: 'No messages in the last 24 hours. Say hi!' }));
                 j.msgs.forEach(function (m) {
                     msgs.appendChild(el('div', { 'class': 'fr-msg' + (m.mine ? ' mine' : '') }, [el('div', { 'class': 'fr-bubble', text: m.x }),
                         el('div', { 'class': 'fr-when' }, [when(m.at) + ' ', m.mine ? null : btn('Report', 'fr-link', function () { report(m.id); })])]));
@@ -298,6 +451,23 @@
             S.call('/social/friends?name=' + encodeURIComponent(name)).then(function (j) { draw(j, msg); }, function () {});
         }
         function act(path) { S.call('/social/' + path, { name: name }).then(function () { load(); }, function (e) { load((e && e.error) || 'That didn\u2019t work.'); }); }
+        function reportProfile(host) {
+            if (host.firstChild) { host.innerHTML = ''; return; }
+            S.call('/social/me').then(function (d) {
+                var why = el('select', { 'aria-label': 'What is wrong?' });
+                Object.keys(d.reasons).forEach(function (k) { why.appendChild(el('option', { value: k, text: d.reasons[k] })); });
+                var go = btn('Send report', 'fr-bad', function () {
+                    go.disabled = true;
+                    S.call('/social/report', { name: name, profile: true, reason: why.value }).then(function () {
+                        host.innerHTML = '';
+                        host.appendChild(el('div', { 'class': 'fr-report' }, [el('p', { text: 'Thanks. Digits and Kineto will look at this profile. Reporting never bans anyone by itself. You can also block this account. If you\u2019re in danger, tell an adult you trust now.' }),
+                            sure('Block ' + name, 'fr-bad', function () { act('block'); }), btn('Close', '', function () { host.innerHTML = ''; })]));
+                    }, function (e) { go.disabled = false; host.appendChild(el('p', { 'class': 'fr-err', text: (e && e.error) || 'That didn\u2019t work.' })); });
+                });
+                host.appendChild(el('div', { 'class': 'fr-report' }, [el('p', { text: 'Report ' + name + '\u2019s profile: what they show about themselves (their name, picture, words or programs).' }), why, go, btn('Cancel', '', function () { host.innerHTML = ''; })]));
+                why.focus();
+            }, function (e) { host.appendChild(el('p', { 'class': 'fr-err', text: (e && e.error) || 'That didn\u2019t work.' })); });
+        }
         function draw(j, msg) {
             box.innerHTML = '';
             var row = el('div', { 'class': 'fr-row', style: 'border:0' });
@@ -314,6 +484,10 @@
             if (j.me === 'none' || j.me === 'asked') row.appendChild(sure('Block', 'fr-link', function () { act('block'); }));
             box.appendChild(row);
             if (msg) box.appendChild(el('p', { 'class': 'fr-err', text: msg }));
+            // [2026-12-21] report just this person (nothing else needed): staff look at their profile
+            var rep = el('div', {});
+            box.appendChild(el('div', { 'class': 'fr-row', style: 'border:0;padding-top:0' }, [btn('Report this profile', 'fr-link', function () { reportProfile(rep); })]));
+            box.appendChild(rep);
             if (j.shown && j.friends.length) {
                 var d = el('details', {}, [el('summary', { text: 'Friends (' + j.friends.length + ')' })]);
                 j.friends.forEach(function (n) { d.appendChild(el('div', { 'class': 'fr-row' }, [el('a', { 'class': 'fr-name', href: profileUrl(n), text: n, style: 'color:inherit' })])); });
@@ -381,9 +555,9 @@
             var k = 'm:' + m.id;
             live[k] = 1;
             var input = el('input', { type: 'text', maxlength: '500', placeholder: 'Reply', 'aria-label': 'Reply to ' + m.name });
-            var send = function () { var text = input.value.trim(); if (text) answer(k, 'dm', { name: m.name, text: text }); };
+            var send = function () { var text = input.value.trim(); if (text) answer(k, m.group ? 'group/send' : 'dm', m.group ? { id: m.group, text: text } : { name: m.name, text: text }); };
             input.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
-            note(k, m.name + (m.n > 1 ? ' (' + m.n + ' new)' : ''), m.x, [input, btn('Send', 'go', send)]);
+            note(k, m.name + (m.group ? ' in ' + m.gname : '') + (m.n > 1 ? ' (' + m.n + ' new)' : ''), m.x, [input, btn('Send', 'go', send)]);
         });
         j.invites.forEach(function (i) {
             var g = GAMES[i.game], k = 'i:' + i.name + ':' + i.at;

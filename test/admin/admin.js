@@ -1014,17 +1014,23 @@
                 if (!j.open.length && !j.done.length) { list.appendChild(el('p', 'adm-empty', 'No message reports.')); return; }
                 j.open.concat(j.done).forEach(function (v) {
                     var card = el('div', 'adm-reset');
-                    card.appendChild(el('h3', '', esc(v.of) + ' <span class="adm-tag">' + esc(v.reason) + '</span>' + (v.done ? ' <span class="adm-tag">' + esc(v.done.action) + '</span>' : '')));
+                    card.appendChild(el('h3', '', esc(v.of) + ' <span class="adm-tag">' + esc(v.reason) + '</span>' + (v.profile ? ' <span class="adm-tag">profile</span>' : '') + (v.group ? ' <span class="adm-tag">in ' + esc(v.group) + '</span>' : '') + (v.done ? ' <span class="adm-tag">' + esc(v.done.action) + '</span>' : '')));
                     card.appendChild(el('p', 'adm-small', 'Reported by <b>' + esc(v.by) + '</b> ' + esc(when(v.at)) + (v.done ? ' · ' + esc(v.done.action) + ' by ' + esc(v.done.by) : '')));
                     var said = el('div', 'adm-said');
                     v.msgs.forEach(function (m) { said.appendChild(el('p', m.from === v.of ? 'adm-them' + (m.id === v.msg ? ' on' : '') : '', '<b>' + esc(m.from) + ':</b> ' + esc(m.x))); });
-                    if (!v.msgs.length) said.appendChild(el('p', 'adm-empty', 'No messages came with this report.'));
+                    if (v.profile) {
+                        // (what their profile said when it was reported, and the link to see it now)
+                        said.appendChild(el('p', '', '<b>Name shown:</b> ' + esc((v.snap && v.snap.display) || '(none)')));
+                        said.appendChild(el('p', '', '<b>Bio:</b> ' + esc((v.snap && v.snap.bio) || '(none)')));
+                        var look = el('a', 'adm-btn', 'Open their profile'); look.href = '../profile/' + encodeURIComponent(v.of); look.target = '_blank'; look.rel = 'noopener';
+                        said.appendChild(look);
+                    } else if (!v.msgs.length) said.appendChild(el('p', 'adm-empty', 'No messages came with this report.'));
                     card.appendChild(said);
                     var act = el('div', 'adm-row');
                     var decide = function (action) { return function () { adm('/social/report', { id: v.id, action: action }).then(load, function (e) { note(box, errText(e), true); }); }; };
                     if (v.done) act.appendChild(button('Reopen', '', decide('reopen')));
                     else {
-                        act.appendChild(sureButton(v.msg ? 'Remove that message' : 'Remove their messages', 'no', decide('delete')));
+                        if (!v.profile) act.appendChild(sureButton(v.msg ? 'Remove that message' : 'Remove their messages', 'no', decide('delete')));
                         act.appendChild(button('Dismiss', '', decide('dismiss')));
                     }
                     card.appendChild(act);
@@ -1190,7 +1196,7 @@
         };
         var openUp = function (e) { for (; e && e !== box; e = e.parentNode) if (e.tagName === 'DETAILS') e.open = true; };
         var docsQ = queue('Documentation');
-        var assetQ = queue('Outside addresses', 'HTML programs name pictures, sounds, videos, scripts, stylesheets and links from other sites. They load or open only after you say yes here (links to Digits and Kineto, Khan Academy and GitHub need no check). Look at the address itself: for a script, only approve one you trust, since it runs inside the program. Approving covers the address without its ?part.');
+        var assetQ = queue('Outside addresses', 'HTML programs name pictures, sounds, videos, scripts, stylesheets and links from other sites. They load or open only after you say yes here (links to Digits and Kineto, Khan Academy and GitHub need no check). Look at the address itself: for a script, only approve one you trust, since it runs inside the program. Approving covers the address without its ?part. A \u201Cgame\u201D is a Godot or Unity program\u2019s own GitHub Pages site: open it, play a little, and approve it only if it is fine for everyone (it runs on their site, in a frame of its own, and can\u2019t reach Code Lab).');
         var picQ = queue('Profile pictures');
         var contQ = queue('Contests');
         var progQ = queue('Program reports');

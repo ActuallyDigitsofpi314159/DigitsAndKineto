@@ -177,6 +177,11 @@ button, input, select, textarea { font-family: inherit; }
 .cl-card .art.pjs { background: linear-gradient(135deg, #1f6f4a, #134a8c); }
 .cl-card .art.p5 { background: linear-gradient(135deg, #b0204a, #6a1f9a); }
 .cl-card .art.html { background: linear-gradient(135deg, #c4621a, #8e1f20); }
+.cl-card .art.lua { background: linear-gradient(135deg, #1b3a8a, #3b6cf2); }
+.cl-card .art.cpp { background: linear-gradient(135deg, #2a4f8f, #1c8aa8); }
+.cl-card .art.cs { background: linear-gradient(135deg, #5b2a8f, #a03a8f); }
+.cl-card .art.godot { background: linear-gradient(135deg, #1f5f8f, #478cbf); }
+.cl-card .art.unity { background: linear-gradient(135deg, #2b2f36, #5a6372); }
 .cl-card .tags { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
 .cl-card .tags .cl-tag { background: rgba(6, 7, 13, .78); color: #e8ebf3; }
 .cl-card .body { padding: 10px 12px 12px; }
@@ -587,6 +592,11 @@ a.cl-doc:hover { border-color: var(--accent); }
 .cl-faq details p { margin: 10px 0 0; line-height: 1.55; color: var(--text-2); }
 
 .cl-choice.py { background: linear-gradient(135deg, #2b6cb0, #b7791f); }
+.cl-choice.lua { background: linear-gradient(135deg, #1b3a8a, #3b6cf2); }
+.cl-choice.cpp { background: linear-gradient(135deg, #2a4f8f, #1c8aa8); }
+.cl-choice.cs { background: linear-gradient(135deg, #5b2a8f, #a03a8f); }
+.cl-choice.godot { background: linear-gradient(135deg, #1f5f8f, #478cbf); }
+.cl-choice.unity { background: linear-gradient(135deg, #2b2f36, #5a6372); }
 
 /* [2026-12-20] on a phone: fields at 16px (a phone's browser zooms the whole page in when you tap a smaller one, which made the
    Title and description box seem too wide to write in), and a smaller frame round a box */
@@ -619,3 +629,9 @@ a.cl-doc:hover { border-color: var(--accent); }
 .cl-subprog > .cl-card { flex: 0 0 170px; width: 170px; max-width: 100%; }
 .cl-subside { flex: 1 1 120px; min-width: 0; }
 .cl-subside .cl-note { margin: 0 0 6px; }
+
+/* [2026-12-21] Godot and Unity: words where the game will be */
+.cl-embednote { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 14px 16px; background: #fff; color: #1c2230; font: 14px/1.5 system-ui, sans-serif; text-align: left; }
+.cl-embednote p { margin: 0 0 8px; }
+.cl-embednote .cl-embedhead { font-weight: 700; font-size: 15px; }
+.cl-embednote .bad { color: #b3261e; }
