@@ -1716,6 +1716,12 @@
                     var ca = cm.index + cm[1].length + cm[2].length, cb = ca + cm[3].length;
                     if (pos.column >= cm.index && pos.column <= cb + cm[4].length) return colorPicker(pos.row, ca, cb, 'call');
                 }
+                // ([2026-12-21] fill("#ff0000") and the like: the picker opens from anywhere in the call, not only on the code)
+                var hre = /\b(fill|stroke|background|color|tint)(\s*\(\s*["'])(#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4}))(["'])/g, hm;
+                while ((hm = hre.exec(line))) {
+                    var ha = hm.index + hm[1].length + hm[2].length, hb = ha + hm[3].length;
+                    if (pos.column >= hm.index && pos.column <= hb + 1) return colorPicker(pos.row, ha, hb, 'hex');
+                }
                 if (!tok) return;
                 var start = tok.start, text = tok.value;
                 if (line.charAt(start - 1) === '-' && !/[\w)\]]\s*$/.test(line.slice(0, start - 1))) { start--; text = '-' + text; }

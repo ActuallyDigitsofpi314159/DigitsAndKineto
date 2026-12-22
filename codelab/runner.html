@@ -396,6 +396,24 @@ body.full.html { display: block; background: #fff; }
         var rotate = p.rotate, arc = p.arc;
         p.rotate = function (a) { return rotate.call(p, a * D()); };
         p.arc = function (x, y, w, h, a, b, m) { return arc.call(p, x, y, w, h, a * D(), b * D(), m); };
+        // [2026-12-21] hex colors in quotes, as in CSS: fill("#ff0000"), stroke('#f00'), background("#00000080"); ProcessingJS
+        // by itself only takes numbers. (A second number is how see-through, as with fill(color, 100).)
+        ['fill', 'stroke', 'background', 'color', 'tint'].forEach(function (k) {
+            var was = p[k];
+            if (typeof was !== 'function') return;
+            p[k] = function (c, al) {
+                var m = typeof c === 'string' && /^\s*#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\s*$/i.exec(c);
+                if (!m) return was.apply(this, arguments);
+                var h = m[1];
+                if (h.length < 6) h = h.replace(/./g, '$&$&');
+                var n = [0, 2, 4].map(function (i) { return parseInt(h.slice(i, i + 2), 16); });
+                if (al !== undefined) n.push(al);
+                else if (h.length === 8) n.push(parseInt(h.slice(6), 16));
+                return was.apply(this, n);
+            };
+            // (ProcessingJS keeps helpers on the function itself, color.toString for one, which drawing uses)
+            Object.getOwnPropertyNames(was).forEach(function (x) { if (x !== 'length' && x !== 'name' && x !== 'prototype') p[k][x] = was[x]; });
+        });
         p.println = p.print = p.debug = function () { post('log', { text: [].map.call(arguments, String).join(' ').slice(0, 1000) }); };
         Object.defineProperty(p, 'mouseIsPressed', { get: function () { return !!p.__mousePressed; }, configurable: true });
         Object.defineProperty(p, 'keyIsPressed', { get: function () { return !!p.__keyPressed; }, configurable: true });
@@ -511,6 +529,14 @@ body.full.html { display: block; background: #fff; }
             canvas.tabIndex = 0;
             canvas.id = 'output-canvas'; // (Khan Academy's canvas has this id: programs find it by it)
             document.body.appendChild(canvas);
+            // ([2026-12-21] ProcessingJS only learns where the mouse is from its moving: a click with no move first (the program
+            // started under a still mouse, say) read as 0, 0, so mouseClicked seemed to work only with the mouse moving. A press
+            // somewhere new is told as a move first; while the button is down nothing is added, so dragging is as it was)
+            var atX = null, atY = null;
+            canvas.addEventListener('mousemove', function (e) { atX = e.clientX; atY = e.clientY; });
+            document.addEventListener('mousedown', function (e) {
+                if (e.target === canvas && (e.clientX !== atX || e.clientY !== atY)) canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
+            }, true);
             try {
                 new Processing(canvas, function (p) {
                     p.size(size.w, size.h);
