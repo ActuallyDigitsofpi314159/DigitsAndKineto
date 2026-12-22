@@ -123,6 +123,7 @@ button, input, select, textarea { font-family: inherit; }
 .cl-lede { color: var(--text-2); margin: 0 0 22px; max-width: 660px; line-height: 1.5; }
 .cl-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .cl-row.space { justify-content: space-between; }
+.cl-ghcode { font: 600 18px ui-monospace, Consolas, monospace; letter-spacing: 1px; user-select: all; background: var(--hover); border-radius: 8px; padding: 10px 12px; text-align: center; margin: 10px 0; }
 .cl-back-link { display: inline-flex; align-items: center; gap: 6px; }
 
 /* buttons: plain (an outline), go (filled), on, bad */
@@ -207,6 +208,8 @@ button, input, select, textarea { font-family: inherit; }
 .cl-subchip a:hover { color: var(--accent); }
 .cl-subchip .cl-svg { color: var(--accent); }
 .cl-subchip .cl-btn { border-radius: 999px; }
+/* ([2026-12-21] the "still here" note is a row of its own: as a cell it pushed the editor into the 18px column) */
+.cl-bench > .cl-draftnote { grid-column: 1 / -1; margin: 0 0 8px; }
 .cl-bench { display: grid; grid-template-columns: minmax(0, 1fr) 18px var(--cl-side, 402px); gap: 0; align-items: start; }
 /* [2026-12-19] the strip between the editor and the program: drag it to make the program bigger or smaller (the canvas keeps its shape) */
 .cl-split { align-self: stretch; position: relative; cursor: col-resize; touch-action: none; }

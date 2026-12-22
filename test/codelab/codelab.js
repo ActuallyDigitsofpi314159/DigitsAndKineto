@@ -15,6 +15,7 @@
 (function () {
     'use strict';
     var S = window.DKScores;
+    var UPLOADS = false; // ([2026-12-21] zips kept on our own server: switched off, games stay on their makers' GitHub Pages. The server has to have it on too: DK_LAB_UPLOADS=1)
     var root = document.getElementById('cl');
     var page = document.querySelector('.cl-page');
     var ACE = 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/';
@@ -1075,9 +1076,20 @@
         // [2026-12-21] Godot and Unity: the maker's exported game, a page on their own GitHub Pages, in a frame of its own
         // (another site: it can't reach Code Lab's page or storage; it can't open pages or send us messages we'd believe, because it doesn't know the run's nonce)
         var GUIDE = {
-            godot: ['This program shows a game made in Godot.', 'Easiest: 1. In Godot (4.3 or newer): Project > Export > Add > Web. Leave Thread Support off.', '2. Export Project as index.html into an empty folder, then zip what is inside it (index.html must be at the top of the zip).', '3. Press Publish, then Upload game, and pick the zip. A moderator looks at it before other people can play it; until then only you see it.', 'Or: host the export on your own GitHub Pages site and put its address (https://yourname.github.io/yourgame/) in the editor, then press Restart.'],
-            unity: ['This program shows a game made in Unity.', 'Easiest: 1. In Unity: File > Build Profiles > Web, and build into an empty folder (Gzip, Brotli or no compression all work).', '2. Zip what is inside the folder (index.html, Build, TemplateData: index.html must be at the top of the zip).', '3. Press Publish, then Upload game, and pick the zip. A moderator looks at it before other people can play it; until then only you see it.', 'Or: host the build on your own GitHub Pages site (Compression Format: Disabled) and put its address (https://yourname.github.io/yourgame/) in the editor, then press Restart.']
-
+            godot: ['This program shows a game made in Godot, from your own GitHub Pages site.',
+                '1. In Godot (4.3 or newer): Project > Export > Add > Web. Leave Thread Support off.',
+                '2. Export Project as index.html into an empty folder.',
+                '3. Put those files in a GitHub repository, then in the repository: Settings > Pages > Deploy from a branch.',
+                '4. Press Link GitHub here (once), so Code Lab knows the site is yours.',
+                '5. Put the site’s address (https://yourname.github.io/yourgame/) in the editor below, press Restart, then Publish.',
+                'The game stays on GitHub. GitHub takes files up to 100 MB each.'],
+            unity: ['This program shows a game made in Unity, from your own GitHub Pages site.',
+                '1. In Unity: File > Build Profiles > Web. In Player Settings > Publishing Settings, pick Compression Format Gzip and tick Decompression Fallback (or pick Disabled).',
+                '2. Build into an empty folder.',
+                '3. Put those files (index.html, Build, TemplateData) in a GitHub repository, then in the repository: Settings > Pages > Deploy from a branch.',
+                '4. Press Link GitHub here (once), so Code Lab knows the site is yours.',
+                '5. Put the site’s address (https://yourname.github.io/yourgame/) in the editor below, press Restart, then Publish.',
+                'The game stays on GitHub. GitHub takes files up to 100 MB each.']
         };
         function pagesAddress(s) {
             s = String(s || '').trim();
@@ -1368,7 +1380,7 @@
             ['Why is my program a different size?', ['A ProcessingJS program can be any size from 100 to 1000 pixels wide and high: add ?width=600&height=400 to its address, or use the size box in the editor. A p5.js program starts at the size of its window (createCanvas(windowWidth, windowHeight)).']],
             ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). It can draw with pygame too: start with import pygame, make a window with pygame.display.set_mode((400, 400)), and the picture shows above the printed text (the first run downloads a bit more). Click the picture to use the keyboard. Files aren\'t there yet. Pick Python in New program.']],
             ['What about Lua, C++ and C#?', ['They run in your browser too, and print text: Lua 5.4 (print, tables, functions), C++ compiled by Clang 22 with the whole standard library (cout, vector, map, algorithm...), and C# on Mono with the Roslyn compiler. Press Restart to run. What the program reads (io.read, cin, Console.ReadLine) comes from the Input box above the output, one line each. The first time takes a download (Lua about 1 MB, C# about 25 MB, C++ about 30 MB), then it is quick; if a program never ends, Restart throws it away. The C# is an older one, so very new features may not compile, and it needs a static Main method. There is no drawing, files or network. Pick one in New program.']],
-            ['Can I use Godot or Unity?', ['Yes, as a web export. Export your game for the web (Godot 4.3 or newer with Thread Support off; Unity: Build Profiles > Web), zip what is in the export folder (index.html at the top), pick Godot or Unity in New program, Publish, then press Upload game. Up to 80 MB zipped. You can instead host it on your own GitHub Pages site and put its address in the program. A moderator looks at each new game before other people can play it. The game runs in a box of its own with no access to your account or to other sites, and it can’t save to the browser. There is no documentation for these two: they show a finished game.']]
+            ['Can I use Godot or Unity?', ['Yes, as a web export on your own GitHub Pages. Export your game for the web (Godot 4.3 or newer with Thread Support off; Unity: Build Profiles > Web, with Decompression Fallback ticked), put the files in a GitHub repository and turn on Pages for it. In Code Lab pick Godot or Unity in New program, press Link GitHub (you put a short code in your GitHub bio, no password), then put your https://yourname.github.io/yourgame/ address in the program and Publish. A moderator looks at each new address before other people can play it. Code Lab doesn’t store the game. There is no documentation for these two: they show a finished game.']]
         ]],
         ['KACL and other places', [
             ['What is KACL (CloverCode), and how is it different?', ['KACL, now called CloverCode, is another community project that grew up around the same time, made by someone else (Arrow) and a different team. We are going separate ways: it has its own accounts, its own servers, its own rules and its own programs, and so do we. Your account and programs on one do not move to the other.', 'It is fine to use both, and we wish them well. We would rather make Code Lab the best it can be than argue about who is better.']],
@@ -1822,6 +1834,12 @@
                 while ((cm = cre.exec(line))) {
                     var ca = cm.index + cm[1].length + cm[2].length, cb = ca + cm[3].length;
                     if (pos.column >= cm.index && pos.column <= cb + cm[4].length) return colorPicker(pos.row, ca, cb, 'call');
+                }
+                // ([2026-12-21] fill("#ff0000") and the like: the picker opens from anywhere in the call, not only on the code)
+                var hre = /\b(fill|stroke|background|color|tint)(\s*\(\s*["'])(#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4}))(["'])/g, hm;
+                while ((hm = hre.exec(line))) {
+                    var ha = hm.index + hm[1].length + hm[2].length, hb = ha + hm[3].length;
+                    if (pos.column >= hm.index && pos.column <= hb + 1) return colorPicker(pos.row, ha, hb, 'hex');
                 }
                 if (!tok) return;
                 var start = tok.start, text = tok.value;
@@ -2455,7 +2473,8 @@
                     toolbar.appendChild(save);
                 }
             }
-            if (EMBED[format] && mine) toolbar.appendChild(btn(p.build ? 'Replace game' : 'Upload game', '', uploadGame, 'upload'));
+            if (EMBED[format] && (!p || mine)) toolbar.appendChild(btn('Link GitHub', '', linkGithub));
+            if (UPLOADS && EMBED[format] && mine) toolbar.appendChild(btn(p.build ? 'Replace game' : 'Upload game', '', uploadGame, 'upload'));
             var right = el('div', { 'class': 'cl-tools-r' });
             if (p) right.appendChild(mine ? el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)])
                 : el('button', { type: 'button', 'class': 'cl-votes' + (p.voted ? ' on' : ''), title: p.voted ? 'Take your vote back' : 'Vote for this program', 'aria-pressed': String(!!p.voted), onclick: doVote }, [svg('up'), String(p.votes)]));
@@ -2463,6 +2482,50 @@
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
             right.appendChild(gear);
             toolbar.appendChild(right);
+        }
+        // [2026-12-21] Godot and Unity: the game stays on the maker's own GitHub Pages, so nothing is stored by Code Lab. Linking the
+        // GitHub account (a code put in its public bio) proves the site is theirs: only that account's github.io is shown.
+        function linkGithub() {
+            if (needSignIn('Sign in to link your GitHub account.')) return;
+            dialog('Link GitHub', function (box, close) {
+                var body = el('div');
+                var err = el('div', { 'class': 'cl-err', role: 'alert' });
+                box.appendChild(body);
+                box.appendChild(err);
+                function ask(path, data) {
+                    err.textContent = '';
+                    [].slice.call(body.querySelectorAll('button')).forEach(function (x) { x.disabled = true; });
+                    return S.call('/lab/github' + path, data || {}, 20000).then(function (j) { show(j.github); }, function (e) {
+                        [].slice.call(body.querySelectorAll('button')).forEach(function (x) { x.disabled = false; });
+                        err.textContent = errText(e);
+                    });
+                }
+                function show(g) {
+                    body.innerHTML = '';
+                    if (g.login) {
+                        body.appendChild(el('p', { 'class': 'cl-note', text: 'Linked to ' + g.login + '. Your Godot and Unity programs can show sites that start with https://' + g.login.toLowerCase() + '.github.io/' }));
+                        body.appendChild(el('div', { 'class': 'cl-row' }, [btn('Done', 'go', close), btn('Unlink', 'bad', function () { ask('/unlink'); })]));
+                        return;
+                    }
+                    if (g.pending) {
+                        body.appendChild(el('p', { 'class': 'cl-note' }, ['Put this code in the bio on ' + g.pending.login + '’s GitHub profile (',
+                            el('a', { 'class': 'cl-link', href: 'https://github.com/settings/profile', target: '_blank', rel: 'noopener', text: 'github.com/settings/profile' }),
+                            '), save it there, then press Check. You can take it out of the bio afterwards.']));
+                        body.appendChild(el('p', { 'class': 'cl-ghcode', text: g.pending.code }));
+                        body.appendChild(el('div', { 'class': 'cl-row' }, [btn('Check', 'go', function () { ask('/check'); }), btn('Another name', '', function () { ask('/unlink'); }), btn('Cancel', '', close)]));
+                        return;
+                    }
+                    var name = el('input', { 'class': 'cl-input', maxlength: '40', placeholder: 'your GitHub name', autocomplete: 'off', spellcheck: 'false' });
+                    var get = function () { ask('/start', { login: name.value }); };
+                    name.addEventListener('keydown', function (e) { if (e.key === 'Enter') get(); });
+                    body.appendChild(el('p', { 'class': 'cl-note', text: 'Your Godot or Unity game stays on your own GitHub Pages. Linking shows that the site is yours. You don’t give Code Lab your GitHub password.' }));
+                    body.appendChild(el('label', { text: 'GitHub name' }));
+                    body.appendChild(name);
+                    body.appendChild(el('div', { 'class': 'cl-row' }, [btn('Get my code', 'go', get), btn('Cancel', '', close)]));
+                    name.focus();
+                }
+                ask('');
+            });
         }
         // [2026-12-21] Godot and Unity: the web export, zipped, sent to Code Lab (kept in files; a moderator says yes before others can play it)
         function uploadGame() {
@@ -2602,7 +2665,7 @@
             }
             if (!p) {
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'Error Guy checks your code as you type, and the program waits until he’s happy. To turn him off, put //ignore errors at the top of the code. Loops that run over 2.5 seconds get stopped; to allow them, put //forever loops at the top.' }));
-                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : EMBED[format] ? FMT[format] + ' games are a web export of your game. Publish the program, then press Upload game and send a .zip of the export (index.html at its top), or host it on your own GitHub Pages site and put its address in the editor. It runs in a box of its own: it can’t see anything of Code Lab or your account, and can’t load anything from other sites. A moderator looks at each new game before other people can play it; until then only you can. Report a game that breaks the rules like any program.' : format === 'cs' ? 'C# in your browser (Mono and the Roslyn compiler). The first run downloads about 25 MB. It needs a static Main method (as in the starting code); it is an older C# than the newest, so very new features may not compile. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). There is no drawing or files yet.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : EMBED[format] ? FMT[format] + ' games stay on their maker’s own GitHub Pages: export for the web, turn on Pages for the repository, press Link GitHub once, and put the site’s address in the program. It runs in a box of its own: it can’t see anything of Code Lab or your account. A moderator looks at each new address before other people can play it; until then only you can. Report a game that breaks the rules like any program.' : format === 'cs' ? 'C# in your browser (Mono and the Roslyn compiler). The first run downloads about 25 MB. It needs a static Main method (as in the starting code); it is an older C# than the newest, so very new features may not compile. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). There is no drawing or files yet.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));
@@ -2641,6 +2704,7 @@
             }, function (e) {
                 if (e.data && e.data.stale) toast('This program was saved from another tab or device meanwhile. Copy your changes, then reload the page to get that version.', true);
                 else toast(errText(e), true);
+                if (e.data && e.data.needGithub && p.mine) linkGithub();
             });
         }
         function doHide() {
@@ -2723,7 +2787,7 @@
                         toast(of ? 'Your spin-off is saved.' : 'Published!');
                         assetNote(j);
                         go('?p=' + j.program.id);
-                    }, function (e) { go2.disabled = false; err.textContent = errText(e); });
+                    }, function (e) { go2.disabled = false; err.textContent = errText(e); if (e.data && e.data.needGithub) linkGithub(); });
                 });
                 box.appendChild(el('label', { text: 'Title' }));
                 box.appendChild(t);
