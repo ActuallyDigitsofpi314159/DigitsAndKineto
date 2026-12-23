@@ -28,9 +28,10 @@
    ========================================================================== */
 window.DK_GAMES = {
     featured: 'dash-parkour',
-    latest: ['fph'],
+    latest: ['aero-2000', 'fph'],
     order: [
         'dash-parkour',
+        'aero-2000',
         'fph',
         'maze-man-2',
         'wumpus-hunt',
