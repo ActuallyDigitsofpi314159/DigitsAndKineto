@@ -765,7 +765,16 @@
         if (t === null) return;
         var secs = Math.floor(Number(String(t).trim()));
         if (!(secs >= 1)) { alert('Type the seconds as a number, like 3600.'); return; }
-        go(secs);
+        var why = whyAsk('Temp ban ' + name);
+        if (why !== null) go(secs, why);
+    }
+    // [2026-12-23] banning, hiding or turning something down: why, which the person is shown. null: cancelled
+    function whyAsk(what) {
+        var w = prompt(what + '\n\nType why (they will see this):', '');
+        if (w === null) return null;
+        w = w.trim();
+        if (!w) { alert('Type a reason first: they\u2019re told why.'); return null; }
+        return w.slice(0, 300);
     }
     function playerRow(p, box, reload) {
         var row = el('div', 'adm-player');
@@ -781,23 +790,39 @@
                 adm('/helper', { name: p.name, on: p.role !== 'helper' }).then(function (j) { note(box, j.text); reload(); box.reloadHelpers(); }, bad);
             }, p.role === 'helper' ? 1 : 5));
             act.appendChild(sureButton(p.hide ? 'Show on boards' : 'Hide from boards', '', function () {
-                adm('/hide', { name: p.name, on: !p.hide }).then(done(p.hide ? p.name + ' shows on the boards again.' : p.name + ' is hidden from the boards.'), bad);
+                var why = p.hide ? '' : whyAsk('Hide ' + p.name + ' from the boards');
+                if (why === null) return;
+                adm('/hide', { name: p.name, on: !p.hide, why: why }).then(done(p.hide ? p.name + ' shows on the boards again.' : p.name + ' is hidden from the boards.'), bad);
             }));
             act.appendChild(button('Rename', '', function () {
                 var to = prompt('A new username for ' + p.name + ' (3 to 16 letters, numbers or _):', p.name);
                 if (!to || to === p.name) return;
-                adm('/rename', { name: p.name, to: to.trim() }).then(done(p.name + ' is ' + to.trim() + ' now.'), bad);
+                var why = whyAsk('Rename ' + p.name + ' to ' + to.trim());
+                if (why === null) return;
+                adm('/rename', { name: p.name, to: to.trim(), why: why }).then(done(p.name + ' is ' + to.trim() + ' now.'), bad);
             }));
             act.appendChild(sureButton('Erase DASH runs', '', function () {
-                adm('/erase', { name: p.name }).then(function (j) { note(box, 'Erased ' + j.n + ' DASH time' + (j.n === 1 ? '' : 's') + ' of ' + p.name + '.'); reload(); }, bad);
+                var why = whyAsk('Erase the DASH times of ' + p.name);
+                if (why === null) return;
+                adm('/erase', { name: p.name, why: why }).then(function (j) { note(box, 'Erased ' + j.n + ' DASH time' + (j.n === 1 ? '' : 's') + ' of ' + p.name + '.'); reload(); }, bad);
             }));
             act.appendChild(button('Temp ban', 'no', function () {
-                tempBanAsk(p.name, function (secs) {
-                    adm('/tempban', { name: p.name, secs: secs }).then(function (j) { note(box, j.text); reload(); if (box.reloadBanned) box.reloadBanned(); }, bad);
+                tempBanAsk(p.name, function (secs, why) {
+                    adm('/tempban', { name: p.name, secs: secs, why: why }).then(function (j) { note(box, j.text); reload(); if (box.reloadBanned) box.reloadBanned(); }, bad);
                 });
             }));
+            act.appendChild(button('Ban all on device/IP', 'no', function () {
+                adm('/banall', { name: p.name }).then(function (j) {
+                    if (!confirm(j.text + '\n\nDo it? ' + p.name + '\u2019s ban can\u2019t be undone; the other accounts can be put back for 30 days.')) return;
+                    var why = whyAsk('Ban ' + p.name + ' and delete the other accounts');
+                    if (why === null) return;
+                    adm('/banall', { name: p.name, confirm: true, why: why }).then(function (k) { note(box, k.text); reload(); if (box.reloadBanned) box.reloadBanned(); }, bad);
+                }, bad);
+            }));
             act.appendChild(sureButton('Ban', 'no', function () {
-                adm('/ban', { name: p.name }).then(function () {
+                var why = whyAsk('Ban ' + p.name);
+                if (why === null) return;
+                adm('/ban', { name: p.name, why: why }).then(function () {
                     note(box, 'Banned ' + p.name + ': the account and all its times are gone, and nobody can use that username again.');
                     reload();
                     if (box.reloadBanned) box.reloadBanned();
@@ -1091,12 +1116,14 @@
                         var act = el('div', 'adm-act');
                         var go = function (ban) {
                             return function () {
-                                adm('/report', { id: v.id, ban: ban, flag: ban ? flag : [] }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); });
+                                var why = ban ? whyAsk('Ban ' + v.name) : '';
+                                if (why === null) return;
+                                adm('/report', { id: v.id, ban: ban, flag: ban ? flag : [], why: why }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); });
                             };
                         };
                         if (v.account) act.appendChild(button('Temp ban', 'no', function () {
-                            tempBanAsk(v.name, function (secs) {
-                                adm('/report', { id: v.id, tempban: secs, flag: flag }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); });
+                            tempBanAsk(v.name, function (secs, why) {
+                                adm('/report', { id: v.id, tempban: secs, flag: flag, why: why }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); });
                             });
                         }));
                         if (v.account) act.appendChild(sureButton('Ban', 'no', go(true)));
@@ -1144,12 +1171,14 @@
                     } else act.appendChild(button('Open again', '', set('open')));
                     if (v.account) {
                         act.appendChild(button('Temp ban', 'no', function () {
-                            tempBanAsk(v.by, function (secs) {
-                                adm('/tempban', { name: v.by, secs: secs }).then(function (k) { note(box, k.text); if (v.state === 'open') set('notbug')(); }, function (e) { note(box, errText(e), true); });
+                            tempBanAsk(v.by, function (secs, why) {
+                                adm('/tempban', { name: v.by, secs: secs, why: why }).then(function (k) { note(box, k.text); if (v.state === 'open') set('notbug')(); }, function (e) { note(box, errText(e), true); });
                             });
                         }));
                         act.appendChild(sureButton('Ban', 'no', function () {
-                            adm('/ban', { name: v.by }).then(function () { note(box, 'Banned ' + v.by + ': the account and all its times are gone, and nobody can use that username again.'); if (v.state === 'open') set('notbug')(); else load(); }, function (e) { note(box, errText(e), true); });
+                            var why = whyAsk('Ban ' + v.by);
+                            if (why === null) return;
+                            adm('/ban', { name: v.by, why: why }).then(function () { note(box, 'Banned ' + v.by + ': the account and all its times are gone, and nobody can use that username again.'); if (v.state === 'open') set('notbug')(); else load(); }, function (e) { note(box, errText(e), true); });
                         }));
                     }
                     card.appendChild(act);
@@ -1231,7 +1260,7 @@
                     card.appendChild(img);
                     card.appendChild(el('p', 'adm-small', 'Sent ' + esc(when(v.at))));
                     var act = el('div', 'adm-act');
-                    var decide = function (action) { return function () { adm('/lab/avatar', { id: v.id, action: action }).then(function (k) { note(box, k.text); loadPics(); }, function (e) { note(box, errText(e), true); }); }; };
+                    var decide = function (action) { return function () { var why = action === 'reject' ? whyAsk(action.charAt(0).toUpperCase() + action.slice(1)) : ''; if (why === null) return; adm('/lab/avatar', { id: v.id, action: action, why: why }).then(function (k) { note(box, k.text); loadPics(); }, function (e) { note(box, errText(e), true); }); }; };
                     act.appendChild(sureButton('Approve', '', decide('approve')));
                     act.appendChild(sureButton('Reject', 'no', decide('reject')));
                     card.appendChild(act);
@@ -1294,7 +1323,7 @@
                     if (v.reward) said.appendChild(el('p', 'adm-small', 'Rewards: ' + esc(v.reward)));
                     card.appendChild(said);
                     var act = el('div', 'adm-act');
-                    var decide = function (action) { return function () { adm('/lab/contest', { id: v.id, action: action }).then(function (k) { note(box, k.text); loadCont(); }, function (e) { note(box, errText(e), true); }); }; };
+                    var decide = function (action) { return function () { var why = action === 'reject' ? whyAsk(action.charAt(0).toUpperCase() + action.slice(1)) : ''; if (why === null) return; adm('/lab/contest', { id: v.id, action: action, why: why }).then(function (k) { note(box, k.text); loadCont(); }, function (e) { note(box, errText(e), true); }); }; };
                     if (v.program) { var a = el('a', 'adm-btn', 'Open its program'); a.href = '../codelab/?p=' + encodeURIComponent(v.program.id); a.target = '_blank'; a.rel = 'noopener'; act.appendChild(a); }
                     var b2 = el('a', 'adm-btn', 'Open the contest'); b2.href = '../codelab/?contest=' + encodeURIComponent(v.id); b2.target = '_blank'; b2.rel = 'noopener'; act.appendChild(b2);
                     if (v.status === 'pending') { act.appendChild(sureButton('Approve', '', decide('approve'))); act.appendChild(sureButton('Reject', 'no', decide('reject'))); }
@@ -1350,7 +1379,7 @@
                         }, function (e) { note(box, errText(e), true); });
                     }));
                     if (v.now) act.appendChild(open(v.pid));
-                    var decide = function (action) { return function () { adm('/lab/report', { id: v.id, action: action }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); }); }; };
+                    var decide = function (action) { return function () { var why = (action === 'hide' || action === 'delete') ? whyAsk(action.charAt(0).toUpperCase() + action.slice(1)) : ''; if (why === null) return; adm('/lab/report', { id: v.id, action: action, why: why }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); }); }; };
                     if (v.state === 'open') {
                         if (v.now) act.appendChild(sureButton('Hide', 'no', decide('hide')));
                         if (v.now && me.role === 'dev') act.appendChild(sureButton('Delete', 'no', decide('delete'), 2));
@@ -1376,7 +1405,7 @@
                     if (v.note) card.appendChild(el('p', '', '&ldquo;' + esc(v.note) + '&rdquo;'));
                     var act = el('div', 'adm-act');
                     act.appendChild(open(v.pid));
-                    var decide = function (action) { return function () { adm('/lab/creport', { id: v.id, action: action }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); }); }; };
+                    var decide = function (action) { return function () { var why = action === 'delete' ? whyAsk(action.charAt(0).toUpperCase() + action.slice(1)) : ''; if (why === null) return; adm('/lab/creport', { id: v.id, action: action, why: why }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); }); }; };
                     if (v.state === 'open') {
                         act.appendChild(sureButton('Delete comment', 'no', decide('delete')));
                         act.appendChild(sureButton('Dismiss', '', decide('dismiss')));
@@ -1395,7 +1424,7 @@
                     card.appendChild(said);
                     card.appendChild(el('p', 'adm-small', 'On &ldquo;' + esc(v.sub) + '&rdquo; · ' + (v.auto ? 'hidden' : 'reported') + ' by ' + esc(v.by) + roleText(v.byRole) + ' ' + esc(when(v.at)) + decided(v)));
                     var act = el('div', 'adm-act');
-                    var decide = function (action) { return function () { adm('/lab/sreport', { id: v.id, action: action }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); }); }; };
+                    var decide = function (action) { return function () { var why = action === 'hide' ? whyAsk(action.charAt(0).toUpperCase() + action.slice(1)) : ''; if (why === null) return; adm('/lab/sreport', { id: v.id, action: action, why: why }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); }); }; };
                     if (v.state === 'open') {
                         if (v.now) act.appendChild(sureButton('Hide', 'no', decide('hide')));
                         act.appendChild(sureButton('Dismiss', '', decide('dismiss')));

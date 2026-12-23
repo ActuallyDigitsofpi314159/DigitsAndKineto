@@ -96,6 +96,7 @@
         chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
         more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
         restart: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+        copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
         back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
         bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
         sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
@@ -275,7 +276,7 @@
                     m.appendChild(el('div', { 'class': 'cl-mhead' }, [avatar(me, 34), el('div', {}, [el('div', { text: me.name, style: 'font-weight:800;overflow:hidden;text-overflow:ellipsis' }), el('div', { 'class': 'u', text: 'Signed in' })])]));
                     m.appendChild(el('hr'));
                     m.appendChild(menuLink('My profile and account', profileUrl(me.name), 'user'));
-                    m.appendChild(menuLink('Friends and messages', profileUrl(me.name) + '#friends', 'user'));
+                    m.appendChild(menuLink('Friends', profileUrl(me.name) + '#friends', 'user'));
                     m.appendChild(menuLink('My subpage', profileUrl(me.name) + '#sub', 'news'));
                     m.appendChild(el('button', { type: 'button', role: 'menuitem', 'class': 'cl-mi', onclick: function () { close(); var b = topBox.querySelector('.cl-icon[aria-haspopup]'); if (b) notesMenu(b); } }, [svg('bell'), 'Notifications', noteCount ? el('b', { text: n }) : null]));
                     m.appendChild(el('hr'));
@@ -1026,7 +1027,7 @@
             .replace("style-src 'unsafe-inline'", function (m) { return m + add('style'); });
     }
     function runner(holder, consoleBox, format, on) {
-        var frame = null, nonce = '', lines = 0, shotWait = null;
+        var frame = null, nonce = '', shotWait = null;
         // (its saves: at most one write every half second, and the last one when it stops)
         var storeT = 0, storeNext = null;
         function storeFlush() { clearTimeout(storeT); storeT = 0; if (storeNext) { storePut(storeNext.k, storeNext.d); storeNext = null; } }
@@ -1035,12 +1036,23 @@
             storeNext = { k: on.storeKey(), d: d };
             if (!storeT) storeT = setTimeout(storeFlush, 500);
         }
-        function log(text, cls) {
-            if (lines > 300) return;
-            lines++;
-            consoleBox.appendChild(el('div', { 'class': cls || '', text: text }));
+        // [2026-12-23] no limit on how much a program prints: lines are put on the page together, once a frame, and only
+        // past CONSOLE_MAX do the oldest go (more than that would freeze the tab)
+        var waiting = [], drawing = 0, CONSOLE_MAX = 100000;
+        function flushLog() {
+            drawing = 0;
+            var add = document.createDocumentFragment();
+            waiting.splice(0).forEach(function (l) { add.appendChild(el('div', { 'class': l.cls, text: l.text })); });
+            consoleBox.appendChild(add);
+            while (consoleBox.childElementCount > CONSOLE_MAX) consoleBox.removeChild(consoleBox.firstChild);
             consoleBox.scrollTop = consoleBox.scrollHeight;
         }
+        function log(text, cls) {
+            waiting.push({ text: text, cls: cls || '' });
+            if (waiting.length > CONSOLE_MAX) waiting.shift();
+            if (!drawing) drawing = setTimeout(flushLog, 50);
+        }
+        function clearLog() { waiting.length = 0; consoleBox.innerHTML = ''; }
         function onMsg(e) {
             if (!frame || e.source !== frame.contentWindow) return;
             var d = e.data;
@@ -1064,7 +1076,7 @@
             if (d.type === 'live') { if (d.result === 'rerun') on.restart(); else on.live(d.result); return; }
             // (a thumbnail, only when one was asked for: a JPEG data: URL, nothing else)
             if (d.type === 'shot') { if (shotWait) { var u = String(d.url || ''); shotWait(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(u) && u.length < 90000 ? u : ''); } return; }
-            if (d.type === 'clearlogs') { consoleBox.innerHTML = ''; lines = 0; return; } // (_clearLogs())
+            if (d.type === 'clearlogs') { clearLog(); return; } // (_clearLogs())
             if (d.type === 'log') log(String(d.text || ''), d.level === 'error' ? 'err' : d.level === 'warn' ? 'warn' : '');
             else if (d.type === 'error') {
                 log((d.line ? (d.file === 'html' ? 'index.html' : format === 'html' ? 'script.js' : 'Line') + ' ' + d.line + ': ' : '') + String(d.message || 'Error'), 'err');
@@ -1106,8 +1118,7 @@
         function embed(files, canvas) {
             if (frame) { frame.remove(); frame = null; }
             [].slice.call(holder.querySelectorAll('.cl-embednote')).forEach(function (n) { n.remove(); });
-            consoleBox.innerHTML = '';
-            lines = 0;
+            clearLog();
             nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
             // an uploaded build comes first (the address is the other way): the public link once a moderator said yes, the maker's private one till then
             var bd = on.build && on.build();
@@ -1141,8 +1152,7 @@
                 if (EMBED[format]) { embed(files, canvas); return; }
                 // [2026-12-20] Python: Restart goes to the same page (Python stays loaded there, a spare is ready), not a new one
                 if ((TEXTRUN[format] || format === 'py') && frame && frame.sent && frame.contentWindow && frame.isConnected && !frame.pg && !usesPygame(files)) {
-                    consoleBox.innerHTML = '';
-                    lines = 0;
+                    clearLog();
                     nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
                     frame.files = JSON.parse(JSON.stringify(files));
                     frame.at = Date.now();
@@ -1150,8 +1160,7 @@
                     return;
                 }
                 if (frame) frame.remove();
-                consoleBox.innerHTML = '';
-                lines = 0;
+                clearLog();
                 nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
                 var f = frame = el('iframe', { sandbox: 'allow-scripts allow-pointer-lock', title: 'The program', referrerpolicy: 'no-referrer' });
                 f.files = JSON.parse(JSON.stringify(files));
@@ -1324,8 +1333,14 @@
         var cls = 'cl-doc ' + (x.doc ? 'done' : 'blank') + (x.mine === 'pending' ? ' wait' : '');
         // [2026-12-19] a documented entry goes straight to its program (one documentation each); a blank one to the page that says how to write it
         var to = x.doc ? '?p=' + x.doc.id : '?doc=' + encodeURIComponent(x.id);
-        return el('a', { 'class': cls, href: CL + pretty(to), title: x.doc ? 'Read the documentation for ' + x.name : 'Blank: write the documentation for ' + x.name, target: tab ? '_blank' : null, rel: tab ? 'noopener' : null, onclick: tab ? null : function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || !onLab()) return; e.preventDefault(); go(to); } },
+        function open(to, attrs, kids) {
+            return el('a', Object.assign({ href: CL + pretty(to), target: tab ? '_blank' : null, rel: tab ? 'noopener' : null, onclick: tab ? null : function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || !onLab()) return; e.preventDefault(); go(to); } }, attrs), kids);
+        }
+        var tile = open(to, { 'class': cls, title: x.doc ? 'Read the documentation for ' + x.name : 'Blank: write the documentation for ' + x.name },
             inner.concat([x.doc ? el('b', { 'class': 'cl-docmark', text: 'Documented' }) : x.mine === 'pending' ? el('b', { 'class': 'cl-docmark wait', text: 'Waiting for a check' }) : null, x.pending ? el('b', { 'class': 'cl-docmark wait', text: x.pending + ' to check' }) : null]));
+        if (!x.doc) return tile;
+        // ([2026-12-23] a documented one opens its program, so the way to send another one is here too)
+        return el('div', { 'class': 'cl-docpair' }, [tile, open('?doc=' + encodeURIComponent(x.id), { 'class': 'cl-docbetter', title: 'Send your own documentation for ' + x.name, text: 'Write a better one' })]);
     }
     // the entries in groups by category, with a find box and a filter (blank / documented)
     function docList(box, entries, opts) {
@@ -2125,7 +2140,15 @@
         var tabs = el('div', { 'class': 'cl-files' });
         var edBox = el('div', { 'class': 'cl-editor', 'aria-label': 'Code editor' });
         var holder = el('div', { 'class': 'cl-preview' + (format === 'html' ? ' html' : '') });
-        var consoleBox = el('div', { 'class': 'cl-console', 'aria-live': 'polite' });
+        var consoleBox = el('div', { 'class': 'cl-console', 'aria-live': 'polite', tabindex: '0', title: 'Click here, then Ctrl+A to select everything the program printed' });
+        consoleBox.addEventListener('keydown', function (e) {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || String(e.key).toLowerCase() !== 'a') return;
+            e.preventDefault();
+            var all = document.createRange(), sel = window.getSelection();
+            all.selectNodeContents(consoleBox);
+            sel.removeAllRanges();
+            sel.addRange(all);
+        });
         var auto = el('input', { type: 'checkbox' });
         try { auto.checked = localStorage.getItem('dk-codelab-auto') !== '0'; } catch (e) { auto.checked = true; }
         auto.addEventListener('change', function () { try { localStorage.setItem('dk-codelab-auto', auto.checked ? '1' : '0'); } catch (e) {} });
@@ -2149,9 +2172,14 @@
         // a ProcessingJS canvas bigger than the space: shown smaller (the program sees its size)
         function fit() {
             var f = holder.querySelector('iframe');
-            if (format !== 'pjs') return;
+            var old = !(window.CSS && CSS.supports && CSS.supports('aspect-ratio', '1'));
+            if (format !== 'pjs') {
+                // ([2026-12-23] without aspect-ratio (older iPads) the stacked layout gave the box no height, so no canvas)
+                if (old && format !== 'html' && holder.clientWidth) holder.style.height = holder.clientWidth + 'px';
+                return;
+            }
             holder.style.aspectRatio = canvas.w + ' / ' + canvas.h;
-            holder.style.height = 'auto';
+            holder.style.height = old && holder.clientWidth ? (holder.clientWidth * canvas.h / canvas.w + holder.offsetHeight - holder.clientHeight) + 'px' : 'auto';
             if (!f) return;
             var k = holder.clientWidth / canvas.w;
             f.style.width = canvas.w + 'px';
@@ -2333,6 +2361,16 @@
             semiOnEnter(editor, format);
             AceRange = ace.require('ace/range').Range;
             startLive();
+            var findKey = function (e) {
+                if (!edBox.isConnected) { document.removeEventListener('keydown', findKey, true); return; }
+                if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'f') return;
+                var at = e.target, box = edBox.getBoundingClientRect();
+                if (at && !edBox.contains(at) && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) return; // (someone typing elsewhere)
+                if (box.bottom < 80 || box.top > window.innerHeight - 80) return; // (the code isn't on the screen: the page's own find)
+                e.preventDefault(); e.stopPropagation();
+                editor.execCommand('find');
+            };
+            document.addEventListener('keydown', findKey, true);
         }, function (e) { edBox.textContent = errText(e); });
         function fileNow() { return FILES[format].filter(function (k) { return sessions[k] === editor.getSession(); })[0]; }
 
@@ -2473,6 +2511,8 @@
                     toolbar.appendChild(save);
                 }
             }
+            // ([2026-12-23] your own program's code to the clipboard, exactly as it is: the file that's open)
+            if (mine) toolbar.appendChild(btn('Copy code', '', copyCode, 'copy'));
             if (EMBED[format] && (!p || mine)) toolbar.appendChild(btn('Link GitHub', '', linkGithub));
             if (UPLOADS && EMBED[format] && mine) toolbar.appendChild(btn(p.build ? 'Replace game' : 'Upload game', '', uploadGame, 'upload'));
             var right = el('div', { 'class': 'cl-tools-r' });
@@ -2482,6 +2522,18 @@
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
             right.appendChild(gear);
             toolbar.appendChild(right);
+        }
+        function copyCode() {
+            var k = editor ? fileNow() : FILES[format][0], text = sessions[k] ? sessions[k].getValue() : String(files[k] || '');
+            var said = function () { toast(FILES[format].length > 1 ? FILE_NAMES[k] + ' copied.' : 'Code copied.'); };
+            var old = function () {
+                var t = el('textarea', { style: 'position:fixed;left:-9999px;top:0', 'aria-hidden': 'true' });
+                t.value = text; document.body.appendChild(t); t.select();
+                var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+                t.remove();
+                if (ok) said(); else toast('Your browser wouldn’t copy it. Click in the code and press Ctrl+A, then Ctrl+C.', true);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(said, old); else old();
         }
         // [2026-12-21] Godot and Unity: the game stays on the maker's own GitHub Pages, so nothing is stored by Code Lab. Linking the
         // GitHub account (a code put in its public bio) proves the site is theirs: only that account's github.io is shown.
@@ -3047,6 +3099,7 @@
     function noteText(n) {
         var from = shownName(n.from);
         if (n.kind === 'av') return ['Your profile picture'];
+        if (n.kind === 'mod') return [from];
         if (n.kind === 'sub') return [from + ' posted an update on ', el('b', { text: n.sub })];
         if (n.kind === 'docs') return [n.text || 'Your documentation was checked.'];
         if (n.kind === 'contest') return [from + ' ' + (n.text || 'did something in') + ' ', el('b', { text: n.ctitle || 'a contest' })];
@@ -3057,7 +3110,7 @@
         return [from + ' replied in a thread you’re in'].concat(on);
     }
     function noteHref(n) {
-        return n.kind === 'contest' ? CL + '?contest=' + n.con : n.kind === 'docs' && !n.pid ? CL + '?docs=1' : n.kind === 'av' ? profileUrl(config.me ? config.me.name : '') : n.kind === 'sub' ? (n.pid ? CL + '?p=' + n.pid + '#updates' : profileUrl(n.owner) + '#sub') : CL + '?p=' + n.pid + (n.cid ? '#c-' + n.cid : '');
+        return n.kind === 'contest' ? CL + '?contest=' + n.con : n.kind === 'docs' && !n.pid ? CL + '?docs=1' : n.kind === 'av' || (n.kind === 'mod' && !n.pid) ? profileUrl(config.me ? config.me.name : '') : n.kind === 'sub' ? (n.pid ? CL + '?p=' + n.pid + '#updates' : profileUrl(n.owner) + '#sub') : CL + '?p=' + n.pid + (n.cid ? '#c-' + n.cid : '');
     }
     // [2026-12-17] the notifications into box, 20 at a time, the next ones as the end comes into
     // view (scroller: what scrolls, null for the page). Not clicked yet: darker, with a dot.
@@ -3213,15 +3266,15 @@
         // [2026-12-21] notifications, hiding your profile, and which badges it shows
         if (info && info.mine) {
             var prefHost = el('div', {});
-            root.appendChild(el('details', { 'class': 'cl-sec cl-acct', id: 'privacy' }, [el('summary', { text: 'Privacy, notifications and badges' }), prefHost]));
-            window.DKProfile.settings(prefHost, info);
+            root.appendChild(el('details', { 'class': 'cl-sec cl-acct', id: 'privacy' }, [el('summary', { text: 'Privacy and notifications' }), prefHost]));
+            window.DKProfile.settings(prefHost, info, { noGames: true });
         }
         // [2026-12-20] friends and messages (assets/dk-friends.js), here so you stay in Code Lab:
         // on your own profile the whole list, on someone else's "Add friend" or "Message"
         if (signedIn()) {
             var frHost = el('div', {});
             if (pr.mine) {
-                var fr = el('details', { 'class': 'cl-sec cl-acct', id: 'friends' }, [el('summary', { text: 'Friends and messages' }), frHost]);
+                var fr = el('details', { 'class': 'cl-sec cl-acct', id: 'friends' }, [el('summary', { text: 'Friends' }), frHost]);
                 root.appendChild(fr);
                 if (location.hash === '#friends') fr.open = true;
                 friendsJs(function () { window.DKFriends.panel(frHost, { profileUrl: profileUrl }); if (location.hash === '#friends') fr.scrollIntoView(); });
@@ -3229,6 +3282,28 @@
                 root.appendChild(frHost);
                 friendsJs(function () { window.DKFriends.profile(frHost, pr.name, { profileUrl: profileUrl }); });
             }
+        }
+        // [2026-12-23] your commenting history (only on your own profile), loaded when it's opened
+        if (pr.mine) {
+            var said = el('div', {}), sbox = el('details', { 'class': 'cl-sec cl-acct', id: 'comments' }, [el('summary', { text: 'Your comments' }), said]);
+            root.appendChild(sbox);
+            var more = function (pg) {
+                var wait = el('p', { 'class': 'cl-wait', text: 'Loading…' });
+                said.appendChild(wait);
+                S.call('/lab/mycomments?page=' + pg).then(function (j) {
+                    wait.remove();
+                    if (!j.total) { said.appendChild(el('p', { 'class': 'cl-empty', text: 'You haven’t commented yet.' })); return; }
+                    j.comments.forEach(function (c) {
+                        said.appendChild(el('a', { 'class': 'cl-said', href: CL + pretty('?p=' + c.pid) + '#c-' + c.cid }, [
+                            el('span', { 'class': 'cl-note', text: (c.reply ? 'Reply on ' : 'On ') + c.title + ' · ' + new Date(c.at).toLocaleDateString() + (c.score ? ' · ' + (c.score > 0 ? '+' : '') + c.score : '') }),
+                            el('span', { text: c.text })]));
+                    });
+                    if (j.more) { var b = btn('Show more', 'small', function () { b.remove(); more(pg + 1); }); said.appendChild(b); }
+                }, function (e) { wait.textContent = errText(e); });
+            };
+            var opened = false;
+            sbox.addEventListener('toggle', function () { if (sbox.open && !opened) { opened = true; more(0); } });
+            if (location.hash === '#comments') sbox.open = true;
         }
         // pinned
         if (pr.pins.length || pr.mine) {
@@ -3243,12 +3318,8 @@
             root.appendChild(sub);
             subpage(sub, pr);
         }
-        // [2026-12-21] DASH badges, most played games and leaderboard places (only what there is)
-        if (info) {
-            var more = el('section', { 'class': 'cl-sec' });
-            window.DKProfile.extras(more, info);
-            if (more.firstChild) root.appendChild(more);
-        }
+        // ([2026-12-23] no game stats, badges or leaderboard places here: those are on the site's account page only, so
+        // Code Lab never looks like it's advertising our games)
         // [2026-12-19] the list can be sorted: newest first, or most votes first
         var psort = qs().get('psort') === 'votes' ? 'votes' : 'recent';
         var all = el('section', { 'class': 'cl-sec' }, [el('div', { 'class': 'cl-row space' }, [el('h2', { text: pr.mine ? 'Your programs' : 'Programs' }),
@@ -3475,7 +3546,9 @@
             }));
             else if (signedIn()) icons.push(iconBtn('flag', 'Report this update', function () { reportPost(x); }, 'flag'));
             if (s.staff) icons.push(btn(x.hidden ? 'Show again' : 'Hide', 'small', function () {
-                S.call(x.hidden ? '/lab/sub/unhide' : '/lab/sub/hide', { owner: pr.id, post: x.id }).then(function (j) { setSub(j.sub); toast(j.text); }, function (e) { toast(errText(e), true); });
+                var why = '';
+                if (!x.hidden && !pr.mine) { why = (prompt('Hide this post\n\nType why (its owner will see this):', '') || '').trim(); if (!why) return; }
+                S.call(x.hidden ? '/lab/sub/unhide' : '/lab/sub/hide', { owner: pr.id, post: x.id, why: why }).then(function (j) { setSub(j.sub); toast(j.text); }, function (e) { toast(errText(e), true); });
             }));
             box.appendChild(el('div', { 'class': 'cl-cm' + (x.hidden ? ' cl-hidden' : '') }, [
                 el('div', { 'class': 'cl-cm-head' }, [avatar(pr, 32), el('div', { 'class': 'who' }, [nameLink(pr), el('span', { 'class': 'when', text: ago(x.at) + (x.edited ? ' (edited)' : '') })]),

@@ -85,3 +85,7 @@
 
 /* [2026-12-20] very small phones: the title fits without its speed lines */
 @media (max-width: 340px) { .outline-title .lines { display: none; } }
+/* [2026-12-23] comment history */
+.acct-said { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acct-said small { color: var(--text-2); }
+a.acct-said:hover small { text-decoration: underline; }

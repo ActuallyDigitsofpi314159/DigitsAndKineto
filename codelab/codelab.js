@@ -2842,6 +2842,7 @@
     function noteText(n) {
         var from = shownName(n.from);
         if (n.kind === 'av') return ['Your profile picture'];
+        if (n.kind === 'mod') return [from];
         if (n.kind === 'sub') return [from + ' posted an update on ', el('b', { text: n.sub })];
         if (n.kind === 'docs') return [n.text || 'Your documentation was checked.'];
         if (n.kind === 'contest') return [from + ' ' + (n.text || 'did something in') + ' ', el('b', { text: n.ctitle || 'a contest' })];
@@ -2852,7 +2853,7 @@
         return [from + ' replied in a thread you’re in'].concat(on);
     }
     function noteHref(n) {
-        return n.kind === 'contest' ? CL + '?contest=' + n.con : n.kind === 'docs' && !n.pid ? CL + '?docs=1' : n.kind === 'av' ? profileUrl(config.me ? config.me.name : '') : n.kind === 'sub' ? (n.pid ? CL + '?p=' + n.pid + '#updates' : profileUrl(n.owner) + '#sub') : CL + '?p=' + n.pid + (n.cid ? '#c-' + n.cid : '');
+        return n.kind === 'contest' ? CL + '?contest=' + n.con : n.kind === 'docs' && !n.pid ? CL + '?docs=1' : n.kind === 'av' || (n.kind === 'mod' && !n.pid) ? profileUrl(config.me ? config.me.name : '') : n.kind === 'sub' ? (n.pid ? CL + '?p=' + n.pid + '#updates' : profileUrl(n.owner) + '#sub') : CL + '?p=' + n.pid + (n.cid ? '#c-' + n.cid : '');
     }
     // [2026-12-17] the notifications into box, 20 at a time, the next ones as the end comes into
     // view (scroller: what scrolls, null for the page). Not clicked yet: darker, with a dot.

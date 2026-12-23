@@ -295,6 +295,10 @@ a.cl-doc:hover { border-color: var(--accent); }
 .cl-doc.wait { border-style: dotted; }
 .cl-docmark { font: 700 11px var(--font-body, inherit); color: var(--accent); }
 .cl-docmark.wait { color: var(--text-2); }
+.cl-docpair { display: inline-flex; flex-direction: column; gap: 3px; align-items: stretch; }
+.cl-docpair .cl-doc { flex: 1; }
+.cl-docbetter { font-size: 11.5px; text-align: center; color: var(--text-2); }
+.cl-docbetter:hover { color: var(--accent); }
 .cl-docstaff { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
 .cl-docgrid { max-width: 260px; }
 .cl-subrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
@@ -638,3 +642,8 @@ a.cl-doc:hover { border-color: var(--accent); }
 .cl-embednote p { margin: 0 0 8px; }
 .cl-embednote .cl-embedhead { font-weight: 700; font-size: 15px; }
 .cl-embednote .bad { color: #b3261e; }
+/* [2026-12-23] find (Ctrl+F) and a selected word: every match stands out */
+.ace_editor .ace_marker-layer .ace_selected-word { background: rgba(255, 196, 0, .35) !important; border: 1px solid #e6a800 !important; border-radius: 3px; }
+/* [2026-12-23] your comments, on your profile */
+.cl-said { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+a.cl-said:hover .cl-note { color: var(--accent); }

@@ -133,7 +133,7 @@
             // the ban box is shown once more after that)
             if (!j.player && j.ban && player) { try { sessionStorage.setItem(BAN, '1'); } catch (e) {} }
             if (!j.player) setPlayer(null, null); // (the key was signed out, or the name removed)
-            else if (!player || player.name !== j.player.name || player.pass !== j.player.pass || player.role !== j.player.role || (player.email || '') !== (j.player.email || '')) setPlayer(j.player);
+            else if (!player || player.name !== j.player.name || player.pass !== j.player.pass || player.role !== j.player.role || (player.dev || '') !== (j.player.dev || '') || (player.email || '') !== (j.player.email || '')) setPlayer(j.player);
             return player;
         }, function () { return player; });
     }
@@ -146,7 +146,7 @@
     // closes their party, and when they open multiplayer; the Account page when it opens.
     function keepBan(b) {
         if (!b || !b.name) return;
-        store.set(BAN, JSON.stringify({ name: String(b.name), until: +b.until || 0, msgs: (b.msgs || []).slice(0, 40).map(String) }));
+        store.set(BAN, JSON.stringify({ name: String(b.name), until: +b.until || 0, msgs: (b.msgs || []).slice(0, 40).map(String), why: String(b.why || '') }));
         if (banHere) setTimeout(banBox, 0);
     }
     function banNow() {
@@ -176,10 +176,11 @@
                 ? 'Your account ' + b.name + ' is banned for ' + howLong(b.until - Date.now()) + ' more (until ' + new Date(b.until).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '). Until then it can\u2019t play multiplayer, post scores or save.'
                 : 'Your account ' + b.name + ' was banned. It and its scores are gone, and nobody can use that username again.' })
         ];
+        if (b.why) kids.push(el('p', { text: 'Why: ' + b.why }));
         if (b.msgs.length) {
             kids.push(el('p', { text: 'You were banned for breaking the rules with ' + (b.msgs.length === 1 ? 'this message:' : 'these messages:') }));
             kids.push(el('div', { 'class': 'dkn-msgs' }, b.msgs.map(function (m) { return el('p', { text: m }); })));
-        } else {
+        } else if (!b.why) {
             kids.push(el('p', { text: 'You were banned by an admin.' }));
         }
         kids.push(el('p', { 'class': 'dkn-small' }, [document.createTextNode('The rules count everywhere: in private parties too, and even for messages that showed as ###. '), el('a', { href: SITE + '/terms/', target: '_blank', rel: 'noopener', text: 'Terms & Rules' })]));

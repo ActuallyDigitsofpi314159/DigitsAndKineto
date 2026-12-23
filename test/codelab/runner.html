@@ -40,6 +40,8 @@
 <style>
 html, body { margin: 0; padding: 0; background: #fff; overflow: hidden; width: 100%; height: 100%; }
 canvas { display: block; outline: none; }
+/* [2026-12-23] p5.js: a canvas bigger than the frame is shrunk to fit (p5 still reads the mouse right) */
+body.p5 canvas { max-width: 100vw !important; max-height: 100vh !important; width: auto !important; height: auto !important; }
 iframe { border: 0; width: 100%; height: 100%; display: block; background: #fff; }
 .cl-stop { font: 14px system-ui, sans-serif; color: #333; padding: 16px; }
 /* (the full-tab view: a canvas in the middle) */
@@ -102,7 +104,7 @@ body.full.html { display: block; background: #fff; }
         var was = console[k];
         console[k] = function () {
             var t = [].map.call(arguments, function (a) { try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch (e) { return String(a); } }).join(' ');
-            post('log', { text: t.slice(0, 1000), level: k });
+            post('log', { text: t.slice(0, 100000), level: k });
             try { was.apply(console, arguments); } catch (e) {}
         };
     });
@@ -414,7 +416,7 @@ body.full.html { display: block; background: #fff; }
             // (ProcessingJS keeps helpers on the function itself, color.toString for one, which drawing uses)
             Object.getOwnPropertyNames(was).forEach(function (x) { if (x !== 'length' && x !== 'name' && x !== 'prototype') p[k][x] = was[x]; });
         });
-        p.println = p.print = p.debug = function () { post('log', { text: [].map.call(arguments, String).join(' ').slice(0, 1000) }); };
+        p.println = p.print = p.debug = function () { post('log', { text: [].map.call(arguments, String).join(' ').slice(0, 100000) }); };
         Object.defineProperty(p, 'mouseIsPressed', { get: function () { return !!p.__mousePressed; }, configurable: true });
         Object.defineProperty(p, 'keyIsPressed', { get: function () { return !!p.__keyPressed; }, configurable: true });
         // [2026-12-17] Code Lab's own pictures and sounds (media.js); a name it doesn't have (one
@@ -482,20 +484,21 @@ body.full.html { display: block; background: #fff; }
         // [2026-12-19] Random, as in Java (Khan Academy's has it): new Random(seed) gives the same numbers for the same seed.
         // nextInt(), nextInt(n), nextDouble(), nextFloat(), nextBoolean() and nextGaussian() (bell-shaped: mean 0, spread 1).
         // Random.nextGaussian() and the others also work without new.
-        (function () {
-            var M48 = (1n << 48n) - 1n, MUL = 0x5DEECE66Dn, uniq = 8682522807148012n;
+        // ([2026-12-23] BigInt written as BigInt(): a browser without it must still be able to read this page)
+        if (typeof BigInt === 'function') (function () {
+            var M48 = (BigInt(1) << BigInt(48)) - BigInt(1), MUL = BigInt('0x5DEECE66D'), uniq = BigInt('8682522807148012');
             function R(seed) {
                 if (!(this instanceof R)) return R.dflt;
                 var s = seed === undefined ? BigInt(Math.floor(Math.random() * 281474976710656)) : BigInt(Math.floor(Number(seed)) || 0);
                 this._s = (s ^ MUL) & M48; this._g = null;
             }
             R.prototype.setSeed = function (seed) { this._s = (BigInt(Math.floor(Number(seed)) || 0) ^ MUL) & M48; this._g = null; };
-            R.prototype.next = function (bits) { this._s = (this._s * MUL + 0xBn) & M48; return Number(BigInt.asIntN(32, this._s >> (48n - BigInt(bits)))); };
+            R.prototype.next = function (bits) { this._s = (this._s * MUL + BigInt(11)) & M48; return Number(BigInt.asIntN(32, this._s >> (BigInt(48) - BigInt(bits)))); };
             R.prototype.nextInt = function (bound) {
                 if (bound === undefined) return this.next(32);
                 bound = Math.floor(Number(bound));
                 if (!(bound > 0)) throw new Error('Random.nextInt: the limit must be more than 0');
-                if ((bound & -bound) === bound) return Number((BigInt(bound) * BigInt(this.next(31))) >> 31n);
+                if ((bound & -bound) === bound) return Number((BigInt(bound) * BigInt(this.next(31))) >> BigInt(31));
                 var bits, val;
                 do { bits = this.next(31); val = bits % bound; } while (bits - val + (bound - 1) > 2147483647);
                 return val;
@@ -534,6 +537,14 @@ body.full.html { display: block; background: #fff; }
             // somewhere new is told as a move first; while the button is down nothing is added, so dragging is as it was)
             var atX = null, atY = null;
             canvas.addEventListener('mousemove', function (e) { atX = e.clientX; atY = e.clientY; });
+            // [2026-12-23] Backspace, Tab and Esc: ProcessingJS waits for the browser's "keypress" for them, which never
+            // comes, so keyPressed didn't run. It is sent after the keydown. (Backspace also mustn't go back a page.)
+            canvas.addEventListener('keydown', function (e) {
+                var k = e.keyCode;
+                if (k !== 8 && k !== 9 && k !== 27) return;
+                if (k === 8) e.preventDefault();
+                setTimeout(function () { canvas.dispatchEvent(new KeyboardEvent('keypress', { bubbles: true, cancelable: true, keyCode: k, which: k, charCode: 0 })); }, 0);
+            });
             document.addEventListener('mousedown', function (e) {
                 if (e.target === canvas && (e.clientX !== atX || e.clientY !== atY)) canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
             }, true);
@@ -609,6 +620,7 @@ body.full.html { display: block; background: #fff; }
         if (!readable(code)) return;
         var ps = pieces(code, parse(code));
         load(P5, function () {
+            document.body.classList.add('p5');
             var names = [];
             for (var k in window.p5.prototype) if (k.charAt(0) !== '_') names.push(k);
             post('names', { names: names.concat(['p5', 'preload', 'setup', 'draw', 'windowResized']) });

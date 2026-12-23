@@ -81,6 +81,20 @@
             try { return JSON.parse(saved('dk.scores.me') || 'null'); } catch (e) { return null; }
         };
         var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+        // ([2026-12-23] your name in its own font, with the DEV or HELPER tag, once dk-names.js is here)
+        var named = function (p) {
+            var row = { name: p.name, key: p.name, role: p.role, dev: p.dev };
+            return window.DKNames ? window.DKNames.html(row) + ' ' + window.DKNames.tag(row) : esc(p.name);
+        };
+        if (!window.DKNames && !document.querySelector('script[src*="dk-names.js"]')) {
+            var sheet = document.createElement('link'), js = document.createElement('script');
+            sheet.rel = 'stylesheet';
+            sheet.href = root + 'assets/dk-names.css';
+            js.src = root + 'assets/dk-names.js';
+            js.onload = function () { draw(); };
+            document.head.appendChild(sheet);
+            document.head.appendChild(js);
+        }
         function draw() {
             var p = me();
             if (!p) {
@@ -90,15 +104,16 @@
             var n = count > 99 ? '99+' : String(count);
             var all = count + social > 99 ? '99+' : String(count + social);
             box.innerHTML = '<button type="button" class="site-user-btn" aria-haspopup="true" aria-expanded="' + open + '">' +
-                '<span class="site-user-av" aria-hidden="true"></span><span class="site-user-name">' + esc(p.name) + '</span>' +
+                '<span class="site-user-av" aria-hidden="true"></span><span class="site-user-name">' + named(p) + '</span>' +
                 (count + social ? '<span class="site-user-count" aria-label="' + all + ' new">' + all + '</span>' : '') + '<span class="site-user-caret" aria-hidden="true">\u25BE</span></button>' +
                 (open ? '<div class="site-user-menu" role="menu">' +
                     '<a role="menuitem" href="' + root + 'account/">Account</a>' +
-                    '<a role="menuitem" href="' + root + 'account/#friends">Friends and messages' + (social ? ' <b>' + social + '</b>' : '') + '</a>' +
+                    '<a role="menuitem" href="' + root + 'account/#friends">Friends' + (social ? ' <b>' + social + '</b>' : '') + '</a>' +
                     '<a role="menuitem" href="' + root + 'profile/' + encodeURIComponent(p.name) + '">My Code Lab profile</a>' +
                     '<a role="menuitem" href="' + root + 'codelab/?notes=1">Notifications' + (count ? ' <b>' + n + '</b>' : '') + '</a>' +
                     '<a role="menuitem" href="' + root + 'codelab/">Community programs</a></div>' : '');
             box.querySelector('button').addEventListener('click', function () { open = !open; draw(); });
+            if (window.DKNames) window.DKNames.find(box);
         }
         document.addEventListener('mousedown', function (e) { if (open && !box.contains(e.target)) { open = false; draw(); } });
         document.addEventListener('keydown', function (e) { if (open && e.key === 'Escape') { open = false; draw(); } });

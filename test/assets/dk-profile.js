@@ -7,8 +7,9 @@
      DKProfile.load(name)              a promise of the profile
      DKProfile.status(profile)         online or last online, and the join date
      DKProfile.shut(host, profile)     a banned or private account's card
-     DKProfile.extras(host, profile)   badges, most played games, best places
-     DKProfile.settings(host, profile) the owner's: privacy, notifications, badges
+     DKProfile.extras(host, profile)   badges, last and most played games, best places
+                                       (the site's account page only: Code Lab shows no games)
+     DKProfile.settings(host, profile, { noGames }) the owner's: privacy, notifications, badges
    ========================================================================== */
 (function () {
     'use strict';
@@ -22,7 +23,17 @@
         fallingAnvil: ['Falling Anvil', 'Rare'], electrifying: ['Electrifying', 'Rare'], poisonous: ['Poisonous', 'Legendary'], reallyPointy: ['Really Pointy', 'Legendary'],
         backForMore: ['Back for More', 'Common'], oneOfMany: ['One of Many', 'Uncommon'], tenOfMany: ['Ten of Many', 'Rare'], hundredOfMany: ['Hundred of Many', 'Legendary'],
         pixelPerfect: ['Pixel Perfect', 'Legendary'], soLong: ['So Long', 'Legendary'], emotionalSupport: ['Emotional Support', 'Uncommon'], fullHouse: ['Full House', 'Rare'],
-        thatsNew: ["That's new", 'Secret'], dashingAllTheWay: ['Dashing All the Way', 'Legendary'] };
+        thatsNew: ["That's new", 'Secret'], dashingAllTheWay: ['Dashing All the Way', 'Legendary'],
+        whatAChad: ['What a Chad', 'Rare'], chaos: ['Chaos', 'Legendary'], areaZero: ['Area 0', 'Legendary'], absoluteLegend: ['Absolute Legend', 'Impossible'],
+        popular: ['Popular', 'Legendary'], photoFinish: ['Photo Finish', 'Legendary'], soLongBeGone: ['So long, be Gone', 'Legendary'], timingMaster: ['Timing Master', 'Legendary'],
+        comebackKid: ['Comeback Kid', 'Rare'], builtDifferent: ['Built Different', 'Impossible'] };
+    // [2026-12-23] each game's page (under games/) and colour, for the names in most played and most recent
+    var SITE = ((document.currentScript && document.currentScript.src) || '').replace(/assets\/dk-profile\.js.*$/, '');
+    var GAME = { dash: ['dash-parkour', '#eb0000'], wumpus: ['wumpus-hunt', '#cb791a'], maze: ['maze-man-2', '#7a3fe0'], gp: ['generic', '#0eb64e'], pol: ['path-of-light', '#6f6ac0'], aero: ['aero-2000', '#20ecff'], fph: ['fph', '#76ff5c'] };
+    function gameName(g) {
+        var x = GAME[g.key];
+        return x ? el('a', { 'class': 'pf-game', href: SITE + 'games/' + x[0] + '/', style: '--pf-g:' + x[1], text: g.game }) : el('span', { text: g.game });
+    }
     var RARITY = { Common: '#d9d9d9', Uncommon: '#5b74ff', Rare: '#22b626', Legendary: '#ff3347', Mythical: '#ff3ad0', Impossible: '#a63cff', Secret: '#ffffff' };
 
     var CSS = '.pf{color:var(--text,#f4f6fb);text-align:left}' +
@@ -37,6 +48,8 @@
         '.pf-list{list-style:none;margin:0;padding:0}.pf-list li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--border,#262a3b);font-size:14.5px}' +
         '.pf-list li span:first-of-type{flex:1;min-width:0}.pf-list em{font-style:normal;color:var(--text-2,#a9b1c6);font-size:13px;white-space:nowrap}' +
         '.pf-list b{min-width:30px}' +
+        '.pf-list .pf-game,.pf .pf-game{color:inherit;text-decoration:none;font-weight:700;border-radius:6px;outline:2px solid transparent;outline-offset:3px}' +
+        '.pf .pf-game:hover,.pf .pf-game:focus-visible{outline-color:var(--pf-g);box-shadow:0 0 0 6px transparent}' +
         '.pf label{display:flex;gap:9px;align-items:flex-start;padding:5px 0;cursor:pointer;font-size:14.5px}' +
         '.pf label input{width:18px;height:18px;margin:1px 0 0;flex:none}' +
         '.pf-picks{display:flex;flex-wrap:wrap;gap:4px 16px}.pf-picks label{min-width:170px}' +
@@ -116,9 +129,13 @@
             box.appendChild(el('h3', { text: 'Badges' }));
             box.appendChild(el('div', { 'class': 'pf-badges' }, p.badges.map(badge)));
         }
+        if (p.recent) {
+            box.appendChild(el('h3', { text: 'Most recent game' }));
+            box.appendChild(el('ul', { 'class': 'pf-list' }, [el('li', {}, [el('span', {}, [gameName(p.recent)]), el('em', { text: ago(p.recent.at) })])]));
+        }
         if (p.games && p.games.length) {
             box.appendChild(el('h3', { text: 'Most played' }));
-            box.appendChild(el('ul', { 'class': 'pf-list' }, p.games.map(function (g) { return el('li', {}, [el('span', { text: g.game }), el('em', { text: playtime(g.ms) })]); })));
+            box.appendChild(el('ul', { 'class': 'pf-list' }, p.games.map(function (g) { return el('li', {}, [el('span', {}, [gameName(g)]), el('em', { text: playtime(g.ms) })]); })));
         }
         if (p.places && p.places.length) {
             box.appendChild(el('h3', { text: 'Leaderboard places' }));
@@ -129,7 +146,7 @@
         if (box.firstChild) host.appendChild(box);
     }
 
-    function settings(host, p) {
+    function settings(host, p, opts) {
         style();
         var note = el('div', { 'class': 'pf-err', role: 'status' });
         function send(body, undo) {
@@ -143,10 +160,10 @@
             return el('label', {}, [c, el('span', { text: text })]);
         }
         var box = el('div', { 'class': 'pf' }, [
-            tick('Show me notifications for friend requests, messages and invites', p.mine.notify, 'notify'),
+            tick('Show me notifications for friend requests and invites', p.mine.notify, 'notify'),
             tick('Hide my profile from the public (friends still see it)', p.mine['private'], 'private')
         ]);
-        var got = p.mine.got.filter(function (k) { return BADGES[k]; });
+        var got = opts && opts.noGames ? [] : p.mine.got.filter(function (k) { return BADGES[k]; });
         if (got.length) {
             var chosen = (p.badges || []).slice();
             box.appendChild(el('h3', { text: 'Badges on your profile (up to three)' }));

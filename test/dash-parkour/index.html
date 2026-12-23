@@ -27379,7 +27379,7 @@ function program() {
   var badgeWidth = 600;
   var startY = 270;
   var targetY = 270;
-  var badgeClassOrder = ["General", "Obstacles", "Worlds"];
+  var badgeClassOrder = ["General", "Multiplayer", "Obstacles", "Worlds"];
 
   // Live Settings States (Notice how your true/false defaults are set here!)
   var settings = {
@@ -27546,6 +27546,293 @@ function program() {
   SAVE_TEMPLATE_Y.holiday = 0;
   var SaveY = makeSaveSystem(SAVE_TEMPLATE_Y);
   achievementStates.fullHouse = false; // [v1.10] (after the older layouts: saved in mpModes)
+  // ---- [2026-12-23] the January achievements. Not in the save code (the main game reads the same
+  // codes): kept on this device for each account, and with the account (see janSync) ----
+  var JAN = {
+    whatAChad: "What a Chad",
+    chaos: "Chaos",
+    areaZero: "Area 0",
+    absoluteLegend: "Absolute Legend",
+    popular: "Popular",
+    photoFinish: "Photo Finish",
+    soLongBeGone: "So long, be Gone",
+    timingMaster: "Timing Master",
+    comebackKid: "Comeback Kid",
+    builtDifferent: "Built Different"
+  };
+  for (var janK in JAN) {
+    achievementStates[janK] = false;
+  }
+  var janWho = null, // whose are loaded ("": a guest)
+    janFlawless = [], // levels beaten without taking damage (Absolute Legend)
+    janRun = { hp: 100 }, // this go at this level
+    janBoingAt = 0,
+    janFullSince = 0,
+    janSent = "",
+    janBusy = false,
+    janSince = 0,
+    janNext = 0,
+    janGoals = 0;
+  var janName = function () {
+    return window.DKScores && window.DKScores.player ? String(window.DKScores.player.name).toLowerCase() : "";
+  };
+  var janStore = function () {
+    try {
+      var got = [];
+      for (var k in JAN) {
+        if (achievementStates[k]) {
+          got.push(k);
+        }
+      }
+      window.localStorage.setItem("dashparkour-jan:" + (janWho || ""), JSON.stringify({ got: got, fl: janFlawless }));
+    } catch (e) {}
+  };
+  var janRefresh = function () {
+    initAchievements();
+    groupBadges();
+  };
+  var janLoad = function () {
+    janWho = janName();
+    janSent = "";
+    var st = {};
+    try {
+      st = JSON.parse(window.localStorage.getItem("dashparkour-jan:" + janWho) || "{}") || {};
+    } catch (e) {}
+    for (var k in JAN) {
+      achievementStates[k] = (st.got || []).indexOf(k) >= 0;
+    }
+    janFlawless = (st.fl || []).slice(0, 16);
+    janRefresh();
+  };
+  var janGet = function (key) {
+    if (!achievementStates[key]) {
+      unlockAchievement(JAN[key]);
+      janStore();
+    }
+  };
+  var janLeft = function () {
+    var base = "Beat every level without taking damage.",
+      out = [];
+    if (achievementStates.absoluteLegend || !janFlawless.length) {
+      return base;
+    }
+    for (var i = 0; i < PM_LEVELS; i++) {
+      if (janFlawless.indexOf(i) < 0) {
+        out.push((i >= 12 ? "X" : Math.floor(i / 4) + 1) + "-" + (i % 4 + 1));
+      }
+    }
+    return base + " Left: " + out.join(" ");
+  };
+  // a new go at a level
+  var janStart = function () {
+    janRun = { hp: 100, cp: false, hurt: false, deaths: 0, dead: false, caught: false, red: false, done: false };
+  };
+  var janHasCheckpoint = function (i) {
+    var L = levels[i],
+      parts = L && L.levels ? L.levels : [L];
+    return parts.some(function (part) {
+      return !!part && (part.objects || []).some(function (o) {
+        return o.type === "checkpoint";
+      });
+    });
+  };
+  // the level is beaten (recordLevelTime)
+  var janDone = function (i) {
+    if (janRun.done || DKV.on || MP.active && (MP.specRun || MP.spectating)) {
+      return;
+    }
+    noteRunTaint();
+    if (levelTainted) {
+      return;
+    }
+    janRun.done = true;
+    // (in LINKED and RELAY others play part of the level)
+    if (!(MP.active && mpCount() > 1 && (MP.mode === "linked" || MP.mode === "relay"))) {
+      if (!janRun.cp && janHasCheckpoint(i)) {
+        janGet("whatAChad");
+      }
+      if (janRun.deaths > 20) {
+        janGet("comebackKid");
+      }
+      if (!janRun.hurt && !janRun.deaths && i < PM_LEVELS && janFlawless.indexOf(i) < 0) {
+        janFlawless.push(i);
+        if (janFlawless.length >= PM_LEVELS) {
+          janGet("absoluteLegend");
+        }
+        janStore();
+        janRefresh();
+      }
+    }
+    if (MP.active && MP.mode === "freeze" && mpCount() > 1 && janRun.red && !janRun.caught) {
+      janGet("timingMaster");
+    }
+  };
+  var janBoing = function () {
+    if (Date.now() - janBoingAt < 60000) {
+      janGet("soLongBeGone");
+    }
+    janBoingAt = Date.now();
+  };
+  // (the host) two players crossed the line within half a second of each other
+  var janFin = function (m) {
+    if (!mpRaceLike()) {
+      return;
+    }
+    var first = MP.janFin;
+    if (!first || first.ses !== m.ses) {
+      MP.janFin = { ses: m.ses, id: m.id, at: Date.now() };
+    } else if (m.id !== first.id && Date.now() - first.at <= 500) {
+      var msg = { t: "photo", ses: m.ses, a: first.id, b: m.id };
+      mpBroadcast(msg);
+      mpHandle(msg, MP.myId);
+    }
+  };
+  // signed in: the badges go to the account (for the profile, and your other devices)
+  var janSync = function () {
+    var S = window.DKScores;
+    if (!S || !S.player || DKV.on || window.__dashFresh || !dkSync || janBusy) {
+      return;
+    }
+    if (!janSince) {
+      janSince = Date.now();
+    }
+    var owner = String(dashAcctOf(dashFileNo()) || "").toLowerCase();
+    // (not until the save here is surely this account's)
+    if (Date.now() - janSince < 8000 || owner && owner !== janWho) {
+      return;
+    }
+    var got = achUnlockedKeys().concat(["welcome"], janFlawless.map(function (i) {
+      return "fl" + i;
+    }));
+    if (typeof holAllFound === "function" && holAllFound()) {
+      got.push("dashingAllTheWay");
+    }
+    var sig = janWho + ":" + janGoals + ":" + got.join(",");
+    if (sig === janSent) {
+      return;
+    }
+    janSent = sig;
+    janBusy = true;
+    var who = janWho;
+    S.call("/dash/badges", { got: got }).then(function (j) {
+      janBusy = false;
+      if (who !== janName()) {
+        return;
+      }
+      var changed = false;
+      (j.got || []).forEach(function (k) {
+        var fl = /^fl(\d+)$/.exec(k);
+        if (fl && +fl[1] < PM_LEVELS && janFlawless.indexOf(+fl[1]) < 0) {
+          janFlawless.push(+fl[1]);
+          changed = true;
+        } else if (JAN.hasOwnProperty(k) && !achievementStates[k] && (j.earned || []).indexOf(k) < 0) {
+          achievementStates[k] = true; // (from another device: not a new unlock)
+          changed = true;
+        }
+      });
+      (j.earned || []).forEach(function (k) {
+        if (JAN.hasOwnProperty(k)) {
+          janGet(k);
+          changed = true;
+        }
+      });
+      if (changed) {
+        janStore();
+        janRefresh();
+      }
+    }, function () {
+      janBusy = false;
+    });
+  };
+  var janTick = function () {
+    if (DKV.on) {
+      return;
+    }
+    if (janName() !== janWho) {
+      janSince = 0;
+      janLoad();
+    }
+    if (p && scene === "game" && !levelEnd && !(MP.active && (MP.spectating || MP.specRun))) {
+      if (checkpointReached) {
+        janRun.cp = true;
+      }
+      var dead = !!(p.dead || p.deathTriggered || p.health <= 0);
+      if (dead && !janRun.dead) {
+        janRun.deaths++;
+      }
+      janRun.dead = dead;
+      if (p.health < janRun.hp - 0.01) {
+        janRun.hurt = true;
+      }
+      janRun.hp = p.health;
+    }
+    // a party of 12 (the most there can be)
+    var full = MP.active && mpCount() >= 12;
+    if (full && scene === "game") {
+      janGet("chaos");
+    }
+    if (full && MP.isHost) {
+      janFullSince = janFullSince || Date.now();
+      if (Date.now() - janFullSince >= 5 * 60000) {
+        janGet("popular");
+      }
+    } else {
+      janFullSince = 0;
+    }
+    if (Date.now() >= janNext) {
+      janNext = Date.now() + 3000;
+      janSync();
+    }
+  };
+  // (the badge pictures: a Dash with eyes, shades or dizzy spirals)
+  var janDash = function (x, y, sz, col, eyes) {
+    __p.noStroke();
+    __p.fill(col[0], col[1], col[2]);
+    __p.rect(x - sz / 2, y - sz / 2, sz, sz, sz * 0.25);
+    var ex = sz * 0.2,
+      ey = y - sz * 0.12;
+    if (eyes === "none") {
+      return;
+    }
+    __p.fill(255);
+    __p.ellipse(x - ex, ey, sz * 0.3, sz * 0.3);
+    __p.ellipse(x + ex, ey, sz * 0.3, sz * 0.3);
+    if (eyes === "spiral") {
+      __p.noFill();
+      __p.stroke(0);
+      __p.strokeWeight(sz * 0.025);
+      [x - ex, x + ex].forEach(function (cx) {
+        for (var r = 1; r <= 3; r++) {
+          __p.arc(cx + (r % 2 ? sz * 0.012 : -sz * 0.012), ey, sz * 0.075 * r, sz * 0.075 * r, r % 2 ? 0 : 180, r % 2 ? 200 : 380);
+        }
+      });
+      __p.noStroke();
+      return;
+    }
+    __p.fill(0);
+    __p.ellipse(x - ex + sz * 0.03, ey, sz * 0.14, sz * 0.14);
+    __p.ellipse(x + ex + sz * 0.03, ey, sz * 0.14, sz * 0.14);
+    if (eyes === "shades") {
+      __p.fill(20);
+      __p.rect(x - sz * 0.4, ey - sz * 0.13, sz * 0.36, sz * 0.24, sz * 0.08);
+      __p.rect(x + sz * 0.04, ey - sz * 0.13, sz * 0.36, sz * 0.24, sz * 0.08);
+      __p.rect(x - sz * 0.06, ey - sz * 0.09, sz * 0.12, sz * 0.05);
+      __p.fill(255, 255, 255, 110);
+      __p.ellipse(x - sz * 0.3, ey - sz * 0.05, sz * 0.09, sz * 0.05);
+      __p.ellipse(x + sz * 0.14, ey - sz * 0.05, sz * 0.09, sz * 0.05);
+    }
+  };
+  var janPortal = function (x, y, w) {
+    __p.noStroke();
+    __p.fill(90, 40, 200);
+    __p.ellipse(x, y, w, w * 0.42);
+    __p.fill(150, 90, 255);
+    __p.ellipse(x, y, w * 0.74, w * 0.3);
+    __p.fill(210, 180, 255);
+    __p.ellipse(x, y, w * 0.46, w * 0.18);
+    __p.fill(255);
+    __p.ellipse(x, y, w * 0.2, w * 0.08);
+  };
   // Read either kind of code; null if it isn't one.
   var savedPlayerName = "";
   var decodeAnySave = function decodeAnySave(str) {
@@ -27824,6 +28111,88 @@ function program() {
       class: "General",
       locked: !achievementStates.thatsNew,
       shown: !achievementStates.thatsNew
+    },
+    // [2026-12-23] the January batch
+    {
+      name: "What a Chad",
+      img: imgs.whatAChadIcon,
+      description: "Who needs those anyway?",
+      tutorial: "Beat a level without touching a checkpoint.",
+      rarity: "Rare",
+      class: "General",
+      locked: !achievementStates.whatAChad
+    }, {
+      name: "Chaos",
+      img: imgs.chaosIcon,
+      description: "I can't even read the chat.",
+      tutorial: "Play in a party with 12 people.",
+      rarity: "Legendary",
+      class: "General",
+      locked: !achievementStates.chaos
+    }, {
+      name: "So long, be Gone",
+      img: imgs.soLongBeGoneIcon,
+      description: "Is that legal?",
+      tutorial: "Send 2 Boings into the void within a minute of each other.",
+      rarity: "Legendary",
+      class: "General",
+      locked: !achievementStates.soLongBeGone
+    }, {
+      name: "Comeback Kid",
+      img: imgs.comebackKidIcon,
+      description: "Way to power through.",
+      tutorial: "Finish a level after more than 20 deaths.",
+      rarity: "Rare",
+      class: "General",
+      locked: !achievementStates.comebackKid
+    }, {
+      name: "Built Different",
+      img: imgs.builtDifferentIcon,
+      description: "I am speed.",
+      tutorial: "Get #1 on a level's leaderboard.",
+      rarity: "Impossible",
+      class: "General",
+      locked: !achievementStates.builtDifferent
+    }, {
+      name: "Popular",
+      img: imgs.popularIcon,
+      description: "Dashes, Dashes, one at a time!",
+      tutorial: "Host a full party (12) for at least 5 minutes.",
+      rarity: "Legendary",
+      class: "Multiplayer",
+      locked: !achievementStates.popular
+    }, {
+      name: "Photo Finish",
+      img: imgs.photoFinishIcon,
+      description: "Do we need a tiebreaker?",
+      tutorial: "Finish a multiplayer race within 0.5 seconds of another player.",
+      rarity: "Legendary",
+      class: "Multiplayer",
+      locked: !achievementStates.photoFinish
+    }, {
+      name: "Timing Master",
+      img: imgs.timingMasterIcon,
+      description: "Best reflexes in the game.",
+      tutorial: "Finish a FREEZE level without getting caught.",
+      rarity: "Legendary",
+      class: "Multiplayer",
+      locked: !achievementStates.timingMaster
+    }, {
+      name: "Absolute Legend",
+      img: imgs.absoluteLegendIcon,
+      description: "How long did this take you?",
+      tutorial: janLeft(),
+      rarity: "Impossible",
+      class: "Worlds",
+      locked: !achievementStates.absoluteLegend
+    }, {
+      name: "Area 0",
+      img: imgs.areaZeroIcon,
+      description: "Um... Where does that lead?",
+      tutorial: "Fall into Area 0.",
+      rarity: "Legendary",
+      class: "Obstacles",
+      locked: !achievementStates.areaZero
     }];
   }
   var groupedAchievements = {};
@@ -28026,6 +28395,9 @@ function program() {
       "That's new": "thatsNew",
       "Full House": "fullHouse"
     };
+    for (var janKey in JAN) {
+      keyMap[JAN[janKey]] = janKey;
+    }
     var key = keyMap[achievementName];
     if (key && !achievementStates[key] && !DKV.on) {
       // ([v1.11] not while reviewing a run: nothing done then is yours)
@@ -28101,6 +28473,9 @@ function program() {
       "That's new": "thatsNew",
       "Full House": "fullHouse"
     };
+    for (var janKey in JAN) {
+      keyMap[JAN[janKey]] = janKey;
+    }
     var syncVisibility = function syncVisibility(b) {
       if (b.name === "Parkour Champion" || b.name === "Poisonous" || b.name === "Really Pointy") {
         b.shown = !achievementStates.nonStop;
@@ -28514,7 +28889,7 @@ function program() {
       var list = groupedAchievements[className] || [];
       var currentX = startX;
       // [v1.6] each section's name on a coloured tab
-      var tabCol = className === "General" ? __p.color(0, 120, 255) : className === "Obstacles" ? __p.color(235, 120, 0) : className === "Events" ? __p.color(214, 30, 42) : __p.color(0, 165, 80);
+      var tabCol = className === "Multiplayer" ? __p.color(235, 30, 40) : className === "General" ? __p.color(0, 120, 255) : className === "Obstacles" ? __p.color(235, 120, 0) : className === "Events" ? __p.color(214, 30, 42) : __p.color(0, 165, 80);
       var tabW = arcMeasureLine(className, s / 6.5) + 26;
       __p.fill(tabCol);
       __p.stroke(0);
@@ -30621,6 +30996,10 @@ function program() {
       this.vy += this.gravity * DT;
       if (this.y > 1000) {
         unlockAchievement("So Long");
+        if (!this.janGone) {
+          this.janGone = true; // [2026-12-23]
+          janBoing();
+        }
       }
     }
 
@@ -44117,6 +44496,10 @@ function program() {
     this.prevVy = this.vy;
     if (p.x < this.x) {
       p.lastHurtBy = "lost the race to ECH0"; // [v5] for the multiplayer death message
+      // [2026-12-23] (the trail behind ECH0 is Area 0)
+      if (p.health > 0 && !p.deathTriggered && !MP.spectating && !MP.specRun) {
+        janGet("areaZero");
+      }
       p.health = 0;
     }
 
@@ -47148,6 +47531,7 @@ function program() {
       return;
     }
     pr.then(function (j) {
+      janGoals++; // [2026-12-23] (a new time: ask the server again about #1)
       res.state = j.denied ? "denied" : "ok";
       res.j = j;
       if (j.rec && R) {
@@ -49366,6 +49750,7 @@ function program() {
     if (!MP.specRun && !DKV.on) {
       holCommit(index);
     }
+    janDone(index); // [2026-12-23]
     return holRecordTime0.apply(this, arguments);
   };
   var holTouch = function holTouch(cx, cy, reach) {
@@ -50228,7 +50613,7 @@ function program() {
       fix(badgeMap["Dashing All the Way"]);
     }
     // the Events section (under Worlds) is only there while it has a badge to show
-    badgeClassOrder = on ? ["General", "Obstacles", "Worlds", "Events"] : ["General", "Obstacles", "Worlds"];
+    badgeClassOrder = on ? ["General", "Multiplayer", "Obstacles", "Worlds", "Events"] : ["General", "Multiplayer", "Obstacles", "Worlds"];
     holBadgeSig = sig;
   };
 
@@ -50995,6 +51380,7 @@ function program() {
     // Speedrun
     levelTimeSaved = false;
     levelTainted = ""; // [v1.9]
+    janStart(); // [2026-12-23]
     levelNewBest = false;
     speedClock.resetTime();
     speedClock.resetTime();
@@ -51109,6 +51495,232 @@ function program() {
       h: __p.height,
       mImg: function mImg() {
         drawIdleBoing(300, 100, 300);
+      }
+    },
+    whatAChadIcon: {
+      // [2026-12-23] a checkpoint nobody reached, and a Dash going past it
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(228, 246, 228);
+        __p.noStroke();
+        __p.fill(95);
+        __p.rect(40, 440, 520, 200, 24);
+        __p.stroke(90);
+        __p.strokeWeight(18);
+        __p.line(310, 440, 310, 130);
+        __p.stroke(130);
+        __p.strokeWeight(8);
+        __p.fill(175);
+        __p.beginShape();
+        __p.vertex(318, 140);
+        __p.bezierVertex(380, 110, 420, 190, 500, 155);
+        __p.vertex(500, 280);
+        __p.bezierVertex(420, 315, 380, 235, 318, 265);
+        __p.endShape(__p.CLOSE);
+        janDash(170, 330, 160, [255, 0, 0]);
+        __p.stroke(120);
+        __p.strokeWeight(10);
+        __p.line(45, 290, 75, 290);
+        __p.line(35, 340, 75, 340);
+        __p.line(45, 390, 75, 390);
+      }
+    },
+    chaosIcon: {
+      // [2026-12-23] twelve players in a heap
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(255, 232, 232);
+        var cols = [[255, 0, 0], [0, 120, 255], [0, 170, 90], [235, 120, 0], [165, 70, 255], [240, 60, 170], [0, 170, 190], [230, 190, 0], [120, 80, 50], [90, 90, 110], [120, 200, 40], [200, 40, 60]];
+        var at = [[170, 210, -25], [300, 160, 10], [430, 220, 35], [130, 330, 15], [250, 270, -40], [370, 290, 60], [475, 340, -15], [180, 440, -55], [300, 400, 5], [420, 430, 40], [260, 495, 20], [360, 490, -30]];
+        for (var i = 0; i < 12; i++) {
+          __p.pushMatrix();
+          __p.translate(at[i][0], at[i][1]);
+          __p.rotate(at[i][2]);
+          janDash(0, 0, 128, cols[i]);
+          __p.popMatrix();
+        }
+      }
+    },
+    areaZeroIcon: {
+      // [2026-12-23] Area 0 (what trails ECH0), with a Dash falling in
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(0, 0, 40);
+        ech0Background(0, 0);
+        __p.pushMatrix();
+        __p.translate(300, 310);
+        __p.rotate(28);
+        janDash(0, 0, 130, [255, 0, 0]);
+        __p.popMatrix();
+      }
+    },
+    absoluteLegendIcon: {
+      // [2026-12-23] the 1%
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(70, 20, 130);
+        __p.noStroke();
+        __p.fill(255, 255, 255, 22);
+        for (var a = 0; a < 360; a += 30) {
+          __p.triangle(300, 300, 300 + 420 * __p.cos(a), 300 + 420 * __p.sin(a), 300 + 420 * __p.cos(a + 14), 300 + 420 * __p.sin(a + 14));
+        }
+        var c = __p.externals.context;
+        c.save();
+        c.font = "bold 230px sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.lineJoin = "round";
+        c.lineWidth = 22;
+        c.strokeStyle = "#000";
+        c.strokeText("1%", 300, 315);
+        c.fillStyle = "#ffd750";
+        c.fillText("1%", 300, 315);
+        c.restore();
+      }
+    },
+    popularIcon: {
+      // [2026-12-23] a Dash in shades in a spotlight
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(30, 15, 45);
+        __p.noStroke();
+        __p.fill(255, 245, 190, 75);
+        __p.quad(250, 0, 350, 0, 500, 470, 100, 470);
+        __p.fill(255, 245, 190, 140);
+        __p.ellipse(300, 470, 400, 90);
+        janDash(300, 340, 240, [255, 0, 0], "shades");
+      }
+    },
+    photoFinishIcon: {
+      // [2026-12-23] two Dashes landing on the portal at once
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(225, 232, 255);
+        janPortal(300, 450, 420);
+        __p.pushMatrix();
+        __p.translate(215, 290);
+        __p.rotate(-12);
+        janDash(0, 0, 150, [255, 0, 0]);
+        __p.popMatrix();
+        __p.pushMatrix();
+        __p.translate(385, 290);
+        __p.rotate(12);
+        janDash(0, 0, 150, [0, 120, 255]);
+        __p.popMatrix();
+        __p.stroke(140);
+        __p.strokeWeight(10);
+        __p.line(180, 110, 185, 180);
+        __p.line(240, 100, 242, 175);
+        __p.line(360, 100, 358, 175);
+        __p.line(420, 110, 415, 180);
+      }
+    },
+    soLongBeGoneIcon: {
+      // [2026-12-23] two Boings gone
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(235, 240, 255);
+        __p.pushMatrix();
+        __p.translate(185, 215);
+        __p.rotate(-18);
+        drawIdleBoing(0, 0, 170);
+        __p.popMatrix();
+        __p.pushMatrix();
+        __p.translate(415, 285);
+        __p.rotate(18);
+        drawIdleBoing(0, 0, 170);
+        __p.popMatrix();
+      }
+    },
+    timingMasterIcon: {
+      // [2026-12-23] the Parkour Master's back, under a red light
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(200, 25, 35);
+        __p.noStroke();
+        __p.fill(255, 90, 90);
+        __p.ellipse(300, 300, 470, 470);
+        __p.stroke(20, 5, 60);
+        __p.strokeWeight(10);
+        __p.fill(125, 60, 215);
+        __p.quad(300, 110, 430, 275, 300, 440, 170, 275);
+        __p.fill(40, 20, 120);
+        __p.beginShape();
+        __p.vertex(170, 275);
+        __p.vertex(430, 275);
+        __p.bezierVertex(465, 350, 480, 420, 455, 490);
+        __p.bezierVertex(360, 515, 240, 515, 145, 490);
+        __p.bezierVertex(120, 420, 135, 350, 170, 275);
+        __p.endShape(__p.CLOSE);
+        __p.stroke(75, 45, 165);
+        __p.strokeWeight(8);
+        __p.line(250, 300, 225, 480);
+        __p.line(300, 305, 300, 492);
+        __p.line(350, 300, 375, 480);
+      }
+    },
+    comebackKidIcon: {
+      // [2026-12-23] made it to the portal, seeing stars
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(226, 246, 228);
+        janPortal(300, 460, 420);
+        __p.pushMatrix();
+        __p.translate(300, 325);
+        __p.rotate(-8);
+        janDash(0, 0, 240, [255, 0, 0], "spiral");
+        __p.popMatrix();
+        __p.noStroke();
+        __p.fill(255, 200, 0);
+        [[180, 150, 26], [300, 105, 32], [420, 150, 26]].forEach(function (s) {
+          __p.beginShape();
+          for (var a = 0; a < 10; a++) {
+            var r = a % 2 ? s[2] * 0.45 : s[2];
+            __p.vertex(s[0] + r * __p.cos(a * 36 - 90), s[1] + r * __p.sin(a * 36 - 90));
+          }
+          __p.endShape(__p.CLOSE);
+        });
+      }
+    },
+    builtDifferentIcon: {
+      // [2026-12-23] the #1 trophy
+      w: __p.width,
+      h: __p.height,
+      mImg: function mImg() {
+        __p.background(240, 230, 255);
+        __p.noFill();
+        __p.stroke(205, 150, 0);
+        __p.strokeWeight(30);
+        __p.ellipse(175, 220, 120, 140);
+        __p.ellipse(425, 220, 120, 140);
+        __p.stroke(0);
+        __p.strokeWeight(10);
+        __p.fill(255, 200, 30);
+        __p.rect(270, 350, 60, 100);
+        __p.rect(200, 440, 200, 60, 14);
+        __p.beginShape();
+        __p.vertex(180, 120);
+        __p.vertex(420, 120);
+        __p.bezierVertex(420, 300, 370, 370, 300, 370);
+        __p.bezierVertex(230, 370, 180, 300, 180, 120);
+        __p.endShape(__p.CLOSE);
+        var c = __p.externals.context;
+        c.save();
+        c.font = "bold 130px sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillStyle = "#6a2bd9";
+        c.fillText("#1", 300, 232);
+        c.restore();
       }
     },
     dedBoingIcon: {
@@ -60129,6 +60741,7 @@ function program() {
     if (!mpFzEligible()) {
       return;
     }
+    janRun.caught = true; // [2026-12-23]
     p.lastHurtBy = why;
     p.health = 0;
     p.hurtFrames = 15;
@@ -60153,6 +60766,7 @@ function program() {
       prev: was && was.ses === m.ses ? was.s : null // [v1.9] (he turns away again after a red light)
     };
     if (m.s === "red") {
+      janRun.red = true; // [2026-12-23]
       MP.fzRed = {
         n: m.n,
         lp: -1,
@@ -61029,10 +61643,19 @@ function program() {
         var finSpec = m.id === MP.myId ? MP.spectating || MP.specRun : !!finPl && (finPl.spec || !!(finPl.st && finPl.st.spc));
         // [v1.7] one result per race: after the results closed, a late finish
         // decided it again (a second RACE OVER, with new percents, and its unlock)
+        if (MP.isHost && m.ses === MP.session && !finSpec) {
+          janFin(m); // [2026-12-23] Photo Finish (before the one result, below)
+        }
         if (MP.isHost && m.ses === MP.session && !MP.raceDecided && !finSpec && MP.raceDoneSes !== m.ses) {
           MP.raceDecided = true;
           MP.raceDoneSes = m.ses;
           mpEndRace(m.id);
+        }
+        return;
+      case "photo":
+        // [2026-12-23]
+        if (m.ses === MP.session && (m.a === MP.myId || m.b === MP.myId)) {
+          janGet("photoFinish");
         }
         return;
       case "race":
@@ -61608,6 +62231,7 @@ function program() {
     dkvTick(); // [v1.11] opened with a review link
     dkSignupAsk(); // [v1.13] sign up, or play as a guest
     dkSaveTick(); // [v1.11] progress kept with the D&K username
+    janTick(); // [2026-12-23] the January achievements
     mpLinkedUnlock(); // [v1.1]
     // a press is latched by the mousedown event too, so very slow frames can't miss it
     MP.click = MP.clickLatch || __p.mouseIsPressed && !MP.mousePrev;
@@ -63097,7 +63721,8 @@ function program() {
       y = 140,
       w = 420,
       canSend = typeof navigator !== "undefined" && typeof navigator.share === "function";
-    var priv = !!(SRV.party ? SRV.party.priv : MP.joinPriv);
+    var priv = !!(SRV.party ? SRV.party.priv : MP.joinPriv),
+      friendsOnly = !!(SRV.party ? SRV.party.friends : MP.joinFriends);
     var h = 352 + (canSend ? 52 : 0) + (priv ? 30 : 0);
     __p.stroke(0);
     __p.strokeWeight(6);
@@ -63120,7 +63745,7 @@ function program() {
     }
     var by = y + 158;
     if (priv) {
-      mpParagraph("It's a private party: they'll still need its passcode.", x + 24, by, w - 48, 12, __p.color(200, 110, 0));
+      mpParagraph(friendsOnly ? "It's friends only: the host's friends can use this link." : "It's a private party: they'll still need its passcode.", x + 24, by, w - 48, 12, __p.color(200, 110, 0));
       by += 30;
     }
     MP.click = click;
@@ -63154,8 +63779,10 @@ function program() {
   };
   // [v1.7] opened with a party link: go to Multiplayer (once you have a name there)
   // and join that party
-  var mpLinkParty = "";
+  var mpLinkParty = "",
+    mpLinkPass = ""; // ([2026-12-23] a friend's invite: its pass comes with the link)
   try {
+    mpLinkPass = (/[?&]invite=([\w-]{6,40})/.exec(window.location.search || "") || [])[1] || "";
     var mpLinkM = /[?&]party=([\w-]{4,20})/.exec(window.location.search || "");
     if (mpLinkM) {
       mpLinkParty = mpLinkM[1];
@@ -63166,7 +63793,7 @@ function program() {
     MP.linkLooking = false;
     try {
       // (a reload doesn't join it again)
-      var u = window.location.href.replace(/([?&])party=[\w-]+&?/, "$1").replace(/[?&]$/, "");
+      var u = window.location.href.replace(/([?&])party=[\w-]+&?/, "$1").replace(/([?&])invite=[\w-]+&?/, "$1").replace(/[?&]$/, "");
       window.history.replaceState(null, "", u);
     } catch (e) {}
     if (note) {
@@ -63214,7 +63841,12 @@ function program() {
       }
       mpLinkDone("");
       MP.joinPriv = !!found.priv;
-      srvJoinParty(found);
+      if (mpLinkPass) {
+        MP.joinFriends = !!found.friends;
+        srvAskJoin(found, "", "", mpLinkPass);
+      } else {
+        srvJoinParty(found);
+      }
     }, function (e) {
       mpLinkDone(e.message);
     });
@@ -63265,7 +63897,13 @@ function program() {
       MP.click = false;
       panelClick = false;
     }
-    if (invOn && mpButton(178, 520, 104, 50, "INVITE", __p.color(255, 140, 0))) {
+    var invPressed = invOn && mpButton(178, 520, 104, 50, "INVITE", __p.color(255, 140, 0));
+    if (invPressed && !admOn() && window.DKFriends && window.DKFriends.invite) {
+      window.DKFriends.invite("dash", SRVN.friendCode);
+      MP.focus = null;
+      MP.click = false;
+      panelClick = false;
+    } else if (invPressed) {
       MP.invPanel = {
         list: [],
         at: 0,
@@ -66897,6 +67535,7 @@ function program() {
       return; // [v1.13]
     }
     MP.joinPriv = !!(party && party.priv); // [v1.7] (SHARE says a private party needs its passcode)
+    MP.joinFriends = !!(party && party.friends);
     // [v1.3] Digitsofpi and Kineto can join any party (private, full, banned...) at any
     // time. The server checks their admin key, so nobody else can do it.
     if (admOn()) {
@@ -66912,8 +67551,8 @@ function program() {
         return;
       }
     }
-    if (!party.priv) {
-      srvAskJoin(party, "");
+    if (!party.priv || party.friends) {
+      srvAskJoin(party, ""); // (friends only: the server checks you're the host's friend)
       return;
     }
     MP.fields.pass = "";
@@ -66948,15 +67587,11 @@ function program() {
       MP.focus = mpNameBlocked(name) ? "pname" : "name";
       return;
     }
-    if (SRV.priv && !MP.fields.ppass) {
-      mpToast("A private party needs a passcode.");
-      MP.focus = "ppass";
-      return;
-    }
     SRVN.createParty({
       name: name,
       priv: SRV.priv,
-      pass: MP.fields.ppass,
+      friends: SRV.priv, // ([2026-12-23] friends only, checked by the server: no passcode)
+      pass: "",
       max: SRV.max,
       key: admOn() ? srvModKey() : undefined // [v1.7] (a developer's name needs it)
     });
@@ -67401,7 +68036,7 @@ function program() {
       // host, players, and whether it's playing
       var info = mpArcSafe(cleanText(pt.host || "?")) + "  -  " + pt.n + " of " + pt.max + (pt.playing ? "  -  in a level" : "");
       mpArcLine(info, 60, ry + 28, 5, 100);
-      mpArcLine(pt.priv ? "PRIVATE" : "PUBLIC", 398, ry + 17, 5.5, pt.priv ? __p.color(200, 110, 0) : __p.color(0, 140, 70), __p.CENTER);
+      mpArcLine(pt.friends ? "FRIENDS" : pt.priv ? "PRIVATE" : "PUBLIC", 398, ry + 17, 5.5, pt.priv ? __p.color(200, 110, 0) : __p.color(0, 140, 70), __p.CENTER);
       if (mpButton(446, ry + 5, 106, rh - 16, full && !admOn() ? "FULL" : "JOIN", __p.color(0, 120, 255), !full || admOn())) {
         srvJoinParty(pt);
       }
@@ -67466,26 +68101,7 @@ function program() {
     if (mpButton(ix, yy + 20, 130, 40, "PUBLIC", !SRV.priv ? __p.color(0, 160, 90) : __p.color(150))) {
       SRV.priv = false;
     }
-    // [v1.6] the passcode box slides out from behind the PRIVATE button (and back in)
-    SRV.privK = __p.lerp(SRV.privK || 0, SRV.priv ? 1 : 0, dtLerp(0.2));
-    if (__p.abs(SRV.privK - (SRV.priv ? 1 : 0)) < 0.01) {
-      SRV.privK = SRV.priv ? 1 : 0;
-    }
-    if (SRV.privK > 0.01) {
-      var pk = SRV.privK;
-      var pkeep = MP.click;
-      if (!SRV.priv || pk < 0.9) {
-        MP.click = false;
-      }
-      __p.pushMatrix();
-      __p.translate(-(1 - pk) * 150, 0);
-      withAlpha(__p.min(1, pk * 1.6), function () {
-        mpField("ppass", ix + 282, yy + 20, iw - 282, 40, "passcode", false, true);
-      });
-      __p.popMatrix();
-      MP.click = pkeep;
-    }
-    if (mpButton(ix + 140, yy + 20, 130, 40, "PRIVATE", SRV.priv ? __p.color(235, 140, 0) : __p.color(150))) {
+    if (mpButton(ix + 140, yy + 20, 130, 40, "FRIENDS", SRV.priv ? __p.color(235, 140, 0) : __p.color(150))) {
       SRV.priv = true;
     }
     yy += 76;
@@ -67518,7 +68134,7 @@ function program() {
       mpArcLine(String(SRV.max), ix + 92, yy + 30 + (1 - mk) * 16 * (SRV.maxDir || 1), 13, 20, __p.CENTER); // ([v1.6] maxDir is unset until the first click: NaN hid the number)
       __p.popMatrix();
     });
-    mpParagraph(SRV.priv ? "Everyone sees it in the list, but only players with the passcode can join." : "Anyone can find it in the list and join.", ix + 200, yy + 22, iw - 200, 12, 90);
+    mpParagraph(SRV.priv ? "Only your D&K friends can join." : "Anyone can find it in the list and join.", ix + 282, yy + 22, iw - 282, 12, 90);
     if (mpButton(ix, y + 340, 150, 50, "CANCEL", __p.color(130))) {
       MP.screen = "home";
       MP.focus = null;
@@ -67533,7 +68149,7 @@ function program() {
     var py = y;
     mpArcLine(mpArcSafe(cleanText(pt.name)), ix, py, 9, __p.color(0, 120, 255));
     py += 26;
-    py += mpParagraph((pt.priv ? "Private party, passcode needed. " : "Public party. ") + "Players join it from the party list.", ix, py, iw, 14) + 10;
+    py += mpParagraph((pt.friends ? "Friends-only party. " : pt.priv ? "Private party, passcode needed. " : "Public party. ") + "Players join it from the party list.", ix, py, iw, 14) + 10;
     mpArcLine(mpCount() + " of " + pt.max + " players", ix, py, 8, 20);
     py += 30;
     if (SRV.busy.length) {

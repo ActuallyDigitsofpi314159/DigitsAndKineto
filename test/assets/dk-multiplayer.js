@@ -4047,7 +4047,7 @@
     var say = function (t) {
       cfg.say(t);
     };
-    var names = ["rules", "commands", "help", "friend", "report", "bugreport", "kick", "ban", "tempban", "unban"].concat(cfg.extraWords || []);
+    var names = ["rules", "commands", "help", "friend", "report", "bugreport", "kick", "banall", "ban", "tempban", "unban"].concat(cfg.extraWords || []);
     // (a line after the / that opened the chat starting with one of these is that command)
     var WORDS = new RegExp("^(" + names.join("|") + ")(\\s|$)", "i");
     var A = cfg.accounts;
@@ -4069,7 +4069,7 @@
         L.push("/kick NAME: take a player out of this party");
       }
       if (dev) {
-        L.push("/ban NAME: delete their D&K account and its times (the name can't be used again)", "/tempban NAME SECONDS: lock their account for that long (times kept)", "/unban NAME: end a ban or a temp ban");
+        L.push("/ban NAME: delete their D&K account and its times (the name can't be used again)", "/tempban NAME SECONDS: lock their account for that long (times kept)", "/unban NAME: end a ban or a temp ban", "/banall NAME: ban them and delete every account on their device or address (says who first)");
         L = L.concat(cfg.devHelp || []);
       }
       return { title: (dev ? "Developer" : hl ? "Helper" : "Your") + " commands:", lines: L };
@@ -4231,6 +4231,21 @@
         }, function (e) {
           say(e && e.error || "That didn't work.");
         });
+        return true;
+      }
+      // [2026-12-23] /banall NAME says who it would be; /banall NAME yes [why] does it
+      var all = /^\/banall\b\s*(\S*)(\s+yes\b)?\s*(.*)$/i.exec(msg);
+      if (all) {
+        if (!cfg.dev()) say("Unknown command.");
+        else if (!A.on()) say("That needs the D&K accounts (this game on the website).");
+        else if (!all[1]) say("Type /banall and the player's name.");
+        else {
+          window.DKScores.call("/banall", { name: all[1], confirm: !!all[2], why: all[2] ? all[3] : "" }).then(function (j) {
+            say(j.text + (all[2] ? "" : " To do it: /banall " + all[1] + " yes, then why."));
+          }, function (e) {
+            say(e && e.error || "That didn't work.");
+          });
+        }
         return true;
       }
       var m = /^\/(kick|ban|unban|tempban)\b\s*(.*)$/i.exec(msg);
@@ -5192,7 +5207,7 @@
           toast("Sign in to your D&K account to play online.");
           return;
         }
-        srv.createParty({ name: String(o.name || myName() + "'s party").slice(0, 24), priv: !!o.priv, pass: o.pass || "", max: o.max || 4, key: ACC.staffKey() || undefined });
+        srv.createParty({ name: String(o.name || myName() + "'s party").slice(0, 24), priv: !!(o.priv || o.friends), friends: !!o.friends, pass: o.friends ? "" : o.pass || "", max: o.max || 4, key: ACC.staffKey() || undefined });
         var wait = setInterval(function () {
           if (srv.state.party && S.isHost) {
             clearInterval(wait);

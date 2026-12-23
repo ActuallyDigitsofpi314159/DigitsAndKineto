@@ -1,7 +1,7 @@
 /* ==========================================================================
    ACCOUNT PAGE, in the site's own look (Code Lab's profiles show the same in
    Code Lab's). [2026-12-21]
-   ./          your own account: your profile, programs, friends and messages,
+   ./          your own account: your profile, programs and friends,
                privacy and settings. Signed out: log in or create an account.
    ./?u=NAME   someone else's profile, when you came from the site.
    What anyone may see is decided by the server (assets/dk-profile.js draws it).
@@ -98,8 +98,11 @@
             head.innerHTML = '';
             head.appendChild(picture(lab, acct.name));
             var t = el('div', 'acct-who');
-            t.appendChild(el('h2', '', (lab && lab.display) || acct.name));
-            t.appendChild(el('p', 'acct-user', '@' + acct.name + (acct.role === 'dev' ? ' · DEV' : acct.role === 'helper' ? ' · HELPER' : '')));
+            // ([2026-12-23] the name in its own font, and the DEV or HELPER tag, as on the leaderboards)
+            var h = el('h2', '', (lab && lab.display) || acct.name), row = { name: (lab && lab.display) || acct.name, key: acct.name, role: acct.role, dev: acct.dev };
+            if (window.DKNames) { h.innerHTML = window.DKNames.html(row) + ' ' + window.DKNames.tag(row); window.DKNames.find(h); }
+            t.appendChild(h);
+            t.appendChild(el('p', 'acct-user', '@' + acct.name));
             t.appendChild(P.status(acct));
             if (lab && lab.bio) t.appendChild(el('p', 'acct-bio', lab.bio));
             if (lab && lab.avPending) t.appendChild(el('p', 'acct-note', 'Your new picture is waiting for a moderator.'));
@@ -122,16 +125,16 @@
         loadLab();
 
         if (S.player && window.DKFriends) {
-            var fr = card(mine ? 'Friends and messages' : ''), frBox = el('div');
+            var fr = card(mine ? 'Friends' : ''), frBox = el('div');
             fr.id = 'friends';
             fr.appendChild(frBox);
             host.appendChild(fr);
             if (mine) {
-                var chat = /^#chat=([A-Za-z0-9_%]+)$/.exec(location.hash);
-                friends = window.DKFriends.panel(frBox, { profileUrl: profileUrl, chat: chat ? decodeURIComponent(chat[1]) : '' });
+                friends = window.DKFriends.panel(frBox, { profileUrl: profileUrl });
                 if (location.hash === '#friends') fr.scrollIntoView();
             } else window.DKFriends.profile(frBox, acct.name, { profileUrl: profileUrl });
         }
+        if (mine) history(host);
         if (mine) {
             var priv = card('Privacy and notifications'), box = el('div');
             priv.appendChild(box);
@@ -144,6 +147,37 @@
             set.open = !acct.mine.email || location.hash === '#settings';
             host.appendChild(set);
         }
+    }
+
+    // [2026-12-23] what you've said in Code Lab, newest first (loaded when opened)
+    function history(into) {
+        var box = el('details', 'acct-card acct-set'), list = el('div');
+        box.appendChild(el('summary', '', 'Your comment history'));
+        box.appendChild(list);
+        into.appendChild(box);
+        var opened = false;
+        function more(pg) {
+            var wait = el('p', 'acct-note', 'Loading…');
+            list.appendChild(wait);
+            S.call('/lab/mycomments?page=' + pg).then(function (j) {
+                wait.remove();
+                if (!j.total) { list.appendChild(el('p', 'acct-note', 'You haven’t commented yet.')); return; }
+                j.comments.forEach(function (c) {
+                    var a = el('a', 'acct-said');
+                    a.href = '../codelab/program/' + encodeURIComponent(c.pid) + '#c-' + c.cid;
+                    a.appendChild(el('small', '', (c.reply ? 'Reply on ' : 'On ') + c.title + ' · ' + new Date(c.at).toLocaleDateString()));
+                    a.appendChild(el('span', '', c.text));
+                    list.appendChild(a);
+                });
+                if (j.more) {
+                    var b = el('button', 'acct-btn', 'Show more');
+                    b.type = 'button';
+                    b.addEventListener('click', function () { b.remove(); more(pg + 1); });
+                    list.appendChild(b);
+                }
+            }, function (e) { wait.textContent = errText(e); });
+        }
+        box.addEventListener('toggle', function () { if (box.open && !opened) { opened = true; more(0); } });
     }
 
     // pinned programs, the subpage and the newest programs (only what there is)

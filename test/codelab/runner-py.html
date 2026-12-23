@@ -39,7 +39,7 @@ body.pg #out:empty { display: none; }
     var up = parent, nonce = '', started = false, worker = null, slow = 0, ranYet = false;
     // Pyodide, pinned (never an unversioned address)
     var BASE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
-    var MAX_LINES = 3000, lines = 0, capped = false, tx = [];
+    var MAX_LINES = 200000, lines = 0, capped = false, tx = [];
     var out = document.getElementById('out'), st = document.getElementById('st');
     function post(type, extra) { var m = extra || {}; m.type = type; m.nonce = nonce; try { up.postMessage(m, '*'); } catch (e) {} }
     var pgMode = false;

@@ -39,7 +39,7 @@ body.bad #dot { background: #fd3a40; }
 (function () {
     'use strict';
     var up = parent, nonce = '', started = false, worker = null, lang = '', eng = null, busy = false, workerReady = false, pending = null, ranYet = false, slow = 0;
-    var MAX_LINES = 3000, lines = 0, capped = false, tx = [];
+    var MAX_LINES = 200000, lines = 0, capped = false, tx = [];
     var out = document.getElementById('out'), st = document.getElementById('st');
     var NAMES = { lua: 'Lua', cpp: 'C++', cs: 'C#' };
     var BASES = {
@@ -129,7 +129,7 @@ body.bad #dot { background: #fd3a40; }
     // ---- the worker: one per run page; it keeps its engine for the next Restart unless the program is stuck ----
     function workerMain() {
         var map = new Map(), fetch0 = self.fetch, lang = '', texts = {}, ready = null, factory = null, compiler = null, curOut = 0, curErr = 0;
-        var CAP = 600000, sent = 0;
+        var CAP = 20000000, sent = 0;
         self.fetch = function (u, o) {
             var k = String(u && u.url ? u.url : u).split('#')[0].split('?')[0], b = map.get(k);
             if (b) return Promise.resolve(new Response(b.slice(0), { status: 200, headers: { 'content-type': /\.wasm$/.test(k) ? 'application/wasm' : 'application/octet-stream' } }));
