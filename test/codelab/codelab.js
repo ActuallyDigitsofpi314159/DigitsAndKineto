@@ -1863,6 +1863,55 @@
             }, 0);
         });
         editor.on('change', function () { if (!own) close(); });
+        // [2026-12-23] p5: typing fill( (or stroke, background, color, tint) writes red into it and opens the
+        // picker. The numbers are selected, so typing your own takes their place.
+        var auto = null;   // { row, a, b } of the numbers just written, while they're still selected
+        var closing = -1;  // the line whose ")" and ";" were written that way: typing them steps over them
+        function stillAuto() {
+            var r = editor.getSelectionRange();
+            return auto && r.start.row === auto.row && r.end.row === auto.row && r.start.column === auto.a && r.end.column === auto.b;
+        }
+        function goTo(row, col) { editor.moveCursorTo(row, col); editor.clearSelection(); close(); }
+        editor.commands.on('exec', function (e) {
+            if (e.command.name !== 'insertstring') { auto = null; return; }
+            var c = e.args;
+            if (stillAuto()) {
+                // ")" keeps the red; Enter and ";" go to the end of the line; a quote starts a "#..." color; numbers replace
+                if (c === ')') { goTo(auto.row, auto.b + 1); auto = null; e.preventDefault(); return; }
+                if (c === ';' || c === '\n') {
+                    var whole = editor.getSession().getLine(auto.row);
+                    goTo(auto.row, whole.length);
+                    if (c === ';' && /;$/.test(whole)) e.preventDefault();
+                    auto = null;
+                    return;
+                }
+                if (/^["'`]$/.test(c)) editor.getSession().remove(editor.getSelectionRange());
+            }
+            auto = null;
+            var pos = editor.getCursorPosition();
+            if (pos.row === closing && (c === ')' || c === ';') && editor.selection.isEmpty() && editor.getSession().getLine(pos.row).charAt(pos.column) === c) {
+                goTo(pos.row, pos.column + 1);
+                e.preventDefault();
+            }
+        });
+        editor.commands.on('afterExec', function (e) {
+            if (format !== 'p5' || e.command.name !== 'insertstring' || e.args !== '(' || fileNow() !== 'js' || !editor.selection.isEmpty()) return;
+            var pos = editor.getCursorPosition(), line = editor.getSession().getLine(pos.row);
+            var head = line.slice(0, pos.column), rest = line.slice(pos.column);
+            var m = /(^|[^\w$])(fill|stroke|background|color|tint)\($/.exec(head);
+            // (only a new, empty call: not one in a comment or a string, and not "function color(")
+            if (!m || rest.charAt(0) !== ')' || /function\s+\w+\($/.test(head)) return;
+            var tok = editor.getSession().getTokenAt(pos.row, pos.column);
+            if (tok && /comment|string|regex/.test(tok.type)) return;
+            var text = '255, 0, 0', a = pos.column, b = replace(pos.row, a, a, text);
+            // (the ";" too, when the call is the whole line)
+            if (rest === ')' && /^\s*[\w$.]*$/.test(head.slice(0, -1))) replace(pos.row, b + 1, b + 1, ';');
+            editor.selection.setRange(new Range(pos.row, a, pos.row, b));
+            auto = { row: pos.row, a: a, b: b };
+            closing = pos.row;
+            close();
+            colorPicker(pos.row, a, b, 'call');
+        });
         editor.on('changeSession', close);
         editor.on('blur', function () { setTimeout(function () { if (pop && !pop.contains(document.activeElement)) close(); }, 150); });
         box.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop) { close(); editor.focus(); } });
