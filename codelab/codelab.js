@@ -761,7 +761,7 @@
     };
     // (for "Did you mean ...?": names JSHint knows by itself)
     var STANDARD = ['Math', 'Number', 'String', 'Array', 'Object', 'JSON', 'Date', 'parseInt', 'parseFloat', 'isNaN', 'Infinity', 'NaN', 'undefined', 'console', 'Boolean', 'RegExp', 'Error', 'Map', 'Set', 'Promise'];
-    var BROWSER = ['document', 'window', 'alert', 'prompt', 'confirm', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'navigator', 'location', 'Image', 'Audio', 'performance', 'addEventListener', 'getComputedStyle', 'innerWidth', 'innerHeight'];
+    var BROWSER = ['document', 'window', 'alert', 'prompt', 'confirm', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'Program', 'navigator', 'location', 'Image', 'Audio', 'performance', 'addEventListener', 'getComputedStyle', 'innerWidth', 'innerHeight'];
     // (browser names a web page has that JSHint doesn't know: sound, mostly)
     var PAGE_NAMES = ['AudioContext', 'webkitAudioContext', 'OfflineAudioContext', 'SpeechSynthesisUtterance', 'speechSynthesis'];
     // (JSHint's warnings that aren't mistakes in a program like these)
@@ -809,7 +809,7 @@
         QUIET.forEach(function (c) { opts['-' + c] = true; });
         var predef = {};
         // ([2026-12-17] localStorage and sessionStorage: every program has its own, see program-store.js)
-        (names || []).concat(EVENT_NAMES[fmt] || [], ['localStorage', 'sessionStorage'], fmt === 'html' ? PAGE_NAMES : []).forEach(function (n) { predef[n] = true; });
+        (names || []).concat(EVENT_NAMES[fmt] || [], ['localStorage', 'sessionStorage', 'Program'], fmt === 'html' ? PAGE_NAMES : []).forEach(function (n) { predef[n] = true; });
         try { window.JSHINT(code, opts, predef); } catch (e) { return []; }
         var data = window.JSHINT.data() || {};
         var mine = (data.globals || []).concat((data.functions || []).map(function (f) { return f.name; }));
@@ -1064,7 +1064,7 @@
                 frame.sent = true;
                 var go = function (py, eng) {
                     if (!frame || !frame.contentWindow) return;
-                    frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: format, files: frame.files, canvas: frame.canvas, allow: frame.okAssets || [], store: on.storeKey ? storeGet(on.storeKey()) : {}, py: py || null, eng: eng || null }, '*');
+                    frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: format, files: frame.files, canvas: frame.canvas, allow: frame.okAssets || [], info: on.info ? on.info() : {}, store: on.storeKey ? storeGet(on.storeKey()) : {}, py: py || null, eng: eng || null }, '*');
                 };
                 // Python: Pyodide's files come from here, kept in memory, so a run doesn't download them again (the sandboxed frame has no cache of its own)
                 if (format === 'py') pyodideFiles().then(function (f) { return frame && frame.pg ? pygameFiles(f) : f; }).then(go, function () { go(null); });
@@ -1168,6 +1168,8 @@
                 frame.contentWindow.postMessage({ type: 'update', nonce: nonce, files: frame.files }, '*');
                 return true;
             },
+            // [2026-12-24] what Program.getVotes() and the rest answer, sent again when it changes
+            info: function () { if (!EMBED[format] && frame && frame.sent && frame.contentWindow && on.info) frame.contentWindow.postMessage({ type: 'info', info: on.info() }, '*'); },
             // [2026-12-17] the program's thumbnail as it is now ('' if there's none)
             shot: function () {
                 if (!frame || !frame.sent || !frame.contentWindow) return Promise.resolve('');
@@ -2276,9 +2278,13 @@
             frame: function () { fit(); },
             storeKey: function () { return p ? p.id : 'new-' + format; },
             build: function () { return p && p.build ? p.build : null; },
-            made: function () { return !p || !!p.mine; }
+            made: function () { return !p || !!p.mine; },
+            info: aboutProgram
         });
         var ran = ''; // (the code the program is running)
+        function aboutProgram() {
+            return p ? { id: p.id, title: p.title, author: p.author ? shownName(p.author) : '', votes: p.votes, spinoffs: p.spinoffs, comments: p.comments } : {};
+        }
         function run() {
             ran = JSON.stringify(files);
             if (!problems.length) guy.hide();
@@ -2752,7 +2758,7 @@
         }
         // [2026-12-17] p5.js and HTML: the program as it is now, in a tab of its own (full.html)
         function fullTab() {
-            try { localStorage.setItem('dk-codelab-full', JSON.stringify({ format: format, files: files, title: p ? p.title : 'New program', store: p ? p.id : 'new-' + format, allow: format === 'html' ? allowFor(files) : [], at: Date.now() })); } catch (e) { return toast('Your browser wouldn’t let Code Lab open it.', true); }
+            try { localStorage.setItem('dk-codelab-full', JSON.stringify({ format: format, files: files, title: p ? p.title : 'New program', store: p ? p.id : 'new-' + format, allow: format === 'html' ? allowFor(files) : [], info: aboutProgram(), at: Date.now() })); } catch (e) { return toast('Your browser wouldn’t let Code Lab open it.', true); }
             window.open(CL + 'full.html', '_blank', 'noopener');
         }
 
@@ -2848,7 +2854,7 @@
         }
         function doVote() {
             if (needSignIn('Sign in to vote.')) return;
-            S.call('/lab/vote', { id: p.id, on: !p.voted }).then(function (j) { p.votes = j.votes; p.voted = j.voted; drawActions(); }, function (e) { toast(errText(e), true); });
+            S.call('/lab/vote', { id: p.id, on: !p.voted }).then(function (j) { p.votes = j.votes; p.voted = j.voted; drawActions(); R.info(); }, function (e) { toast(errText(e), true); });
         }
         function doReport() {
             if (needSignIn('Sign in to report a program.')) return;
@@ -2975,6 +2981,7 @@
                 p.mine = j.program.mine; p.voted = j.program.voted; p.votes = j.program.votes;
                 if (live && !j.program.mine && !j.program.collab) stopLive();
                 p.collab = j.program.collab; p.editors = j.program.editors;
+                R.info();
                 startLive();
                 dirty = isDirty();
                 drawActions(); drawBelow();

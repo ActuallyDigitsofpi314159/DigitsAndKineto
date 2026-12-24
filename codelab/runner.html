@@ -516,7 +516,7 @@ body.full.html { display: block; background: #fff; }
             ['setSeed', 'nextInt', 'nextDouble', 'nextFloat', 'nextBoolean', 'nextGaussian'].forEach(function (k) { R[k] = function () { return R.dflt[k].apply(R.dflt, arguments); }; });
             if (!p.Random) p.Random = R;
         })();
-        p.Program = { restart: function () { post('restart'); } };
+        p.Program = program_;
         // (Khan Academy's: empties the console under the program)
         p._clearLogs = function () { post('clearlogs'); };
     }
@@ -611,7 +611,8 @@ body.full.html { display: block; background: #fff; }
         load(P5, function () {
             var names = [];
             for (var k in window.p5.prototype) if (k.charAt(0) !== '_') names.push(k);
-            post('names', { names: names.concat(['p5', 'preload', 'setup', 'draw', 'windowResized']) });
+            window.Program = program_;
+            post('names', { names: names.concat(['Program', 'p5', 'preload', 'setup', 'draw', 'windowResized']) });
             var exec = function (t) { return (0, eval)(t); };
             LIVE = { pieces: ps, exec: exec, declare: function () {} };
             try { exec(guard(program(code, ps, 'p5').main) + '\n//# sourceURL=program.js'); } catch (err) { report(err); return; }
@@ -636,6 +637,8 @@ body.full.html { display: block; background: #fff; }
             'var s=0,pd=Promise.resolve(),pt=Promise.prototype.then,pe=function(){s=0};' +
             'window.__lc=0;window.__lp=function(){var n=Date.now();if(!s){s=n;pt.call(pd,pe);return}if(n-s>2500){s=0;throw new Error("A loop ran for too long (over 2.5 seconds), so it was stopped. Check that it can end (or put //forever loops at the top).")}};' +
             'var shot=' + SHOT + ',pageShot=(' + String(pageShot) + ');addEventListener("message",function(e){if(e.source===up&&e.data&&e.data.type==="shot")pageShot(shot).then(function(u){post({type:"shot",url:u})})});' +
+            'var about=' + JSON.stringify(about).replace(/</g, '\\u003c') + ';window.Program=(' + PROGRAM + ')(function(){return about},function(){post({type:"restart"})});' +
+            'addEventListener("message",function(e){if(e.source===up&&e.data&&e.data.type==="info")about=e.data.info||{}});' +
             '(' + KEEP + ')(' + JSON.stringify(store0).replace(/</g, '\\u003c') + ',function(o){post({type:"store",data:o})});' +
             '})();<\/script>';
         var html = String(files.html || '');
@@ -655,6 +658,7 @@ body.full.html { display: block; background: #fff; }
             else if (d && d.type === 'shot') post('shot', { url: String(d.url || '') });
             else if (d && d.type === 'open') post('open', { url: String(d.url || '').slice(0, 400) }); // (a link to outside: Code Lab asks the person)
             else if (d && d.type === 'store') post('store', { data: d.data });
+            else if (d && d.type === 'restart') post('restart');
         });
         // (it went to another page, or another site: stopped, so it can't reach the internet that way)
         var loads = 0;
@@ -730,6 +734,13 @@ body.full.html { display: block; background: #fff; }
         'try{Object.defineProperty(window,"sessionStorage",{value:mk({},null),configurable:false,enumerable:true})}catch(e){}' +
         '["RTCPeerConnection","webkitRTCPeerConnection","RTCDataChannel","RTCSessionDescription","RTCIceCandidate","RTCRtpSender","RTCRtpReceiver"].forEach(function(n){try{Object.defineProperty(window,n,{value:undefined,configurable:false,writable:false})}catch(e){}})}';
     var keep = (0, eval)('(' + KEEP + ')');
+    // [2026-12-24] Program: what a program can read about itself (public things only). info(): the latest Code Lab sent.
+    var PROGRAM = 'function(info,restart){' +
+        'function t(k){return function(){return String(info()[k]||"")}}' +
+        'function n(k){return function(){return Math.max(0,Math.floor(Number(info()[k]))||0)}}' +
+        'return{restart:restart,getId:t("id"),getTitle:t("title"),getAuthor:t("author"),getVotes:n("votes"),getSpinoffCount:n("spinoffs"),getCommentCount:n("comments")}}';
+    var about = {};
+    var program_ = (0, eval)('(' + PROGRAM + ')')(function () { return about; }, function () { post('restart'); });
     var store0 = {}; // (what the program had: from Code Lab with "run")
     var inner = null; // (an HTML program's frame)
 
@@ -744,6 +755,11 @@ body.full.html { display: block; background: #fff; }
             if (inner) { try { inner.contentWindow.postMessage({ type: 'shot' }, '*'); } catch (err) { post('shot', { url: '' }); } return; }
             return post('shot', { url: shot() });
         }
+        if (d.type === 'info') {
+            about = d.info && typeof d.info === 'object' ? d.info : {};
+            if (inner && inner.contentWindow) inner.contentWindow.postMessage({ type: 'info', info: about }, '*');
+            return;
+        }
         if (d.type === 'update') {
             if (!started || d.nonce !== nonce || !d.files) return;
             if (!LIVE || format === 'html') return post('live', { result: 'rerun' });
@@ -755,6 +771,7 @@ body.full.html { display: block; background: #fff; }
         started = true;
         nonce = d.nonce;
         format = d.format;
+        about = d.info && typeof d.info === 'object' ? d.info : {};
         flags = flagsOf(d.files.js);
         if (d.canvas && d.canvas.w >= 100 && d.canvas.w <= 1000 && d.canvas.h >= 100 && d.canvas.h <= 1000 && d.canvas.w % 1 === 0 && d.canvas.h % 1 === 0) size = { w: d.canvas.w, h: d.canvas.h }; // ([2026-12-19] any whole number from 100 to 1000)
         if (d.full) document.body.className = 'full ' + format;

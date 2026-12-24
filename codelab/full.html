@@ -43,7 +43,7 @@
             var d = e.data;
             if (d && d.type === 'ready' && !frame.sent) {
                 frame.sent = true;
-                frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: job.format, files: job.files, canvas: job.canvas || null, full: true, allow: job.allow || [], store: PS.get(job.store) }, '*');
+                frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: job.format, files: job.files, canvas: job.canvas || null, full: true, allow: job.allow || [], info: job.info || {}, store: PS.get(job.store) }, '*');
             } else if (d && d.nonce === nonce && d.type === 'open') {
                 // (a link out of the program: to D&K, Khan Academy or GitHub, or one a moderator approved; after a question)
                 try {
