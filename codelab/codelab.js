@@ -1057,6 +1057,8 @@
             if (!frame || e.source !== frame.contentWindow) return;
             var d = e.data;
             if (!d || typeof d !== 'object') return;
+            // ([2026-12-24] an uploaded game answering "take a thumbnail": a JPEG data: URL, nothing else)
+            if (EMBED[format]) { if (d.type === 'dk-shot' && shotWait) { var s = String(d.url || ''); shotWait(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s) && s.length < 90000 ? s : ''); } return; }
             if (d.type === 'ready' && !frame.sent) {
                 frame.sent = true;
                 var go = function (py, eng) {
@@ -1105,7 +1107,7 @@
             // (the public link once a moderator said yes, the maker's private one till then)
             var bd = on.build && on.build();
             if (bd && (bd.approved ? bd.url : bd.preview)) {
-                var f = frame = el('iframe', { sandbox: 'allow-scripts allow-same-origin allow-pointer-lock', allow: 'fullscreen; gamepad; autoplay', allowfullscreen: 'true', title: 'The game', referrerpolicy: 'no-referrer' });
+                var f = frame = el('iframe', { sandbox: 'allow-scripts allow-same-origin allow-pointer-lock', allow: 'fullscreen *; gamepad *; autoplay *', allowfullscreen: 'true', title: 'The game', referrerpolicy: 'no-referrer' });
                 f.sent = true; f.at = Date.now(); f.files = {}; f.src = S.api + '/api' + (bd.approved ? bd.url : bd.preview);
                 holder.appendChild(f);
                 if (!bd.approved) log('Only you can play this until a moderator looks at it.', 'warn');
@@ -1167,12 +1169,11 @@
             },
             // [2026-12-17] the program's thumbnail as it is now ('' if there's none)
             shot: function () {
-                if (EMBED[format]) return Promise.resolve('');
                 if (!frame || !frame.sent || !frame.contentWindow) return Promise.resolve('');
                 return new Promise(function (ok) {
                     var t = setTimeout(function () { shotWait = null; ok(''); }, 1500);
                     shotWait = function (u) { clearTimeout(t); shotWait = null; ok(u); };
-                    frame.contentWindow.postMessage({ type: 'shot', nonce: nonce }, '*');
+                    frame.contentWindow.postMessage({ type: EMBED[format] ? 'dk-shot' : 'shot', nonce: nonce }, '*');
                 });
             },
             stop: function () { storeFlush(); if (frame) frame.remove(); frame = null; window.removeEventListener('message', onMsg); }
@@ -2576,7 +2577,9 @@
                     toolbar.appendChild(save);
                 }
             }
+            if (mine && EMBED[format] && p.build) toolbar.appendChild(btn('Thumbnail', '', thumbBox));
             var right = el('div', { 'class': 'cl-tools-r' });
+            if (p && EMBED[format] && p.build) right.appendChild(iconBtn('open', 'Fullscreen', gameFull));
             var made = mine || !!(p && config.me && (p.editors || []).some(function (x) { return x.id === config.me.id; }));
             if (p && made) right.appendChild(el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)]));
             // (voting is what gets programs seen: a big button with words, in the row with the others)
@@ -2585,6 +2588,53 @@
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
             right.appendChild(gear);
             toolbar.appendChild(right);
+        }
+        // [2026-12-24] a game over the whole screen. The page's own fullscreen where the browser has it, and
+        // in any case the game is laid over the page (iPhones have no fullscreen for this), with a way out
+        function gameFull() {
+            var out = el('button', { type: 'button', 'class': 'cl-gameexit', text: 'Exit fullscreen' });
+            var end = function () {
+                holder.classList.remove('cl-gamefull'); out.remove();
+                document.removeEventListener('fullscreenchange', changed);
+                if (document.fullscreenElement === holder) document.exitFullscreen();
+            };
+            var changed = function () { if (!document.fullscreenElement) end(); };
+            holder.classList.add('cl-gamefull');
+            holder.appendChild(out);
+            out.onclick = end;
+            if (holder.requestFullscreen) holder.requestFullscreen().then(function () { document.addEventListener('fullscreenchange', changed); }, function () {});
+        }
+        // [2026-12-24] a game's thumbnail: there is no code to save, so its maker takes one here
+        function thumbBox() {
+            dialog('Thumbnail', function (box, close) {
+                box.appendChild(el('p', { 'class': 'cl-note', text: 'The picture the lists show. Get the game how you want it to look, then take it from the game, or choose a picture.' }));
+                var err = el('p', { 'class': 'cl-err', role: 'alert' });
+                var keep = function (thumb) {
+                    S.call('/lab/save', { id: p.id, v: p.v, thumb: thumb }, 60000).then(function (j) { j.program.files = null; close(); useProgram(j.program, true); toast('Saved the thumbnail.'); }, function (e) { err.textContent = errText(e); });
+                };
+                var file = el('input', { type: 'file', accept: 'image/*', 'aria-label': 'Picture' });
+                file.onchange = function () {
+                    var f = file.files && file.files[0];
+                    if (!f) return;
+                    var img = new Image(), url = URL.createObjectURL(f);
+                    img.onload = function () {
+                        var k = Math.min(1, 250 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+                        c.width = Math.max(1, Math.floor(img.width * k)); c.height = Math.max(1, Math.floor(img.height * k));
+                        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                        URL.revokeObjectURL(url);
+                        keep(c.toDataURL('image/jpeg', 0.82));
+                    };
+                    img.onerror = function () { err.textContent = 'That picture couldn’t be read.'; };
+                    img.src = url;
+                };
+                box.appendChild(el('div', { 'class': 'cl-row' }, [btn('Take from the game', 'go', function () {
+                    err.textContent = '';
+                    R.shot().then(function (t) { if (t) keep(t); else err.textContent = 'The game didn’t give a picture. Wait for it to load, or choose a picture below.'; });
+                })]));
+                box.appendChild(el('div', { 'class': 'cl-row' }, [file]));
+                box.appendChild(err);
+                box.appendChild(el('div', { 'class': 'cl-row' }, [btn('Cancel', '', close)]));
+            });
         }
         // [2026-12-21] Godot and Unity: the web export, zipped, sent to Code Lab (kept in files; a moderator says yes before others can play it)
         function uploadGame() {
