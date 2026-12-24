@@ -28,7 +28,7 @@ window.MM2VR = function (api) {
 
   /* ---------------- WebGL ---------------- */
   var gl = null, prog = null, loc = {}, texW = [], texLarry = [], texPanel = null, texHud = null;
-  var quadBuf = null, meshes = null, meshWorld = null, sphere = null, sky = null, texCarpet = null, texSky = null;
+  var quadBuf = null, meshes = null, meshWorld = null, sky = null, texCarpet = null, texSky = null;
   var panelCv = document.createElement('canvas'), hudCv = document.createElement('canvas');
   hudCv.width = 256; hudCv.height = 64;
   var hudText = '';
@@ -60,8 +60,8 @@ window.MM2VR = function (api) {
     ' else if (mode == 1) { float a = T * 1.3, br = 1.0 + 0.07 * sin(T * 2.4); vec2 q = (vt - 0.5) / br;' +
     '   vec2 r = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)) + 0.5;' +
     '   c = texture2D(tex, clamp(r, 0.0, 0.999)).rgb * max(b, 0.3 + 0.08 * sin(T * 3.0)) * vs; }' +
-    ' else if (mode == 3) { vec4 l = texture2D(tex, vt); if (l.a < 0.25 || vs < 0.0) l = vec4(0.36, 0.035, 0.04, 0.5);' +
-    '   float g = l.a > 0.75 ? max(b, clamp(0.95 - vd * 0.035, 0.3, 0.95)) : b * (0.35 + 0.65 * abs(vs)); c = l.rgb * g; }' +
+    ' else if (mode == 3) { vec4 l = texture2D(tex, vt); if (l.a < 0.25) discard;' +
+    '   float g = l.a > 0.75 ? max(b, clamp(0.95 - vd * 0.035, 0.3, 0.95)) : b; c = l.rgb * g; }' +
     ' else { c = texture2D(tex, vt).rgb * b * vs; }' +
     ' c = mix(c, vec3(0.6, 0.0, 0.0), danger);' +
     ' gl_FragColor = vec4(c * lit, 1.0); }';
@@ -102,7 +102,7 @@ window.MM2VR = function (api) {
     });
     texPanel = makeTex(null); texHud = makeTex(null);
     texCarpet = mipped(carpet()); texSky = mipped(noise());
-    sphere = makeMesh(ball()); sky = makeMesh(cube(60));
+    sky = makeMesh(cube(60));
     quadBuf = gl.createBuffer();
     meshes = null; meshWorld = null; hudText = '';
   }
@@ -155,17 +155,6 @@ window.MM2VR = function (api) {
     for (var i = 0; i < N * N; i++) { d.data[i * 4] = sum[i] * 255; d.data[i * 4 + 1] = Math.random() < 0.004 ? 120 + Math.random() * 135 : 0; d.data[i * 4 + 3] = 255; }
     g.putImageData(d, 0, 0);
     return c;
-  }
-  // Larry is a real ball, his face wrapped on the front (+z); shade < 0 marks the back of his head
-  function ball() {
-    var out = [], A = 24, B = 18;
-    function v(i, j) {
-      var th = j / B * Math.PI, ph = i / A * Math.PI * 2;
-      var x = Math.sin(th) * Math.sin(ph), y = Math.cos(th), z = Math.sin(th) * Math.cos(ph);
-      out.push(x, y, z, 0.5 + x * 0.42, 0.508 - y * 0.42, z > 0 ? 0.35 + 0.65 * z : -(0.3 - 0.3 * z));
-    }
-    for (var j = 0; j < B; j++) for (var i = 0; i < A; i++) { v(i, j); v(i, j + 1); v(i + 1, j + 1); v(i, j); v(i + 1, j + 1); v(i + 1, j); }
-    return out;
   }
   function cube(h) {
     var out = [];
@@ -406,18 +395,18 @@ window.MM2VR = function (api) {
     }
     bindMesh(meshes[3].buf); gl.bindTexture(gl.TEXTURE_2D, texCarpet); gl.uniform1i(loc.mode, 2);
     gl.drawArrays(gl.TRIANGLES, 0, meshes[3].n);
-    // Larry: a floating head, turned to face you
+    // Larry: a flat sprite turned to face you
     gl.uniform1f(loc.fogPow, CFG.wallFogPow);
-    bindMesh(sphere.buf); gl.uniform1i(loc.mode, 3);
     for (i = 0; i < larrys.length; i++) {
       var L = larrys[i], lx = L.x * TILE, lz = L.y * TILE;
       var cx = model[0] * lx + model[8] * lz + model[12], cz = model[2] * lx + model[10] * lz + model[14];
       var dx = eye.x - cx, dz = eye.z - cz, d = Math.sqrt(dx * dx + dz * dz) || 1;
-      var R = 0.4 * TILE, fx = dx / d * R, fz = dz / d * R;
+      var size = 0.95 * TILE, rx = dz / d * size / 2, rz = -dx / d * size / 2;
       var cy = model[13] + EYE - Math.sin(api.T() * 2.2 + L.anim * 0.3) * 0.08;
-      gl.uniformMatrix4fv(loc.model, false, new Float32Array([fz, 0, -fx, 0, 0, R, 0, 0, fx, 0, fz, 0, cx, cy, cz, 1]));
-      gl.bindTexture(gl.TEXTURE_2D, texLarry[L.mouth > 0.66 ? 2 : L.mouth > 0.33 ? 1 : 0]);
-      gl.drawArrays(gl.TRIANGLES, 0, sphere.n);
+      gl.uniformMatrix4fv(loc.model, false, IDENT);
+      drawQuad(texLarry[L.mouth > 0.66 ? 2 : L.mouth > 0.33 ? 1 : 0], 3,
+        [cx - rx, cy + size / 2, cz - rz], [cx + rx, cy + size / 2, cz + rz],
+        [cx + rx, cy - size / 2, cz + rz], [cx - rx, cy - size / 2, cz - rz]);
     }
     gl.uniformMatrix4fv(loc.model, false, model);
   }
