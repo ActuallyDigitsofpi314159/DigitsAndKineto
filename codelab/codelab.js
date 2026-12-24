@@ -2747,7 +2747,7 @@
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));
             if (p.tags) box.appendChild(tagRow(p.tags));
-            else if (p.mine) box.appendChild(el('p', { 'class': 'cl-empty', text: 'No description yet: add one in Settings (the gear under the program).' }));
+            if (!p.description && p.mine) box.appendChild(el('p', { 'class': 'cl-empty', text: 'No description yet: add one in Settings (the gear under the program).' }));
             var cs = el('section', { 'class': 'cl-sec' });
             box.appendChild(cs);
             comments(cs, p);
