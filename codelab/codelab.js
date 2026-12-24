@@ -2577,22 +2577,34 @@
                 var err = el('p', { 'class': 'cl-err', role: 'alert' });
                 var bar = el('div', { 'class': 'cl-bar', hidden: true }, [el('i')]);
                 var file = el('input', { type: 'file', accept: '.zip,application/zip' });
+                // [2026-12-24] or a link to the .zip (a phone often can't get at it any other way): the
+                // browser fetches it and sends it on like a picked file. GitHub's raw links work.
+                var link = el('input', { 'class': 'cl-input', type: 'url', placeholder: 'or paste a link to the .zip', 'aria-label': 'Link to the .zip' });
                 var go = btn('Upload', 'go', function () {
                     err.textContent = '';
-                    var f = file.files && file.files[0];
-                    if (!f) { err.textContent = 'Pick the .zip first.'; return; }
-                    if (f.size > 80 * 1048576) { err.textContent = 'That zip is ' + (f.size / 1048576).toFixed(0) + ' MB. The most is 80 MB.'; return; }
-                    go.disabled = true; file.disabled = true; bar.hidden = false;
-                    var label = go.lastChild; label.textContent = 'Sending…';
-                    S.upload('/lab/build?id=' + encodeURIComponent(p.id), f, function (x) { bar.firstChild.style.width = Math.round(x * 100) + '%'; label.textContent = x >= 1 ? 'Unpacking…' : 'Sending ' + Math.round(x * 100) + '%'; }, 'application/zip').then(function (j) {
+                    var f = file.files && file.files[0], url = link.value.trim();
+                    if (!f && !url) { err.textContent = 'Pick the .zip, or paste a link to it.'; return; }
+                    if (!f && !/^https:\/\//i.test(url)) { err.textContent = 'The link has to start with https://'; return; }
+                    var big = function (z) { return z.size > 80 * 1048576 && 'That zip is ' + (z.size / 1048576).toFixed(0) + ' MB. The most is 80 MB.'; };
+                    if (f && big(f)) { err.textContent = big(f); return; }
+                    go.disabled = true; file.disabled = true; link.disabled = true; bar.hidden = false;
+                    var label = go.lastChild; label.textContent = f ? 'Sending…' : 'Getting it…';
+                    (f ? Promise.resolve(f) : fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) {
+                        if (!r.ok) throw { error: 'That link answered ' + r.status + '.' };
+                        return r.blob();
+                    }, function () { throw { error: 'Couldn’t get that link. It has to be a direct link that other sites may read, like a GitHub raw link.' }; }).then(function (z) {
+                        if (big(z)) throw { error: big(z) };
+                        return z;
+                    })).then(function (f) { return S.upload('/lab/build?id=' + encodeURIComponent(p.id), f, function (x) { bar.firstChild.style.width = Math.round(x * 100) + '%'; label.textContent = x >= 1 ? 'Unpacking…' : 'Sending ' + Math.round(x * 100) + '%'; }, 'application/zip'); }).then(function (j) {
                         close();
                         p.build = j.program.build;
                         toast(p.build.approved ? 'The game is up.' : 'The game is up. A moderator looks at it before others can play it.');
                         run();
                         drawActions();
-                    }, function (e) { go.disabled = false; file.disabled = false; bar.hidden = true; label.textContent = 'Upload'; err.textContent = errText(e); });
+                    }, function (e) { go.disabled = false; file.disabled = false; link.disabled = false; bar.hidden = true; label.textContent = 'Upload'; err.textContent = errText(e); });
                 }, 'upload');
                 box.appendChild(el('div', { 'class': 'cl-row' }, [file]));
+                box.appendChild(el('div', { 'class': 'cl-row' }, [link]));
                 box.appendChild(bar);
                 box.appendChild(err);
                 var row = el('div', { 'class': 'cl-row' }, [go, btn('Cancel', '', close)]);
