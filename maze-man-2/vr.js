@@ -232,7 +232,7 @@ window.MM2VR = function (api) {
       if (hit.ok) api.key('Space'); else if (hit.menu) api.key('Escape');
     } else if (s === 'complete') {
       if (hit.ok) api.completeContinue();
-    } else if (s === 'dead' && st > 3.7) {
+    } else if (s === 'dead' && st > 4) {
       if (hit.ok) api.retry(); else if (hit.grip) api.toMenu();
     }
   }
@@ -242,7 +242,7 @@ window.MM2VR = function (api) {
     if (s === 'howto') return 'Trigger: next      B / Y: back';
     if (s === 'game') return 'Trigger: resume      Grip: main menu';
     if (s === 'complete') return 'Trigger: next maze';
-    if (s === 'dead' && api.st() > 3.7) return 'Trigger: try again      Grip: main menu';
+    if (s === 'dead' && api.st() > 4) return 'Trigger: try again      Grip: main menu';
     return '';
   }
 
