@@ -9,11 +9,12 @@
      never ends only freezes the worker: Restart throws it away.
        Lua   wasmoon 1.16.0 (the real Lua 5.4 in WebAssembly)
        C++   @live-codes/clang-wasm 0.3.0 (Clang 22 and its libraries in WebAssembly: the whole standard library, about 30 MB)
-       C#    csharp-wasm-runner 0.0.3-a (Mono and the Roslyn compiler in WebAssembly, about 25 MB; an older C#, see the notes in the editor)
+       C#    our own build of .NET 11 and Roslyn (C# 15 and the whole library, about 40 MB). Its source is in the cs-engine branch;
+             GitHub Actions builds it onto the cs-engine-out branch, and jsDelivr serves one commit of that
      A sandboxed frame has no cache of its own, so Code Lab downloads the engine's files once (an ordinary page, so the browser's
      cache works) and sends them here; a file that is missing is fetched from jsDelivr, the only address this page may connect to.
      Programs print text; what they read (Console.ReadLine, cin, io.read) comes from the Input box. There are no files or network. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/gh/ActuallyDigitsofpi314159/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765/_framework/; worker-src blob:; connect-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>Code Lab text runner</title>
 <style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #14161f; color: #e8ebf5; }
@@ -45,9 +46,9 @@ body.bad #dot { background: #fd3a40; }
     var BASES = {
         lua: /^https:\/\/cdn\.jsdelivr\.net\/npm\/wasmoon@1\.16\.0\/dist\//,
         cpp: /^https:\/\/cdn\.jsdelivr\.net\/npm\/@live-codes\/clang-wasm@0\.3\.0\//,
-        cs: /^https:\/\/cdn\.jsdelivr\.net\/npm\/csharp-wasm-runner@0\.0\.3-a\/runtime\//
+        cs: /^https:\/\/cdn\.jsdelivr\.net\/gh\/ActuallyDigitsofpi314159\/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765\/_framework\//
     };
-    var ROOTS = { lua: 'https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/', cpp: 'https://cdn.jsdelivr.net/npm/@live-codes/clang-wasm@0.3.0/', cs: 'https://cdn.jsdelivr.net/npm/csharp-wasm-runner@0.0.3-a/runtime/' };
+    var ROOTS = { lua: 'https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/', cpp: 'https://cdn.jsdelivr.net/npm/@live-codes/clang-wasm@0.3.0/', cs: 'https://cdn.jsdelivr.net/gh/ActuallyDigitsofpi314159/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765/_framework/' };
     function post(type, extra) { var m = extra || {}; m.type = type; m.nonce = nonce; try { up.postMessage(m, '*'); } catch (e) {} }
     function status(t, cls) { st.textContent = t; document.body.className = cls || ''; }
     // ---- [2026-12-20] ANSI escape codes: colours (the 16, the 256 and 24-bit ones), bold, dim, italic, underline and reverse,
@@ -212,98 +213,36 @@ body.bad #dot { background: #fd3a40; }
             });
         }
 
-        // ---- C# ----
-        var csDone = null, csLog = '', csRan = false, csTimer = 0, csFatal = '';
+        // ---- C# ----  (the engine is DkEngine in the cs-engine branch: it compiles, runs and answers in JSON)
+        var cs = null;
         function initCs(R) {
-            // (the engine builds an address from the page's own, which this worker, made inside a frame with no origin, doesn't have:
-            // it is told it is on jsDelivr, the only place it can load from)
-            try {
-                var H = 'https://cdn.jsdelivr.net/';
-                Object.defineProperty(self, 'location', { configurable: true, value: { href: H, origin: 'https://cdn.jsdelivr.net', protocol: 'https:', host: 'cdn.jsdelivr.net', hostname: 'cdn.jsdelivr.net', port: '', pathname: '/', search: '', hash: '', toString: function () { return H; } } });
-            } catch (e) {}
-            return Promise.resolve(text(R + 'mono-config.js')).then(function (t) {
-                indirect(t);
-                self.config.deploy_prefix = R + 'managed';
-                self.config.vfs_prefix = R + 'managed';
-                self.window = self;
-                self.__dkout = function (k, b) {
-                    var s = new TextDecoder().decode(Uint8Array.from(atob(b), function (c) { return c.charCodeAt(0); }));
-                    if (k === 3) { csFatal = s; return; }
-                    write(s, k === 2);
-                };
-                return new Promise(function (ok, no) {
-                    self.App = {
-                        assemblies: [], displayAssemblies: function () {}, inputLines: [],
-                        init: function () {
-                            try {
-                                self.BINDING.call_static_method('[WasmRoslyn]WasmRoslyn.Program:SetBasePath', [R]);
-                                self.BINDING.call_static_method('[WasmRoslyn]WasmRoslyn.Program:Main', [self.App, { innerHTML: '' }]);
-                                ok();
-                            } catch (e) { no(e); }
-                        },
-                        setCompileLog: function (l) { csLog = String(l); csRan = csRan || /error CS\d+/.test(csLog); csSoon(); },
-                        setRunLogArray: function () { csRan = true; csSoon(); }
-                    };
-                    self.Module = {
-                        locateFile: function (p) { return /^https:/.test(p) ? p : R + p; },
-                        onRuntimeInitialized: function () {
-                            self.MONO.mono_load_runtime_and_bcl(self.config.vfs_prefix, self.config.deploy_prefix, self.config.enable_debugging, self.config.file_list, function () { self.App.init(); });
-                        }
-                    };
-                    Promise.resolve(text(R + 'dotnet.js')).then(function (js) { indirect(js); }, no);
+            self.dkCsWrite = function (s, err) { write(s, err); };
+            // (.NET won't start without crypto.subtle, which a worker inside this origin-less frame doesn't get; only its presence is checked)
+            try { if (!self.crypto.subtle) Object.defineProperty(self.crypto, 'subtle', { configurable: true, value: {} }); } catch (e) {}
+            return import(R + 'dotnet.js').then(function (m) { return m.dotnet.create(); }).then(function (rt) {
+                var config = rt.getConfig(), res = config.resources;
+                return rt.getAssemblyExports(config.mainAssemblyName).then(function (x) {
+                    // (the library files that run the program are also what it is compiled against)
+                    return Promise.all(res.coreAssembly.concat(res.assembly).map(function (a) {
+                        return fetch(new URL(a.resolvedUrl || a.name, R).href).then(function (r) { if (!r.ok) throw new Error(a.name + ' is missing'); return r.arrayBuffer(); });
+                    })).then(function (all) {
+                        all.forEach(function (b) { x.DkEngine.AddReference(new Uint8Array(b)); });
+                        cs = x.DkEngine;
+                    });
                 });
             });
         }
-        function csSoon() { clearTimeout(csTimer); csTimer = setTimeout(function () { if (csDone) { var d = csDone; csDone = null; d(); } }, 150); }
-        // the program gets Console's output and errors sent straight here (the engine's own capture joins lines badly)
-        var CS_PRELUDE = [
-            'public static class __DkIo {',
-            '  sealed class W : global::System.IO.TextWriter {',
-            '    int k; public W(int kind) { k = kind; }',
-            '    public override global::System.Text.Encoding Encoding { get { return global::System.Text.Encoding.UTF8; } }',
-            '    void Out(string s) { if (string.IsNullOrEmpty(s)) return; global::WebAssembly.Runtime.InvokeJS("self.__dkout(" + k + ",\'" + global::System.Convert.ToBase64String(global::System.Text.Encoding.UTF8.GetBytes(s)) + "\')"); }',
-            '    public override void Write(char c) { Out(c.ToString()); }',
-            '    public override void Write(string s) { Out(s); }',
-            '    public override void Write(char[] a, int i, int n) { Out(new string(a, i, n)); }',
-            '  }',
-            '  public static void Init() { global::System.Console.SetOut(new W(1)); global::System.Console.SetError(new W(2)); }',
-            '  public static void Fail(global::System.Exception e) {',
-            '    if (e is global::System.Reflection.TargetInvocationException && e.InnerException != null) e = e.InnerException;',
-            '    string s = e.GetType().FullName + ": " + e.Message;',
-            '    global::WebAssembly.Runtime.InvokeJS("self.__dkout(3,\'" + global::System.Convert.ToBase64String(global::System.Text.Encoding.UTF8.GetBytes(s)) + "\')");',
-            '  }',
-            '}'
-        ].join('\n');
         function runCs(code, input) {
-            // the program's Main is renamed and called from one of ours (on the same line, so line numbers stay), so that what it
-            // throws can be caught and told (the engine itself only says "an exception has been thrown")
-            var patched = code.replace(/\bstatic(\s+(?:async\s+)?)(void|int|Task|Task<int>)(\s+)Main(\s*)\(([^)]*)\)/, function (all, a, ret, b, c, params) {
-                var call = '__DkMain0(' + (/\S/.test(params) ? 'new string[0]' : '') + ')' + (/Task/.test(ret) ? '.GetAwaiter().GetResult()' : '');
-                return 'static void Main() { global::__DkIo.Init(); try { ' + call + '; } catch (global::System.Exception __e) { global::__DkIo.Fail(__e); } } static' + a + ret + b + '__DkMain0' + c + '(' + params + ')';
-            });
-            var injected = patched !== code;
-            csFatal = '';
-            return new Promise(function (ok, no) {
-                csLog = ''; csRan = false;
-                csDone = function () {
-                    var log = csLog, bad = log.split(/\r?\n/).filter(function (l) { return /\): error CS\d+:/.test(l); });
-                    if (bad.length) {
-                        var first = null;
-                        bad.forEach(function (l) { var m = /^\((\d+),(\d+)\): error (CS\d+: .*)$/.exec(l.trim()); if (m && !first) first = { line: +m[1], message: m[3] }; write(l.trim().replace(/^\((\d+),(\d+)\): error /, 'Line $1: ') + '\n', true); });
-                        no({ dk: first || { line: 0, message: bad[0] }, shown: 1 });
-                        return;
-                    }
-                    if (/Parse SyntaxTree Error|Compilation error/.test(log)) { no({ dk: { line: 0, message: log.split(/\r?\n/).filter(Boolean)[0] || 'Something is wrong with the code.' } }); return; }
-                    if (csFatal) { no({ dk: { line: 0, message: 'Unhandled exception: ' + csFatal } }); return; }
-                    var ex = /Exception has been thrown/.test(log) ? 'The program stopped with an error.' : '';
-                    if (ex) { no({ dk: { line: 0, message: ex } }); return; }
-                    ok({});
-                };
-                self.App.inputLines = lines(input);
-                if (!injected) write('(No static Main method was found, so the text printed may come out together at the end.)\n', true);
-                try {
-                    self.BINDING.call_static_method('[WasmRoslyn]WasmRoslyn.Program:Run', [self.App, injected ? patched + '\n' + CS_PRELUDE : code, self.App.inputLines]);
-                } catch (e) { no(e); }
+            say('Compiling\u2026');
+            return cs.Run(code, String(input || '').replace(/\r/g, '')).then(function (json) {
+                if (sent > CAP) throw new Error('__dkcap');
+                var r = JSON.parse(json);
+                if (r.errors) {
+                    r.errors.forEach(function (x) { write((x.line ? 'Line ' + x.line + ': ' : '') + x.message + '\n', true); });
+                    throw { dk: r.errors[0] || { line: 0, message: 'Something is wrong with the code.' }, shown: 1 };
+                }
+                if (r.crash) throw { dk: { line: 0, message: 'The program stopped: ' + r.crash } };
+                return {};
             });
         }
 
@@ -398,7 +337,7 @@ body.bad #dot { background: #fd3a40; }
         if (!spawn()) { status(NAMES[lang] + ' could not start here.', 'bad'); post('error', { message: NAMES[lang] + ' could not start in this browser.', line: 0, file: 'js', runtime: true }); return; }
         pending = { code: code, input: input };
         clearTimeout(slow);
-        if (!ranYet) slow = setTimeout(function () { status('Downloading ' + NAMES[lang] + ' (about ' + (lang === 'lua' ? '1' : lang === 'cpp' ? '30' : '25') + ' MB the first time)\u2026', 'run'); }, 2500);
+        if (!ranYet) slow = setTimeout(function () { status('Downloading ' + NAMES[lang] + ' (about ' + (lang === 'lua' ? '1' : lang === 'cpp' ? '30' : '40') + ' MB the first time)\u2026', 'run'); }, 2500);
         ranYet = true;
     }
 
