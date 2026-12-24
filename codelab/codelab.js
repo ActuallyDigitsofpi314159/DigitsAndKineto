@@ -18,13 +18,13 @@
     var root = document.getElementById('cl');
     var page = document.querySelector('.cl-page');
     var ACE = 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/';
-    var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python', lua: 'Lua', cs: 'C#' };
+    var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python', lua: 'Lua', cpp: 'C++', cs: 'C#' };
     // the languages that print text and take no live edits: one file, a Restart to run it
-    var SINGLE = { py: 1, lua: 1, cs: 1 };
+    var SINGLE = { py: 1, lua: 1, cpp: 1, cs: 1 };
     // (Lua and C# run in runner-text.html)
-    var TEXTRUN = { lua: 1, cs: 1 };
-    var FILES = { pjs: ['js'], p5: ['js'], html: ['html', 'css', 'js'], py: ['py'], lua: ['lua'], cs: ['cs'] };
-    var FILE_NAMES = { html: 'index.html', css: 'style.css', js: 'script.js', py: 'main.py', lua: 'main.lua', cs: 'Program.cs' };
+    var TEXTRUN = { lua: 1, cpp: 1, cs: 1 };
+    var FILES = { pjs: ['js'], p5: ['js'], html: ['html', 'css', 'js'], py: ['py'], lua: ['lua'], cpp: ['cpp'], cs: ['cs'] };
+    var FILE_NAMES = { html: 'index.html', css: 'style.css', js: 'script.js', py: 'main.py', lua: 'main.lua', cpp: 'main.cpp', cs: 'Program.cs' };
     var MAX = 1024 * 1024;
     var config = { reasons: {}, titleMax: 80, descMax: 2000, commentMax: 1000 };
     var leave = null; // (the open program: what to do before leaving it)
@@ -157,6 +157,8 @@
         document.body.appendChild(back);
         var f = box.querySelector('input, textarea, select, button');
         if (f) f.focus();
+        // [2026-12-24] every box has an X in its corner (added after the focus, so it isn't what gets it)
+        box.appendChild(el('button', { type: 'button', 'class': 'cl-close', 'aria-label': 'Close', title: 'Close', text: '\u00D7', onclick: close }));
         return close;
     }
     // a small menu under a button: build(menu, close) fills it; a click outside closes it
@@ -570,7 +572,7 @@
     // [2026-12-21] a program's #tags (from its description): each one opens the programs that have it
     function tagRow(tags) { return el('div', { 'class': 'cl-hashes' }, tags.map(function (t) { return link('?tag=' + encodeURIComponent(t), '#' + t, 'cl-hash'); })); }
     // the languages to show in the lists, as chosen before ('' = all of them)
-    var LANGS = ['pjs', 'p5', 'html', 'py', 'lua', 'cs'];
+    var LANGS = ['pjs', 'p5', 'html', 'py', 'lua', 'cpp', 'cs'];
     function langsKept() { try { return cleanLangs(localStorage.getItem('dkcl-langs') || ''); } catch (e) { return ''; } }
     function cleanLangs(s) { var on = String(s).split(',').filter(function (f) { return LANGS.indexOf(f) >= 0; }); return on.length && on.length < LANGS.length ? on.join(',') : ''; }
     // a list of programs: path gives the address for a page. [2026-12-17] The next page loads by
@@ -619,6 +621,7 @@
         ['html', 'HTML', 'A web page: HTML, CSS and JavaScript'],
         ['py', 'Python', 'Basic Python: print, input(), loops and functions, run in your browser'],
         ['lua', 'Lua', 'The small scripting language games use: print, tables and functions (Lua 5.4)'],
+        ['cpp', 'C++', 'Real C++ (Clang): the standard library, cin and cout. Loads about 30 MB the first time'],
         ['cs', 'C#', 'Console programs: Console.WriteLine, LINQ, classes. C# 15. Loads about 40 MB the first time']
     ];
     function newProgram() {
@@ -932,10 +935,11 @@
         }).catch(function (e) { pgFile = null; throw e; });
         return pgFile.then(function (w) { return { base: base.base, names: base.names.concat(w.name), bufs: base.bufs.concat(w.buf) }; }, function () { return base; });
     }
-    // [2026-12-21] Lua and C#: runner-text.html, and the engine's files (fetched here, so the browser's cache works, and kept for every run).
+    // [2026-12-21] Lua, C++ and C#: runner-text.html, and the engine's files (fetched here, so the browser's cache works, and kept for every run).
     // Each is pinned to one version on jsDelivr; runner-text.html only takes files from these addresses.
     var ENG = {
         lua: { root: 'https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/', files: ['index.js', 'glue.wasm'] },
+        cpp: { root: 'https://cdn.jsdelivr.net/npm/@live-codes/clang-wasm@0.3.0/', files: ['dist/clang-wasm.global.js', 'assets/runtime-manifest.v1.json', 'assets/bin/memfs.wasm.gz', 'assets/bin/clang.wasm.gz', 'assets/bin/lld.wasm.gz', 'assets/bin/sysroot.tar.gz'] },
         cs: { root: 'https://cdn.jsdelivr.net/gh/ActuallyDigitsofpi314159/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765/_framework/', files: ['dotnet.js', 'dotnet.runtime.js', 'dotnet.native.js', 'dotnet.native.wasm', 'icudt_EFIGS.dat'] }
     };
     var engKept = {}, runnerText = null;
@@ -1145,6 +1149,7 @@
     };
     START.py = { py: '# Python in Code Lab. Press Restart to run it.\n# print() shows its text in the box above, and input() asks for an answer there.\n\nname = input("What is your name? ")\nprint("Hello,", name)\n\nfor i in range(1, 6):\n    print(i, "squared is", i * i)\n\ntotal = sum(i * i for i in range(1, 6))\nprint("Together:", total)\n' };
     START.lua = { lua: '-- Lua in Code Lab. Press Restart to run it.\n-- print() shows its text in the box above. io.read() reads the Input box.\n\nlocal name = "world"\nprint("Hello, " .. name .. "!")\n\nlocal total = 0\nfor i = 1, 5 do\n    print(i .. " squared is " .. i * i)\n    total = total + i * i\nend\nprint("Together: " .. total)\n\nlocal function fact(n)\n    if n <= 1 then return 1 end\n    return n * fact(n - 1)\nend\nprint("5! = " .. fact(5))\n' };
+    START.cpp = { cpp: '// C++ in Code Lab (Clang 22). Press Restart to run it.\n// cout shows its text in the box above. cin reads the Input box.\n#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> numbers = {5, 3, 8, 1, 9, 2};\n    sort(numbers.begin(), numbers.end());\n    cout << "Sorted:";\n    for (int n : numbers) cout << " " << n;\n    cout << endl;\n\n    string name = "world";\n    cout << "Hello, " << name << "!" << endl;\n    return 0;\n}\n' };
     START.cs = { cs: '// C# 15 in Code Lab (.NET 11). Press Restart to run it.\n// Console.WriteLine shows its text in the box above. Console.ReadLine reads the Input box.\nusing System;\nusing System.Linq;\n\npublic class Program\n{\n    public static void Main()\n    {\n        var squares = Enumerable.Range(1, 5).Select(n => n * n);\n        Console.WriteLine("Squares: " + string.Join(", ", squares));\n\n        string name = "world";\n        Console.WriteLine($"Hello, {name}!");\n    }\n}\n' };
     var DRAFT = function (fmt) { return 'dk-codelab-draft-' + fmt; };
     function draft(fmt) { try { var d = JSON.parse(localStorage.getItem(DRAFT(fmt))); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
@@ -1233,7 +1238,7 @@
     // ---- [2026-12-18] documentation, from the server: a list of entries (a function or an idea),
     // blank until someone's program is approved as its docs. Pages: ?docs=1 (the list), ?doc=ID
     // (an entry: its docs, how to write them), and ?new=pjs&doc=ID (the editor, with the template) ----
-    var LIBNAME = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML and CSS', py: 'Python', lua: 'Lua', cs: 'C#' };
+    var LIBNAME = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML and CSS', py: 'Python', lua: 'Lua', cpp: 'C++', cs: 'C#' };
     // what the editor starts with for an entry (title, description with the parameters, commented examples)
     function docTemplate(e) {
         var n = e.name, jsCall = /^[A-Za-z_$][\w$]*$/.test(n) ? n : 'name';
@@ -1241,6 +1246,7 @@
         if (e.lib === 'pjs') files = { js: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   ' + jsCall + '(a, b);\n//   ' + jsCall + '(a, b, c);\n\nbackground(255, 255, 255);\n\n// Your demo goes here: show ' + n + ' working, with a comment on each line.\n' };
         else if (e.lib === 'py') files = { py: '# Documentation: ' + n + '\n# ' + (e.about || 'Say in one line what it does.') + '\n#\n# Usage examples (take away the # to try one):\n#   (an example here)\n\n# Your demo goes here: show ' + n + ' working, with a comment on each part.\nprint("Hello from the documentation for ' + n.replace(/["\\]/g, '') + '")\n' };
         else if (e.lib === 'lua') files = { lua: '-- Documentation: ' + n + '\n-- ' + (e.about || 'Say in one line what it does.') + '\n--\n-- Usage examples (take away the -- to try one):\n--   (an example here)\n\n-- Your demo goes here: show ' + n + ' working, with a comment on each part.\nprint("Hello from the documentation for ' + n.replace(/["\\]/g, '') + '")\n' };
+        else if (e.lib === 'cpp') files = { cpp: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   (an example here)\n\n#include <iostream>\n\nint main() {\n    // Your demo goes here: show ' + n.replace(/[\r\n]/g, ' ') + ' working, with a comment on each part.\n    std::cout << "Hello from the documentation" << std::endl;\n    return 0;\n}\n' };
         else if (e.lib === 'cs') files = { cs: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   (an example here)\n\nusing System;\n\npublic class Program\n{\n    public static void Main()\n    {\n        // Your demo goes here: show ' + n.replace(/[\r\n]/g, ' ') + ' working, with a comment on each part.\n        Console.WriteLine("Hello from the documentation");\n    }\n}\n' };
         else if (e.lib === 'p5') files = { js: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   ' + jsCall + '(a, b);\n//   ' + jsCall + '(a, b, c);\n\nfunction setup() {\n  createCanvas(windowWidth, windowHeight);\n}\n\nfunction windowResized() {\n  resizeCanvas(windowWidth, windowHeight);\n}\n\nfunction draw() {\n  background(240);\n  // Your demo goes here: show ' + n + ' working, with a comment on each line.\n}\n' };
         else files = { html: '<!DOCTYPE html>\n<html>\n<head>\n    <meta charset="utf-8">\n    <title>Documentation: ' + n.replace(/[<>&]/g, '') + '</title>\n</head>\n<body>\n    <!-- Usage example: show ' + n.replace(/[<>&-]/g, '') + ' working here, with a comment on each part. -->\n</body>\n</html>\n', css: '/* Documentation: ' + n.replace(/\*\//g, '') + '\n   ' + (e.about || 'Say in one line what it does.').replace(/\*\//g, '') + '\n   Usage examples: write them as comments, then a demo below. */\n', js: '// (optional) code for your demo\n' };
@@ -1260,6 +1266,7 @@
     }
     // the entries in groups by category, with a find box and a filter (blank / documented)
     function docList(box, entries, opts) {
+        entries.forEach(freshAbout);
         var find = el('input', { 'class': 'cl-input cl-docfind', type: 'search', placeholder: 'Find a function (ellipse, fill...)', 'aria-label': 'Find in the documentation', value: '' });
         var show = el('select', { 'class': 'cl-input cl-docshow', 'aria-label': 'Show' }, [el('option', { value: 'all', text: 'All entries' }), el('option', { value: 'blank', text: 'Blank ones' }), el('option', { value: 'done', text: 'Documented ones' })]);
         var list = el('div', { 'class': 'cl-docs' });
@@ -1310,7 +1317,7 @@
             ['What is different from Khan Academy?', ['Programs are shared under the MIT license, so anyone can learn from and build on them (with credit). Beyond that:', '\u2022 Subpages: a page for your own news, with Subscribe and Updates, so followers hear when you post something new.', '\u2022 Contests anyone can propose; a moderator checks each one before it opens.', '\u2022 Documentation written by the community, each entry a working program.', '\u2022 Edit a program together with friends, live.', '\u2022 Error Guy, a helper in the editor that explains mistakes in plain words.', '\u2022 Lists never run out: keep scrolling.', '\u2022 Short addresses like /codelab/program/ID, /codelab/subpage/NAME and /codelab/contest/ID.']],
             ['Why is my program a different size?', ['A ProcessingJS program can be any size from 100 to 1000 pixels wide and high: add ?width=600&height=400 to its address, or use the size box in the editor. A p5.js program starts at the size of its window (createCanvas(windowWidth, windowHeight)).']],
             ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). It can draw with pygame too: start with import pygame, make a window with pygame.display.set_mode((400, 400)), and the picture shows above the printed text (the first run downloads a bit more). Click the picture to use the keyboard. Files aren\'t there yet. Pick Python in New program.']]
-            ['What about Lua and C#?', ['They run in your browser too, and print text: Lua 5.4 (print, tables, functions), and C# 15 on .NET 11. Press Restart to run. What the program reads (io.read, Console.ReadLine) comes from the Input box above the output, one line each. The first time takes a download (Lua about 1 MB, C# about 40 MB), then it is quick; if a program never ends, Restart throws it away. C# can use top-level statements or a Main method, but console colors and ReadKey don\'t work in the browser. There is no drawing, files or network. Pick one in New program.']],
+            ['What about Lua, C++ and C#?', ['They run in your browser too, and print text: Lua 5.4 (print, tables, functions), C++ compiled by Clang 22 with the whole standard library (cout, vector, map, algorithm...), and C# 15 on .NET 11. Press Restart to run. What the program reads (io.read, cin, Console.ReadLine) comes from the Input box above the output, one line each. The first time takes a download (Lua about 1 MB, C# about 40 MB, C++ about 30 MB), then it is quick; if a program never ends, Restart throws it away. C# can use top-level statements or a Main method, but console colors and ReadKey don\'t work in the browser. There is no drawing, files or network. Pick one in New program.']],
         ]],
         ['KACL and other places', [
             ['What is KACL (CloverCode), and how is it different?', ['KACL, now called CloverCode, is another community project that grew up around the same time, made by someone else (Arrow) and a different team. We are going separate ways: it has its own accounts, its own servers, its own rules and its own programs, and so do we. Your account and programs on one do not move to the other.', 'It is fine to use both, and we wish them well. We would rather make Code Lab the best it can be than argue about who is better.']],
@@ -1511,7 +1518,12 @@
             root.appendChild(backLink('?docs=1', 'Documentation'));
         });
     }
+    // [2026-12-24] built-in examples for blank entries (docs-quick.js)
+    function quickDoc(e) { return (window.DK_QUICKDOCS || {})[e.id] || ''; }
+    // (the C# entry was written for the old engine: say what is true now, unless a moderator has changed it)
+    function freshAbout(e) { if (e && e.id === 'cs/c-in-code-lab' && /older C#/.test(e.about || '')) e.about = 'C# 15 on .NET 11, what doesn\u2019t work in the browser, and how Input works'; }
     function drawDoc(e, staff) {
+        freshAbout(e);
         root.innerHTML = '';
         document.title = e.name + ' \u00B7 Documentation \u00B7 Code Lab';
         var again = function (n) { drawDoc(n, staff); };
@@ -1523,6 +1535,9 @@
         if (e.doc) {
             sec.appendChild(el('div', { 'class': 'cl-grid cl-docgrid' }, [card(e.doc)]));
             sec.appendChild(el('p', { 'class': 'cl-note' }, ['Written by ', nameLink(e.doc.author), '. ', el('a', { 'class': 'cl-link', href: CL + '?p=' + e.doc.id, text: 'Open it to read the code and run the examples' }), '.']));
+        } else if (quickDoc(e)) {
+            sec.appendChild(el('p', { 'class': 'cl-note', text: 'A short example to start with. Copy it into a new C# program and press Restart. An approved program from the community will take its place.' }));
+            sec.appendChild(el('pre', { 'class': 'cl-quick', tabindex: '0' }, [el('code', { text: quickDoc(e) })]));
         } else sec.appendChild(el('p', { 'class': 'cl-empty', text: 'Blank: nobody has written this one yet.' }));
         var how = el('section', { 'class': 'cl-sec' }, [el('h2', { text: e.doc ? 'Write a better one' : 'Write it' })]);
         root.appendChild(how);
@@ -2323,7 +2338,7 @@
             if (!edBox.isConnected) return;
             editor = ace.edit(edBox, { theme: aceTheme(), fontSize: 14, tabSize: 2, useSoftTabs: true, showPrintMargin: false, wrap: wrapPref() });
             FILES[format].forEach(function (k) {
-                var mode = k === 'js' ? 'javascript' : k === 'py' ? 'python' : k === 'cs' ? 'csharp' : k;
+                var mode = k === 'js' ? 'javascript' : k === 'py' ? 'python' : k === 'cpp' ? 'c_cpp' : k === 'cs' ? 'csharp' : k;
                 sessions[k] = ace.createEditSession(files[k], 'ace/mode/' + mode);
                 sessions[k].setUseWorker(false); // (Error Guy checks it instead)
                 sessions[k].setTabSize(2); sessions[k].setUseSoftTabs(true);
@@ -2604,7 +2619,7 @@
             }
             if (!p) {
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'Error Guy checks your code as you type, and the program waits until he’s happy. To turn him off, put //ignore errors at the top of the code. Loops that run over 2.5 seconds get stopped; to allow them, put //forever loops at the top.' }));
-                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cs' ? 'C# in your browser (.NET 11). The first run downloads about 40 MB. You can use top-level statements or a Main method. Console colors and ReadKey don\u2019t work in the browser. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). With import pygame it can draw too. There are no files.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : format === 'cs' ? 'C# in your browser (.NET 11). The first run downloads about 40 MB. You can use top-level statements or a Main method. Console colors and ReadKey don\u2019t work in the browser. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). With import pygame it can draw too. There are no files.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));
@@ -2807,14 +2822,14 @@
     }
     function comments(box, p) {
         box.innerHTML = '';
-        var kind = 'all', data = null, open = {}, order = 'top';
-        var KINDS = [['all', 'All'], ['c', 'Comments'], ['u', 'Updates'], ['q', 'Questions'], ['tip', 'Tips & Thanks']];
-        var TAG = { c: 'comment', u: 'update', q: 'question', tip: 'tip / thanks' };
-        var EMPTY = { all: 'No comments yet.', c: 'No comments yet.', u: 'No updates yet.', q: 'No questions yet.', tip: 'No tips or thanks yet.' };
-        var ASK = { all: 'Write a comment', c: 'Write a comment', u: 'What’s new in this program?', q: 'Ask a question about this program', tip: 'Say thanks, or give a tip' };
+        var kind = 'c', chosen = false, data = null, open = {}, order = 'top';
+        var KINDS = [['c', 'Comments'], ['q', 'Questions'], ['tip', 'Tips & Thanks']];
+        var EMPTY = { c: 'No comments yet.', q: 'No questions yet.', tip: 'No tips or thanks yet.' };
+        var ASK = { c: 'Write a comment', q: 'Ask a question about this program', tip: 'Say thanks, or give a tip' };
         var BATCH = 15, limit = BATCH, watcher = null;
-        function ofKind(k) { return data.comments.filter(function (c) { return k === 'all' || c.kind === k; }); }
-        function maker() { return !!(data.mine || (config.me && (p.editors || []).some(function (x) { return x.id === config.me.id; }))); }
+        // (no Updates here: one written while there were shows with the comments)
+        function kindOf(c) { return c.kind === 'u' ? 'c' : c.kind; }
+        function ofKind(k) { return data.comments.filter(function (c) { return kindOf(c) === k; }); }
         var tabs = el('div', { 'class': 'cl-tabs', role: 'tablist' });
         var list = el('div', { 'class': 'cl-cms' }), foot = el('div');
         // ([2026-12-18] Top (by votes, as it was) or Recent (newest first); pinned ones stay first)
@@ -2831,7 +2846,7 @@
         function load() {
             return S.call('/lab/comments?id=' + p.id).then(function (j) {
                 data = j;
-                if (want) { var t = j.comments.find(function (c) { return c.id === want[1]; }); if (t) { kind = 'all'; open[t.id] = true; limit = data.comments.length; } }
+                if (want) { var t = j.comments.find(function (c) { return c.id === want[1]; }); if (t) { kind = kindOf(t); chosen = true; open[t.id] = true; limit = data.comments.length; } }
                 draw();
                 if (want) {
                     var n = document.getElementById('c-' + want[1]);
@@ -2841,6 +2856,8 @@
             }, function (e) { list.textContent = errText(e); });
         }
         function draw() {
+            // (first time: the first of the three that has something)
+            if (!chosen) { chosen = true; var first = KINDS.filter(function (t) { return ofKind(t[0]).length; })[0]; if (first) kind = first[0]; }
             tabs.innerHTML = '';
             KINDS.forEach(function (t) {
                 var n = ofKind(t[0]).length;
@@ -2859,9 +2876,8 @@
             foot.innerHTML = '';
             if (data.locked) foot.appendChild(el('p', { 'class': 'cl-note', text: 'Comments are locked: no new ones.' }));
             else if (!signedIn()) foot.appendChild(el('p', { 'class': 'cl-note' }, ['Sign in to comment. ', btn('Sign in', 'small', function () { needSignIn(); })]));
-            else if (kind === 'u' && !maker()) foot.appendChild(el('p', { 'class': 'cl-note', text: 'Only the people who made it post updates.' }));
             else foot.appendChild(writeBox(ASK[kind], kind === 'q' ? 'Ask' : 'Post', function (text) {
-                return S.call('/lab/comment', { id: p.id, text: text, kind: kind === 'all' ? 'c' : kind }).then(load);
+                return S.call('/lab/comment', { id: p.id, text: text, kind: kind }).then(load);
             }).box);
             if (data.mine) foot.appendChild(el('div', { 'class': 'cl-row', style: 'margin:10px 0' }, [btn(data.locked ? 'Unlock comments' : 'Lock comments', 'small', function () {
                 S.call('/lab/comments/lock', { id: p.id, lock: !data.locked }).then(load, function (e) { toast(errText(e), true); });
@@ -2939,7 +2955,6 @@
                     el('div', { 'class': 'who' }, [
                         nameLink(c.author),
                         c.owner ? el('span', { 'class': 'cl-tag', text: 'creator' }) : null,
-                        !isReply && kind === 'all' && TAG[c.kind] ? el('span', { 'class': 'cl-tag', text: TAG[c.kind] }) : null,
                         c.pin ? el('span', { 'class': 'cl-tag', text: 'pinned' }) : null,
                         el('span', { 'class': 'when', text: ago(c.at) + (c.edited ? ' (edited)' : '') })
                     ]),

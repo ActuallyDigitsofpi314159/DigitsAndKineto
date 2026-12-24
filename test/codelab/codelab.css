@@ -647,3 +647,9 @@ a.cl-said:hover .cl-note { color: var(--accent); }
 button.cl-votes.cl-voteup { background: #1f9d45; border-color: transparent; color: #fff; padding: 9px 16px; font-size: 15px; font-weight: 800; box-shadow: 0 3px 0 #12662c; white-space: nowrap; }
 button.cl-votes.cl-voteup:hover { filter: brightness(1.12); }
 button.cl-votes.cl-voteup.on { background: transparent; border-color: #2bbd57; color: #2bbd57; box-shadow: none; }
+/* [2026-12-24] the X on a box, and Vote up / Voted the same width */
+.cl-box { position: relative; }
+.cl-box > h2 { padding-right: 40px; }
+.cl-box > .cl-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font: 400 24px/36px var(--font-body); cursor: pointer; }
+.cl-box > .cl-close:hover { filter: brightness(1.2); }
+button.cl-votes.cl-voteup { min-width: 9.6em; justify-content: center; }

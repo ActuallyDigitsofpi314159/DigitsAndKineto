@@ -161,6 +161,8 @@
         document.body.appendChild(back);
         var f = box.querySelector('input, textarea, select, button');
         if (f) f.focus();
+        // [2026-12-24] every box has an X in its corner (added after the focus, so it isn't what gets it)
+        box.appendChild(el('button', { type: 'button', 'class': 'cl-close', 'aria-label': 'Close', title: 'Close', text: '\u00D7', onclick: close }));
         return close;
     }
     // a small menu under a button: build(menu, close) fills it; a click outside closes it
