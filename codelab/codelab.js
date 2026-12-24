@@ -18,14 +18,17 @@
     var root = document.getElementById('cl');
     var page = document.querySelector('.cl-page');
     var ACE = 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/';
-    var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python', lua: 'Lua', cpp: 'C++', cs: 'C#' };
+    var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python', lua: 'Lua', cpp: 'C++', cs: 'C#', godot: 'Godot', unity: 'Unity' };
+    // [2026-12-24] Godot and Unity: the web export, uploaded as a .zip (no code to edit here)
+    var EMBED = { godot: 1, unity: 1 };
     // the languages that print text and take no live edits: one file, a Restart to run it
-    var SINGLE = { py: 1, lua: 1, cpp: 1, cs: 1 };
+    var SINGLE = { py: 1, lua: 1, cpp: 1, cs: 1, godot: 1, unity: 1 };
     // (Lua and C# run in runner-text.html)
     var TEXTRUN = { lua: 1, cpp: 1, cs: 1 };
-    var FILES = { pjs: ['js'], p5: ['js'], html: ['html', 'css', 'js'], py: ['py'], lua: ['lua'], cpp: ['cpp'], cs: ['cs'] };
-    var FILE_NAMES = { html: 'index.html', css: 'style.css', js: 'script.js', py: 'main.py', lua: 'main.lua', cpp: 'main.cpp', cs: 'Program.cs' };
+    var FILES = { pjs: ['js'], p5: ['js'], html: ['html', 'css', 'js'], py: ['py'], lua: ['lua'], cpp: ['cpp'], cs: ['cs'], godot: ['web'], unity: ['web'] };
+    var FILE_NAMES = { html: 'index.html', css: 'style.css', js: 'script.js', py: 'main.py', lua: 'main.lua', cpp: 'main.cpp', cs: 'Program.cs', web: 'game' };
     var MAX = 1024 * 1024;
+    var wantUpload = ''; // (a Godot or Unity program just published: ask for its .zip)
     var config = { reasons: {}, titleMax: 80, descMax: 2000, commentMax: 1000 };
     var leave = null; // (the open program: what to do before leaving it)
     var hasUnsaved = null; // (the open program: true while there are changes not saved yet, for the links out of Code Lab)
@@ -575,7 +578,7 @@
     // [2026-12-21] a program's #tags (from its description): each one opens the programs that have it
     function tagRow(tags) { return el('div', { 'class': 'cl-hashes' }, tags.map(function (t) { return link('?tag=' + encodeURIComponent(t), '#' + t, 'cl-hash'); })); }
     // the languages to show in the lists, as chosen before ('' = all of them)
-    var LANGS = ['pjs', 'p5', 'html', 'py', 'lua', 'cpp', 'cs'];
+    var LANGS = ['pjs', 'p5', 'html', 'py', 'lua', 'cpp', 'cs', 'godot', 'unity'];
     function langsKept() { try { return cleanLangs(localStorage.getItem('dkcl-langs') || ''); } catch (e) { return ''; } }
     function cleanLangs(s) { var on = String(s).split(',').filter(function (f) { return LANGS.indexOf(f) >= 0; }); return on.length && on.length < LANGS.length ? on.join(',') : ''; }
     // a list of programs: path gives the address for a page. [2026-12-17] The next page loads by
@@ -625,7 +628,9 @@
         ['py', 'Python', 'Basic Python: print, input(), loops and functions, run in your browser'],
         ['lua', 'Lua', 'The small scripting language games use: print, tables and functions (Lua 5.4)'],
         ['cpp', 'C++', 'Real C++ (Clang): the standard library, cin and cout. Loads about 30 MB the first time'],
-        ['cs', 'C#', 'Console programs: Console.WriteLine, LINQ, classes. C# 15. Loads about 40 MB the first time']
+        ['cs', 'C#', 'Console programs: Console.WriteLine, LINQ, classes. C# 15. Loads about 40 MB the first time'],
+        ['godot', 'Godot', 'A game made in the Godot engine: upload its web export as a .zip'],
+        ['unity', 'Unity', 'A game made in Unity: upload its Web build as a .zip']
     ];
     function newProgram() {
         dialog('New program', function (box, close) {
@@ -1080,9 +1085,41 @@
         }
         window.addEventListener('message', onMsg);
         window.addEventListener('pagehide', storeFlush);
+        // [2026-12-24] an uploaded Godot or Unity game, in a frame of its own. The server sends it with a "sandbox" header
+        // without allow-same-origin: the game gets no origin and no storage, and can't touch Code Lab
+        var GUIDE = {
+            godot: ['A game made in the Godot engine (4.3 or newer).', '1. In Godot: Project > Export > Add > Web. Leave Thread Support off.', '2. Export Project as index.html into an empty folder.', '3. Zip everything in that folder.', '4. Press Publish here, then Upload game.'],
+            unity: ['A game made in Unity.', '1. In Unity: File > Build Profiles > Web. In Player Settings > Publishing Settings, tick Decompression Fallback.', '2. Build into an empty folder.', '3. Zip everything in that folder (index.html, Build, TemplateData).', '4. Press Publish here, then Upload game.']
+        };
+        function note(lines) {
+            var d = el('div', { 'class': 'cl-embednote' }, lines.map(function (t, i) { return el('p', { 'class': i ? '' : 'cl-embedhead', text: t }); }));
+            holder.appendChild(d);
+            if (on.frame) on.frame(d);
+        }
+        function embed() {
+            if (frame) { frame.remove(); frame = null; }
+            [].slice.call(holder.querySelectorAll('.cl-embednote')).forEach(function (n) { n.remove(); });
+            consoleBox.innerHTML = '';
+            lines = 0;
+            nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            // (the public link once a moderator said yes, the maker's private one till then)
+            var bd = on.build && on.build();
+            if (bd && (bd.approved ? bd.url : bd.preview)) {
+                var f = frame = el('iframe', { sandbox: 'allow-scripts allow-same-origin allow-pointer-lock', allow: 'fullscreen; gamepad; autoplay', allowfullscreen: 'true', title: 'The game', referrerpolicy: 'no-referrer' });
+                f.sent = true; f.at = Date.now(); f.files = {}; f.src = S.api + '/api' + (bd.approved ? bd.url : bd.preview);
+                holder.appendChild(f);
+                if (!bd.approved) log('Only you can play this until a moderator looks at it.', 'warn');
+                if (on.frame) on.frame(f);
+                return;
+            }
+            if (bd) note(['This game is waiting for a moderator.', 'They look at each new game before other people can play it.']);
+            else if (on.made && !on.made()) note(['No game has been uploaded yet.']);
+            else note(GUIDE[format]);
+        }
         return {
             run: function (files, canvas) {
                 storeFlush();
+                if (EMBED[format]) { embed(); return; }
                 // [2026-12-20] Python: Restart goes to the same page (Python stays loaded there, a spare is ready), not a new one
                 if ((TEXTRUN[format] || format === 'py') && frame && frame.sent && frame.contentWindow && frame.isConnected && !frame.pg && !usesPygame(files)) {
                     consoleBox.innerHTML = '';
@@ -1122,6 +1159,7 @@
             },
             // an edit, into the running program (live editing): false if there's nothing running
             update: function (files) {
+                if (EMBED[format]) return false;
                 if (!frame || !frame.sent || !frame.contentWindow) return false;
                 frame.files = JSON.parse(JSON.stringify(files));
                 frame.contentWindow.postMessage({ type: 'update', nonce: nonce, files: frame.files }, '*');
@@ -1129,6 +1167,7 @@
             },
             // [2026-12-17] the program's thumbnail as it is now ('' if there's none)
             shot: function () {
+                if (EMBED[format]) return Promise.resolve('');
                 if (!frame || !frame.sent || !frame.contentWindow) return Promise.resolve('');
                 return new Promise(function (ok) {
                     var t = setTimeout(function () { shotWait = null; ok(''); }, 1500);
@@ -1154,6 +1193,8 @@
     START.lua = { lua: '-- Lua in Code Lab. Press Restart to run it.\n-- print() shows its text in the box above. io.read() reads the Input box.\n\nlocal name = "world"\nprint("Hello, " .. name .. "!")\n\nlocal total = 0\nfor i = 1, 5 do\n    print(i .. " squared is " .. i * i)\n    total = total + i * i\nend\nprint("Together: " .. total)\n\nlocal function fact(n)\n    if n <= 1 then return 1 end\n    return n * fact(n - 1)\nend\nprint("5! = " .. fact(5))\n' };
     START.cpp = { cpp: '// C++ in Code Lab (Clang 22). Press Restart to run it.\n// cout shows its text in the box above. cin reads the Input box.\n#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> numbers = {5, 3, 8, 1, 9, 2};\n    sort(numbers.begin(), numbers.end());\n    cout << "Sorted:";\n    for (int n : numbers) cout << " " << n;\n    cout << endl;\n\n    string name = "world";\n    cout << "Hello, " << name << "!" << endl;\n    return 0;\n}\n' };
     START.cs = { cs: '// C# 15 in Code Lab (.NET 11). Press Restart to run it.\n// Console.WriteLine shows its text in the box above. Console.ReadLine reads the Input box.\nusing System;\nusing System.Linq;\n\npublic class Program\n{\n    public static void Main()\n    {\n        var squares = Enumerable.Range(1, 5).Select(n => n * n);\n        Console.WriteLine("Squares: " + string.Join(", ", squares));\n\n        string name = "world";\n        Console.WriteLine($"Hello, {name}!");\n    }\n}\n' };
+    START.godot = { web: '' };
+    START.unity = { web: '' };
     var DRAFT = function (fmt) { return 'dk-codelab-draft-' + fmt; };
     function draft(fmt) { try { var d = JSON.parse(localStorage.getItem(DRAFT(fmt))); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
     var SIZES = [400, 500, 600]; // (the usual ones; any whole number from 100 to 1000 works)
@@ -1320,6 +1361,7 @@
             ['What is different from Khan Academy?', ['Programs are shared under the MIT license, so anyone can learn from and build on them (with credit). Beyond that:', '\u2022 Subpages: a page for your own news, with Subscribe and Updates, so followers hear when you post something new.', '\u2022 Contests anyone can propose; a moderator checks each one before it opens.', '\u2022 Documentation written by the community, each entry a working program.', '\u2022 Edit a program together with friends, live.', '\u2022 Error Guy, a helper in the editor that explains mistakes in plain words.', '\u2022 Lists never run out: keep scrolling.', '\u2022 Short addresses like /codelab/program/ID, /codelab/subpage/NAME and /codelab/contest/ID.']],
             ['Why is my program a different size?', ['A ProcessingJS program can be any size from 100 to 1000 pixels wide and high: add ?width=600&height=400 to its address, or use the size box in the editor. A p5.js program starts at the size of its window (createCanvas(windowWidth, windowHeight)).']],
             ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). It can draw with pygame too: start with import pygame, make a window with pygame.display.set_mode((400, 400)), and the picture shows above the printed text (the first run downloads a bit more). Click the picture to use the keyboard. Files aren\'t there yet. Pick Python in New program.']]
+            ['Can I use Godot or Unity?', ['Yes. Export your game for the web (Godot 4.3 or newer with Thread Support off; Unity: Build Profiles > Web, with Decompression Fallback ticked) and zip the folder. In Code Lab choose New program, pick Godot or Unity, publish it, then press Upload game. A moderator checks it before others can play it. Up to 80 MB zipped and 250 MB unpacked, 4 games and 160 MB for each account. Saved progress isn\u2019t kept between visits.']],
             ['What about Lua, C++ and C#?', ['They run in your browser too, and print text: Lua 5.4 (print, tables, functions), C++ compiled by Clang 22 with the whole standard library (cout, vector, map, algorithm...), and C# 15 on .NET 11. Press Restart to run. What the program reads (io.read, cin, Console.ReadLine) comes from the Input box above the output, one line each. The first time takes a download (Lua about 1 MB, C# about 40 MB, C++ about 30 MB), then it is quick; if a program never ends, Restart throws it away. C# can use top-level statements or a Main method, but console colors and ReadKey don\'t work in the browser. There is no drawing, files or network. Pick one in New program.']],
         ]],
         ['KACL and other places', [
@@ -2216,7 +2258,9 @@
             },
             live: function (result) { if (result === 'swapped' && !problems.length) guy.hide(); },
             frame: function () { fit(); },
-            storeKey: function () { return p ? p.id : 'new-' + format; }
+            storeKey: function () { return p ? p.id : 'new-' + format; },
+            build: function () { return p && p.build ? p.build : null; },
+            made: function () { return !p || !!p.mine; }
         });
         var ran = ''; // (the code the program is running)
         function run() {
@@ -2332,7 +2376,14 @@
             session.on('changeFold', keep);
             session.on('change', keep);
         }
-        loadAce().then(function (ace) {
+        if (EMBED[format]) {
+            edBox.className = 'cl-editor cl-embednote';
+            edBox.appendChild(el('p', { 'class': 'cl-embedhead', text: FMT[format] + ' games have no code to edit here.' }));
+            edBox.appendChild(el('p', { text: 'Make the game in ' + FMT[format] + ', export it for the web, and upload the .zip with the Upload game button. A moderator looks at each upload before other people can play it.' }));
+            edBox.appendChild(el('p', { text: 'Saved progress isn\u2019t kept: a game starts fresh each time it\u2019s opened.' }));
+            // (no editor will load to start the preview, so start it here, once the page is up)
+            setTimeout(function () { if (edBox.isConnected) run(); }, 0);
+        } else loadAce().then(function (ace) {
             if (!edBox.isConnected) return;
             editor = ace.edit(edBox, { theme: aceTheme(), fontSize: 14, tabSize: 2, useSoftTabs: true, showPrintMargin: false, wrap: wrapPref() });
             FILES[format].forEach(function (k) {
@@ -2496,8 +2547,9 @@
             toolbar.appendChild(btn('Restart', 'restart', function () { run(); }, 'restart'));
             if (!p) toolbar.appendChild(btn('Publish', 'go', function () { publish(null); }, 'upload'));
             else {
-                toolbar.appendChild(btn('Spin-off', mine ? '' : 'go', function () { publish(p); }, 'fork'));
-                if (editable()) {
+                if (!EMBED[format]) toolbar.appendChild(btn('Spin-off', mine ? '' : 'go', function () { publish(p); }, 'fork'));
+                if (mine && EMBED[format]) toolbar.appendChild(btn(p.build ? 'Replace game' : 'Upload game', p.build ? '' : 'go', uploadGame, 'upload'));
+                if (editable() && !EMBED[format]) {
                     // ([2026-12-17] with no changes it still saves: a new thumbnail, of the program as it is now)
                     var unkept = dirty || foldDirty;
                     var save = btn('Save', unkept ? 'go' : '', doSave, unkept ? 'save' : 'check');
@@ -2515,7 +2567,44 @@
             right.appendChild(gear);
             toolbar.appendChild(right);
         }
+        // [2026-12-21] Godot and Unity: the web export, zipped, sent to Code Lab (kept in files; a moderator says yes before others can play it)
+        function uploadGame() {
+            dialog(p && p.build ? 'Replace the game' : 'Upload the game', function (box, close) {
+                var b = p.build;
+                box.appendChild(el('p', { 'class': 'cl-note', text: 'A .zip of your game’s web export, with index.html at the top (a folder around everything is fine). Up to 80 MB zipped and 250 MB unpacked. It can hold .html, .js, .wasm, .pck, .data, pictures, sounds and fonts (Unity’s .unityweb, .gz and .br files too). It runs in a box of its own: it can’t reach your account, Code Lab or other sites, so it can load only what is in the zip.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'godot' ? 'Godot: export with Project > Export > Web (4.3 or newer, Thread Support off). Saving to the browser’s storage isn’t available.' : 'Unity: File > Build Profiles > Web. Anything saved to the browser (PlayerPrefs, caches) isn’t kept.' }));
+                if (b) box.appendChild(el('p', { 'class': 'cl-note', text: 'Now: ' + b.n + ' files, ' + (b.size / 1048576).toFixed(1) + ' MB, ' + (b.approved ? 'approved: everyone can play it.' : 'waiting for a moderator (only you can play it).') }));
+                var err = el('p', { 'class': 'cl-err', role: 'alert' });
+                var bar = el('div', { 'class': 'cl-bar', hidden: true }, [el('i')]);
+                var file = el('input', { type: 'file', accept: '.zip,application/zip' });
+                var go = btn('Upload', 'go', function () {
+                    err.textContent = '';
+                    var f = file.files && file.files[0];
+                    if (!f) { err.textContent = 'Pick the .zip first.'; return; }
+                    if (f.size > 80 * 1048576) { err.textContent = 'That zip is ' + (f.size / 1048576).toFixed(0) + ' MB. The most is 80 MB.'; return; }
+                    go.disabled = true; file.disabled = true; bar.hidden = false;
+                    var label = go.lastChild; label.textContent = 'Sending…';
+                    S.upload('/lab/build?id=' + encodeURIComponent(p.id), f, function (x) { bar.firstChild.style.width = Math.round(x * 100) + '%'; label.textContent = x >= 1 ? 'Unpacking…' : 'Sending ' + Math.round(x * 100) + '%'; }, 'application/zip').then(function (j) {
+                        close();
+                        p.build = j.program.build;
+                        toast(p.build.approved ? 'The game is up.' : 'The game is up. A moderator looks at it before others can play it.');
+                        run();
+                        drawActions();
+                    }, function (e) { go.disabled = false; file.disabled = false; bar.hidden = true; label.textContent = 'Upload'; err.textContent = errText(e); });
+                }, 'upload');
+                box.appendChild(el('div', { 'class': 'cl-row' }, [file]));
+                box.appendChild(bar);
+                box.appendChild(err);
+                var row = el('div', { 'class': 'cl-row' }, [go, btn('Cancel', '', close)]);
+                if (b) row.appendChild(btn('Take the game away', 'bad', function () {
+                    S.call('/lab/build/remove', { id: p.id }).then(function (j) { close(); p.build = undefined; toast('The game is taken away.'); run(); drawActions(); }, function (e) { err.textContent = errText(e); });
+                }));
+                box.appendChild(row);
+            });
+        }
         drawActions();
+        // (just published: straight on to sending the game)
+        if (p && p.mine && EMBED[format] && !p.build && wantUpload === p.id) { wantUpload = ''; uploadGame(); }
         // the settings: run as I type, the canvas (ProcessingJS), the code's size, and the
         // owner's title, hide and delete (or someone else's: report)
         function settings(anchor) {
@@ -2593,7 +2682,8 @@
             var list = [['about', 'About']];
             if (isSubpage()) list.push(['updates', 'Updates (' + subInfo.s.posts.length + ')']);
             else if (tab === 'updates') tab = 'about';
-            list.push(['docs', 'Documentation'], ['rules', 'Guidelines']);
+            if (!EMBED[format]) list.push(['docs', 'Documentation']); // (a finished game: nothing to document)
+            list.push(['rules', 'Guidelines']);
             if (p) list.push(['spin', 'Spin-offs (' + p.spinoffs + ')']);
             below.appendChild(el('div', { 'class': 'cl-tabs cl-ptabs', role: 'tablist' }, list.map(function (t) {
                 return el('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === t[0]), 'class': 'cl-tab' + (tab === t[0] ? ' on' : ''), text: t[1], onclick: function () { tab = t[0]; drawBelow(); } });
@@ -2613,6 +2703,10 @@
             if (tab === 'spin') {
                 if (p.spinoffs) listInto(box, function (pg) { return '/lab/spinoffs?id=' + p.id + '&page=' + pg; }, 'No spin-offs yet.');
                 else box.appendChild(el('p', { 'class': 'cl-empty', text: 'No spin-offs yet. Change the code and press Spin-off to make your own version.' }));
+                return;
+            }
+            if (!p && EMBED[format]) {
+                box.appendChild(el('p', { 'class': 'cl-note', text: 'A game you made in ' + FMT[format] + ' and exported for the web. Zips can be up to 80 MB.' }));
                 return;
             }
             if (!p) {
@@ -2739,6 +2833,7 @@
                         }
                         toast(of ? 'Your spin-off is saved.' : 'Published!');
                         assetNote(j);
+                        if (EMBED[format]) wantUpload = j.program.id;
                         go('?p=' + j.program.id);
                     }, function (e) { go2.disabled = false; err.textContent = errText(e); });
                 });

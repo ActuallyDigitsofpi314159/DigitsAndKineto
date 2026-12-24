@@ -1243,7 +1243,7 @@
                 if (!j.waiting.length) assetBox.appendChild(el('p', 'adm-empty', 'Nothing waiting.'));
                 var row = function (v, into) {
                     var card = el('div', 'adm-reset');
-                    card.appendChild(el('h3', '', '<span class="adm-tag">' + esc(j.kinds[v.kind] || v.kind) + '</span> ' + esc(v.url) + (v.state !== 'wait' ? ' <span class="adm-tag">' + (v.state === 'ok' ? 'approved' : 'turned down') + '</span>' : '')));
+                    card.appendChild(el('h3', '', '<span class="adm-tag">' + esc(j.kinds[v.kind] || v.kind) + '</span> ' + esc(v.kind === 'build' ? (v.info || 'an uploaded game') : v.url) + (v.state !== 'wait' ? ' <span class="adm-tag">' + (v.state === 'ok' ? 'approved' : 'turned down') + '</span>' : '')));
                     // [2026-12-20] a picture is shown, not just its address (no referrer sent to the other site)
                     if (v.kind === 'image' && /^https:\/\//.test(v.url)) {
                         var im = document.createElement('img');
@@ -1257,7 +1257,7 @@
                     var act = el('div', 'adm-act');
                     var decide = function (state) { return function () { adm('/lab/asset', { url: v.url, state: state }).then(function () { loadAssets(); }, function (e) { note(box, errText(e), true); }); }; };
                     if (v.pid) { var a = el('a', 'adm-btn', 'Open its program'); a.href = '../codelab/?p=' + encodeURIComponent(v.pid); a.target = '_blank'; a.rel = 'noopener'; act.appendChild(a); }
-                    var t = el('a', 'adm-btn', 'Look at the address'); t.href = v.url; t.target = '_blank'; t.rel = 'noopener noreferrer'; act.appendChild(t);
+                    var t = el('a', 'adm-btn', v.kind === 'build' ? 'Play it (only you can)' : 'Look at the address'); t.href = v.kind === 'build' ? S.api + '/api' + v.look : v.url; t.target = '_blank'; t.rel = 'noopener noreferrer'; act.appendChild(t);
                     if (v.state === 'wait') { act.appendChild(sureButton('Approve', '', decide('ok'))); act.appendChild(sureButton('Turn down', 'no', decide('no'))); }
                     else act.appendChild(sureButton('Undo', '', decide('wait')));
                     card.appendChild(act);

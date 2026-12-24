@@ -638,3 +638,9 @@ button.cl-votes.cl-voteup.on { background: transparent; border-color: #2bbd57; c
 .cl-box > .cl-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font: 400 24px/36px var(--font-body); cursor: pointer; }
 .cl-box > .cl-close:hover { filter: brightness(1.2); }
 button.cl-votes.cl-voteup { min-width: 9.6em; justify-content: center; }
+
+/* [2026-12-24] Godot and Unity */
+.cl-embednote { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 14px 16px; background: #fff; color: #1c2230; font: 14px/1.5 system-ui, sans-serif; text-align: left; }
+.cl-embednote p { margin: 0 0 8px; }
+.cl-embednote .cl-embedhead { font-weight: 700; font-size: 15px; }
+.cl-embednote .bad { color: #b3261e; }

@@ -1077,8 +1077,32 @@
         return m ? m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(2) : sec.toFixed(2) + 's';
     }
 
+    // [2026-12-24] a file as the whole request (Code Lab's game uploads), saying how far it has got
+    function upload(path, file, progress, type) {
+        return new Promise(function (ok, no) {
+            var x = new XMLHttpRequest();
+            x.open('POST', API + '/api' + path);
+            var key = store.get(KEY), dev = device();
+            x.setRequestHeader('Content-Type', type || 'application/octet-stream');
+            if (key) x.setRequestHeader('X-DK-Key', key);
+            if (dev) x.setRequestHeader('X-DK-Dev', dev);
+            x.timeout = 15 * 60 * 1000;
+            x.upload.onprogress = function (e) { if (progress && e.lengthComputable) progress(e.loaded / e.total); };
+            x.onload = function () {
+                var j = {};
+                try { j = JSON.parse(x.responseText); } catch (e) {}
+                if (j.ban) keepBan(j.ban);
+                if (x.status >= 200 && x.status < 300) ok(j);
+                else no({ code: x.status, error: j.error || 'The server said ' + x.status + '.', data: j });
+            };
+            x.onerror = x.ontimeout = function () { no({ code: 0, error: 'The upload didn\u2019t get through. Check your connection and try again.' }); };
+            x.send(file);
+        });
+    }
+
     var DK = window.DKScores = {
         api: API,
+        upload: upload,
         player: player,
         on: function (fn) { listeners.push(fn); },
         call: call,
