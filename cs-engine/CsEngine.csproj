@@ -11,6 +11,8 @@
     <WasmEnableWebcil>false</WasmEnableWebcil>
     <WasmFingerprintAssets>false</WasmFingerprintAssets>
     <CompressionEnabled>false</CompressionEnabled>
+    <!-- Real error messages, not resource names. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

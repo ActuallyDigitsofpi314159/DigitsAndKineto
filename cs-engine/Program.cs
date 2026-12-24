@@ -1,5 +1,7 @@
 // The C# engine Code Lab runs in the browser: Roslyn compiles the program, .NET runs it.
+using System.Diagnostics;
 using System.Reflection;
+using Microsoft.CodeAnalysis.Emit;
 using System.Runtime.InteropServices.JavaScript;
 using System.Text;
 using System.Text.Json;
@@ -47,7 +49,8 @@ public partial class DkEngine
             new CSharpCompilationOptions(OutputKind.ConsoleApplication, concurrentBuild: false, allowUnsafe: true));
 
         using var pe = new MemoryStream();
-        var result = compilation.Emit(pe);
+        using var pdb = new MemoryStream();   // for the line a crash happened on
+        var result = compilation.Emit(pe, pdb, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
         if (!result.Success)
         {
             var errors = result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Take(20).Select(d => new
@@ -71,7 +74,7 @@ public partial class DkEngine
         Console.SetIn(new StringReader(input ?? ""));
         try
         {
-            var method = Assembly.Load(pe.ToArray()).GetType(name, true)
+            var method = Assembly.Load(pe.ToArray(), pdb.ToArray()).GetType(name, true)
                 .GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
                 .First(m => m.Name == symbol.MetadataName && m.GetParameters().Length == symbol.Parameters.Length);
             var args = symbol.Parameters.Length == 0 ? null : new object[] { Array.Empty<string>() };
@@ -81,7 +84,13 @@ public partial class DkEngine
         }
         catch (Exception e)
         {
-            return JsonSerializer.Serialize(new { crash = e.GetType().FullName + ": " + e.Message, trace = e.StackTrace });
+            var line = new StackTrace(e, true).GetFrames()
+                .Where(f => f.GetFileName()?.EndsWith("Program.cs") == true)
+                .Select(f => f.GetFileLineNumber()).FirstOrDefault(n => n > 0);
+            var message = e is PlatformNotSupportedException
+                ? "That isn't available in the browser (Console colors and ReadKey are two examples)."
+                : e.GetType().Name + ": " + e.Message;
+            return JsonSerializer.Serialize(new { crash = message, line, trace = e.StackTrace });
         }
     }
 }
