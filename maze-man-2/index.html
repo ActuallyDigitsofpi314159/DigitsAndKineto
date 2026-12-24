@@ -74,6 +74,7 @@
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <script src="../assets/touch-controls.js"></script>
+<script src="vr.js"></script>
 <script>
 (function () {
 'use strict';
@@ -1286,12 +1287,13 @@ function drawWhite(a, col) { if (a <= 0.002) return; scr(); ctx.fillStyle = col 
    INPUT
    ===================================================================== */
 var keys = {};
+var VR = { on: false, fwd: 0, str: 0 };   // set by vr.js while you're in the headset
 var pointer = { x: -1, y: -1, inside: false, down: false };
 var locked = false, lockFailed = false, wantLock = false;
 var drag = { id: null, sx: 0, sy: 0, lx: 0, ly: 0, moved: false };
 
 function requestLock() {
-  if (isTouch || lockFailed || !cv.requestPointerLock) return;
+  if (VR.on || isTouch || lockFailed || !cv.requestPointerLock) return;
   wantLock = true;
   try { var r = cv.requestPointerLock(); if (r && r.catch) r.catch(function () {}); } catch (e) {}
 }
@@ -1552,11 +1554,11 @@ function startGame(fromIntro) {
   loadLevel(1, mzTake());
   setScene('game');
   game.wake = 0; game.wakeWhite = true; setFreeze(3.0); game.paused = false; game.toast = 0; game.freezeInput = 0;
-  if (!isTouch && !locked && !lockFailed) pauseGame();
+  if (!VR.on && !isTouch && !locked && !lockFailed) pauseGame();
 }
 function pauseGame() { game.paused = true; if (window.DKTouch) DKTouch.reset(); keys = {}; }
 function resumeGame() {
-  if (isTouch || lockFailed || locked) { game.paused = false; return; }
+  if (VR.on || isTouch || lockFailed || locked) { game.paused = false; return; }
   requestLock();   // unpauses in the pointerlockchange handler once the mouse is locked
 }
 function wakeFx(fx, wt) {
@@ -1617,6 +1619,7 @@ function gameTick(dt) {
     if (keys.ArrowLeft) turn -= 1;
     if (keys.ArrowRight) turn += 1;
     if (isTouch) { fwd -= DKTouch.move.y; str += DKTouch.move.x; }
+    if (VR.on) { fwd += VR.fwd; str += VR.str; }
   }
   P.a += turn * CFG.turnSpeed * dt;
   var ca = Math.cos(P.a), sa = Math.sin(P.a);
@@ -1971,7 +1974,7 @@ function drawComplete(dt) {
     }
     if (t >= 0.85) {
       setScene('game'); game.wake = 99; setFreeze(0.25); game.toast = 0; game.paused = false;
-      if (!isTouch && !locked && !lockFailed) pauseGame();
+      if (!VR.on && !isTouch && !locked && !lockFailed) pauseGame();
     }
   }
 }
@@ -2336,7 +2339,7 @@ function soundWatch() {
    MAIN LOOP (delta time)
    ===================================================================== */
 var last = performance.now();
-function frame(now) {
+function step(now) {
   var dt = (now - last) / 1000; last = now;
   if (!(dt > 0)) dt = 0; if (dt > 0.1) dt = 0.1;
   T += dt; st += dt;
@@ -2344,17 +2347,29 @@ function frame(now) {
     if (scene === 'title') { updateTitle(dt); drawTitle(); }
     else if (scene === 'intro') drawIntro(dt);
     else if (scene === 'howto') { updateHowto(dt); drawHowto(); }
-    else if (scene === 'game') { updateGame(dt); if (scene === 'game') drawGame(); }
+    else if (scene === 'game') { updateGame(dt); if (scene === 'game' && !(VR.on && !game.paused)) drawGame(); }   // in VR, vr.js draws the maze
     else if (scene === 'complete') drawComplete(dt);
     else if (scene === 'dead') drawDeath(dt);
     else if (scene === 'wait') drawWait();
-    if (scene !== 'dead' || st > 1.6) adaptQuality(dt);
+    if (!VR.on && (scene !== 'dead' || st > 1.6)) adaptQuality(dt);
     if (fadeBlack > 0) { fadeBlack = Math.max(0, fadeBlack - dt / 1.2); drawWhite(fadeBlack, '#000'); }
     soundWatch();
   } catch (err) { if (window.console) console.error(err); }
+}
+function frame(now) {
+  if (!VR.on) step(now);     // in VR the headset's own frames run step()
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+if (window.MM2VR) MM2VR({
+  VR: VR, CFG: CFG, TEX: TEX, LARRY_FRAMES: LARRY_FRAMES, cv: cv, game: game, P: P, step: step,
+  scene: function () { return scene; }, st: function () { return st; }, T: function () { return T; },
+  world: function () { return world; }, level: function () { return level; },
+  view: function () { return gameView(0); }, larrys: larrysDrawn,
+  startIntro: startIntro, completeContinue: completeContinue, retry: retry, toMenu: toMenu,
+  pause: pauseGame, resume: resumeGame, key: onKey, releaseLock: releaseLock
+});
 
 // test hooks (harmless in normal play)
 window.__mm2 = {
