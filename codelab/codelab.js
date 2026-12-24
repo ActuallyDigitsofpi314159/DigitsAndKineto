@@ -2379,7 +2379,7 @@
         if (EMBED[format]) {
             edBox.className = 'cl-editor cl-embednote';
             edBox.appendChild(el('p', { 'class': 'cl-embedhead', text: FMT[format] + ' games have no code to edit here.' }));
-            edBox.appendChild(el('p', { text: 'Make the game in ' + FMT[format] + ', export it for the web, and upload the .zip with the Upload game button. A moderator looks at each upload before other people can play it.' }));
+            if (!p || p.mine) edBox.appendChild(el('p', { text: 'Make the game in ' + FMT[format] + ', export it for the web, and upload the .zip with the Upload game button. A moderator looks at each upload before other people can play it.' }));
             edBox.appendChild(el('p', { text: 'Saved progress isn\u2019t kept: a game starts fresh each time it\u2019s opened.' }));
             // (no editor will load to start the preview, so start it here, once the page is up)
             setTimeout(function () { if (edBox.isConnected) run(); }, 0);
