@@ -738,7 +738,7 @@ body.full.html { display: block; background: #fff; }
     var PROGRAM = 'function(info,restart){' +
         'function t(k){return function(){return String(info()[k]||"")}}' +
         'function n(k){return function(){return Math.max(0,Math.floor(Number(info()[k]))||0)}}' +
-        'return{restart:restart,getId:t("id"),getTitle:t("title"),getAuthor:t("author"),getVotes:n("votes"),getSpinoffCount:n("spinoffs"),getCommentCount:n("comments")}}';
+        'return{restart:restart,getId:t("id"),getTitle:t("title"),getAuthor:t("author"),getVotes:n("votes"),getSpinoffCount:n("spinoffs"),getCommentCount:n("comments"),getComments:function(){return JSON.parse(JSON.stringify(info().commentList||[]))}}}';
     var about = {};
     var program_ = (0, eval)('(' + PROGRAM + ')')(function () { return about; }, function () { post('restart'); });
     var store0 = {}; // (what the program had: from Code Lab with "run")

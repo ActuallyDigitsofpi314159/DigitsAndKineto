@@ -255,6 +255,15 @@ body.pg #out:empty { display: none; }
         "    tree = _DkTx(names, pg, sleeps).visit(tree)",
         "    ast.fix_missing_locations(tree)",
         "    return tree",
+        "class _DkProgram:",
+        "    def _i(self): return __import__('json').loads(globals().get('_dkinfo') or '{}')",
+        "    def getId(self): return str(self._i().get('id') or '')",
+        "    def getTitle(self): return str(self._i().get('title') or '')",
+        "    def getAuthor(self): return str(self._i().get('author') or '')",
+        "    def getVotes(self): return int(self._i().get('votes') or 0)",
+        "    def getSpinoffCount(self): return int(self._i().get('spinoffs') or 0)",
+        "    def getCommentCount(self): return int(self._i().get('comments') or 0)",
+        "    def getComments(self): return self._i().get('commentList') or []",
         "async def _dkrun(src, pg=False):",
         "    tree = ast.parse(src, \"main.py\")",
         "    if pg or \"input\" in src:",
@@ -265,7 +274,7 @@ body.pg #out:empty { display: none; }
         "        except Exception:",
         "            if pg: raise",
         "    code = compile(tree, \"main.py\", \"exec\", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)",
-        "    g = {\"__name__\": \"__main__\", \"__builtins__\": builtins}",
+        "    g = {\"__name__\": \"__main__\", \"__builtins__\": builtins, \"Program\": _DkProgram()}",
         "    for name in (\"_ainput\", \"_dkpause\", \"_dkbreathe\", \"_dkmaybe\", \"_dkshow\", \"_dktick\", \"_dkdelay\", \"_dkevwait\"):",
         "        g[name] = globals()[name]",
         "    try:",
@@ -292,6 +301,7 @@ body.pg #out:empty { display: none; }
                     try {
                         postMessage({ k: 'run' });
                         py.globals.set('_src', d.code);
+                        py.globals.set('_dkinfo', d.info || '{}');
                         await py.runPythonAsync('await _dkrun(_src)');
                         postMessage({ k: 'done' });
                     } catch (err) {
@@ -341,7 +351,7 @@ body.pg #out:empty { display: none; }
 
     // [2026-12-20] A restart is quick: the next Python is made ready while the program runs (a spare worker with Python already
     // loaded). Restart stops the old one (so a loop that never ends is stopped), and the spare takes over at once; then another spare is made.
-    var workerUrl = null, warm = null, preKept = null;
+    var workerUrl = null, warm = null, preKept = null, about = '{}'; // (about: what Program.getVotes() and the rest answer)
     function spawn(pre) {
         var w;
         if (!workerUrl) workerUrl = URL.createObjectURL(new Blob(['var PRE = ' + JSON.stringify(PRE) + '; (' + workerCode.toString() + ')();'], { type: 'text/javascript' }));
@@ -400,6 +410,7 @@ body.pg #out:empty { display: none; }
                 status('Running\u2026 click the picture to use the keyboard', 'run');
                 cv.focus();
                 py.globals.set('_src', code);
+                py.globals.set('_dkinfo', about);
                 await py.runPythonAsync('await _dkrun(_src, True)');
                 status('Finished. Press Restart to run it again.', '');
             } catch (err) { fail(String(err && err.message || err)); }
@@ -415,7 +426,7 @@ body.pg #out:empty { display: none; }
         if (!w) w = spawn(pre);
         if (!w) { status('Python could not start here.', 'bad'); post('error', { message: 'Python could not start in this browser.', line: 0, file: 'js', runtime: true }); return; }
         worker = w;
-        w.postMessage({ k: 'go', code: code });
+        w.postMessage({ k: 'go', code: code, info: about });
     }
     // a question from input(): the question and a box to type the answer in (Enter sends it)
     function ask(p, reply) {
@@ -496,6 +507,7 @@ body.pg #out:empty { display: none; }
         // Restart: the same page again, with a new nonce (the old program is stopped, the screen cleared)
         if (d.type === 'rerun' && started && !pgMode && typeof d.nonce === 'string' && d.files) {
             nonce = d.nonce;
+            about = JSON.stringify(d.info || {});
             clearTimeout(slow);
             if (worker) { var old = worker; worker = null; old.terminate(); }
             out.textContent = ''; lines = 0; capped = false; tx.length = 0; ranYet = false;
@@ -506,6 +518,7 @@ body.pg #out:empty { display: none; }
         if (d.type !== 'run' || started || typeof d.nonce !== 'string' || !d.files) return;
         started = true;
         nonce = d.nonce;
+        about = JSON.stringify(d.info || {});
         var pre = null;
         if (d.py && d.py.base === BASE && Array.isArray(d.py.names) && Array.isArray(d.py.bufs) && d.py.names.length === d.py.bufs.length && d.py.bufs.every(function (b) { return b instanceof ArrayBuffer; })) pre = d.py;
         start(String(d.files.py || ''), pre);

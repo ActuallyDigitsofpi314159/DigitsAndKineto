@@ -147,6 +147,45 @@ body.bad #dot { background: #fd3a40; }
         function indirect(code) { (0, eval)(code); }
         function lines(s) { return String(s || '').replace(/\r/g, '').split('\n'); }
 
+        // ---- [2026-12-24] Program (CodeLab in C#): what a program can read about itself. Written into the program as plain
+        // values in its own language, only when it asks. Every byte that isn't plain text is escaped, so words can't become code. ----
+        var GET = [['getId', 'id', 's'], ['getTitle', 'title', 's'], ['getAuthor', 'author', 's'], ['getVotes', 'votes', 'n'], ['getSpinoffCount', 'spinoffs', 'n'], ['getCommentCount', 'comments', 'n']];
+        var SAFE = /^[A-Za-z0-9 .,!_-]$/;
+        function num(v) { return Math.floor(Number(v)) || 0; }
+        function bytes(v) { // (Lua: \ddd and C++: \ooo, over the UTF-8 bytes)
+            return Array.from(new TextEncoder().encode(String(v == null ? '' : v)));
+        }
+        function luaStr(v) { return '"' + bytes(v).map(function (b) { var c = String.fromCharCode(b); return SAFE.test(c) ? c : '\\' + ('00' + b).slice(-3); }).join('') + '"'; }
+        function cppStr(v) { return '"' + bytes(v).map(function (b) { var c = String.fromCharCode(b); return SAFE.test(c) ? c : '\\' + ('00' + b.toString(8)).slice(-3); }).join('') + '"'; }
+        function csStr(v) { return '"' + String(v == null ? '' : v).split('').map(function (c) { return SAFE.test(c) ? c : '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); }).join('') + '"'; }
+        function luaAbout(a) {
+            var comment = function (c) {
+                return '{author=' + luaStr(c.author) + ',text=' + luaStr(c.text) + ',type=' + luaStr(c.type) + ',votes=' + num(c.votes) + ',time=' + num(c.time) + ',replies={' + (c.replies || []).map(comment).join(',') + '}}';
+            };
+            // (one function for each comment: a single huge table would be more than Lua allows in one piece)
+            return 'Program = {}\n' + GET.map(function (g) { return 'function Program.' + g[0] + '() return ' + (g[2] === 's' ? luaStr(a[g[1]]) : num(a[g[1]])) + ' end'; }).join('\n') +
+                '\nfunction Program.getComments()\nlocal all = {}\n' + (a.commentList || []).map(function (c) { return 'all[#all + 1] = (function() return ' + comment(c) + ' end)()'; }).join('\n') + '\nreturn all\nend';
+        }
+        function cppAbout(a) {
+            var comment = function (c) {
+                return 'ProgramComment{' + cppStr(c.author) + ',' + cppStr(c.text) + ',' + cppStr(c.type) + ',' + num(c.votes) + ',{' + (c.replies || []).map(comment).join(',') + '}}';
+            };
+            return '#include <string>\n#include <vector>\nstruct ProgramComment { std::string author, text, type; int votes; std::vector<ProgramComment> replies; };\nstruct ProgramInfo {\n' +
+                GET.map(function (g) { return g[2] === 's' ? 'std::string ' + g[0] + '() const { return ' + cppStr(a[g[1]]) + '; }' : 'int ' + g[0] + '() const { return ' + num(a[g[1]]) + '; }'; }).join('\n') +
+                '\nstd::vector<ProgramComment> getComments() const { std::vector<ProgramComment> all;\n' + (a.commentList || []).map(function (c) { return 'all.push_back(' + comment(c) + ');'; }).join('\n') + '\nreturn all; }\n};\ninline ProgramInfo Program;\n';
+        }
+        function csAbout(a) {
+            var comment = function (c) {
+                return 'new CodeLabComment(' + csStr(c.author) + ',' + csStr(c.text) + ',' + csStr(c.type) + ',' + num(c.votes) + ',new CodeLabComment[]{' + (c.replies || []).map(comment).join(',') + '})';
+            };
+            return 'public class CodeLabComment { public string author, text, type; public int votes; public CodeLabComment[] replies; public CodeLabComment(string a, string t, string k, int v, CodeLabComment[] r) { author = a; text = t; type = k; votes = v; replies = r; } }\npublic static class CodeLab {\n' +
+                GET.map(function (g) { return g[2] === 's' ? 'public static string ' + g[0] + '() => ' + csStr(a[g[1]]) + ';' : 'public static int ' + g[0] + '() => ' + num(a[g[1]]) + ';'; }).join('\n') +
+                '\npublic static CodeLabComment[] getComments() => new CodeLabComment[]{' + (a.commentList || []).map(comment).join(',\n') + '};\n}\n';
+        }
+        // (C++: put before the program, with #line so its own line numbers stay; C#: after it, where classes may go)
+        function cppWith(code, a) { return /\bProgram\s*\.\s*get/.test(code) ? cppAbout(a) + '#line 1 "main.cpp"\n' + code : code; }
+        function csWith(code, a) { return /\bCodeLab\s*\.\s*get/.test(code) && !/\b(class|struct|record)\s+CodeLab\b/.test(code) ? code + '\n' + csAbout(a) : code; }
+
         // ---- Lua ----
         function initLua(R) {
             return Promise.resolve(text(R + 'index.js')).then(function (t) {
@@ -165,7 +204,7 @@ body.bad #dot { background: #fd3a40; }
             'io.open, io.popen, io.tmpfile, os.execute, os.remove, os.rename, os.tmpname, os.getenv, loadfile, dofile = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil',
             'io.input, io.output = function() return io.stdout end, function() return io.stdout end'
         ].join('\n');
-        function runLua(code, input) {
+        function runLua(code, input, about) {
             var rest = String(input || '').replace(/\r/g, '');
             function read(f) {
                 f = String(f).replace(/^\*/, '');
@@ -181,7 +220,7 @@ body.bad #dot { background: #fd3a40; }
                 lua.global.set('__dkw', function (s) { write(s, false); });
                 lua.global.set('__dke', function (s) { write(s, true); });
                 lua.global.set('__dkr', read);
-                return lua.doString(PRELUDE).then(function () { return lua.doString(code); }).then(function () { try { lua.global.close(); } catch (e) {} return { ok: 1 }; }, function (e) {
+                return lua.doString(PRELUDE).then(function () { return lua.doString(luaAbout(about)); }).then(function () { return lua.doString(code); }).then(function () { try { lua.global.close(); } catch (e) {} return { ok: 1 }; }, function (e) {
                     try { lua.global.close(); } catch (x) {}
                     throw e;
                 });
@@ -199,9 +238,9 @@ body.bad #dot { background: #fd3a40; }
                 return self.clangWasm.createCompiler('cpp', { baseUrl: R + 'assets/', std: 'gnu++20', onProgress: function (v) { say('Downloading the C++ compiler\u2026 ' + Math.round(v * 100) + '%'); } });
             }).then(function (c) { compiler = c; });
         }
-        function runCpp(code, input) {
+        function runCpp(code, input, about) {
             say('Compiling\u2026');
-            return compiler.run(code, String(input || '').replace(/\r/g, '') + (input ? '\n' : '')).then(function (r) {
+            return compiler.run(cppWith(code, about), String(input || '').replace(/\r/g, '') + (input ? '\n' : '')).then(function (r) {
                 if (r.errors && r.errors.length) {
                     var first = null;
                     r.errors.forEach(function (l) { var m = /^main\.cpp:(\d+):(\d+): (?:fatal )?error: (.*)$/.exec(l); if (m && !first) first = { line: +m[1], message: m[3] }; });
@@ -232,9 +271,9 @@ body.bad #dot { background: #fd3a40; }
                 });
             });
         }
-        function runCs(code, input) {
+        function runCs(code, input, about) {
             say('Compiling\u2026');
-            return cs.Run(code, String(input || '').replace(/\r/g, '')).then(function (json) {
+            return cs.Run(csWith(code, about), String(input || '').replace(/\r/g, '')).then(function (json) {
                 if (sent > CAP) throw new Error('__dkcap');
                 var r = JSON.parse(json);
                 if (r.errors) {
@@ -259,7 +298,7 @@ body.bad #dot { background: #fd3a40; }
                 sent = 0;
                 Promise.resolve(ready).then(function () {
                     say('Running\u2026');
-                    return (lang === 'lua' ? runLua : lang === 'cpp' ? runCpp : runCs)(d.code, d.input);
+                    return (lang === 'lua' ? runLua : lang === 'cpp' ? runCpp : runCs)(d.code, d.input, d.about || {});
                 }).then(function (r) { postMessage({ t: 'done', exit: r && r.exit }); }, function (x) {
                     if (x && x.message === '__dkcap') { postMessage({ t: 'done', capped: 1 }); return; }
                     var f = x && x.dk ? x.dk : lang === 'lua' ? luaFail(x) : { line: 0, message: String(x && x.message || x).split('\n')[0] };
@@ -323,11 +362,11 @@ body.bad #dot { background: #fd3a40; }
         w.postMessage({ t: 'init', lang: lang, root: ROOTS[lang], files: files() });
         return w;
     }
-    var lastCode = '';
+    var lastCode = '', about = {}; // (about: what Program.getVotes() and the rest answer)
     function go(code, input) {
         busy = true;
         lastCode = code;
-        worker.postMessage({ t: 'run', code: code, input: input });
+        worker.postMessage({ t: 'run', code: code, input: input, about: about });
     }
     function start(code) {
         status('Starting ' + NAMES[lang] + '\u2026', 'run');
@@ -381,6 +420,7 @@ body.bad #dot { background: #fd3a40; }
         // Restart: the same page again, with a new nonce (the old program is stopped, the screen cleared)
         if (d.type === 'rerun' && started && typeof d.nonce === 'string' && d.files) {
             nonce = d.nonce;
+            about = d.info || {};
             clearTimeout(slow);
             reset();
             start(String(d.files[lang] || ''));
@@ -391,6 +431,7 @@ body.bad #dot { background: #fd3a40; }
         nonce = d.nonce;
         lang = d.format;
         eng = engineOk(d);
+        about = d.info || {};
         document.getElementById('inpsum').textContent = 'Input: what the program reads (' + (lang === 'cs' ? 'Console.ReadLine' : lang === 'cpp' ? 'cin' : 'io.read') + ')';
         start(String(d.files[lang] || ''));
     });

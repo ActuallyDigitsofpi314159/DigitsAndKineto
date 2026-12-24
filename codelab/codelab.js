@@ -1063,7 +1063,10 @@
             if (d.type === 'ready' && !frame.sent) {
                 frame.sent = true;
                 var go = function (py, eng) {
-                    if (!frame || !frame.contentWindow) return;
+                    loaded().then(function () { send(py, eng); });
+                };
+                var f0 = frame, send = function (py, eng) {
+                    if (!frame || frame !== f0 || !frame.contentWindow) return;
                     frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: format, files: frame.files, canvas: frame.canvas, allow: frame.okAssets || [], info: on.info ? on.info() : {}, store: on.storeKey ? storeGet(on.storeKey()) : {}, py: py || null, eng: eng || null }, '*');
                 };
                 // Python: Pyodide's files come from here, kept in memory, so a run doesn't download them again (the sandboxed frame has no cache of its own)
@@ -1086,6 +1089,7 @@
                 on.error(d);
             } else if (d.type === 'restart' && Date.now() - frame.at > 1000) on.restart(); // (Program.restart(): at most once a second)
         }
+        function loaded() { return on.load ? on.load() : Promise.resolve(); }
         window.addEventListener('message', onMsg);
         window.addEventListener('pagehide', storeFlush);
         // [2026-12-24] an uploaded Godot or Unity game, in a frame of its own. The server sends it with a "sandbox" header
@@ -1130,7 +1134,8 @@
                     nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
                     frame.files = JSON.parse(JSON.stringify(files));
                     frame.at = Date.now();
-                    frame.contentWindow.postMessage({ type: 'rerun', nonce: nonce, files: frame.files }, '*');
+                    var again = nonce, f1 = frame;
+                    loaded().then(function () { if (frame === f1 && nonce === again && f1.contentWindow) f1.contentWindow.postMessage({ type: 'rerun', nonce: again, files: f1.files, info: on.info ? on.info() : {} }, '*'); });
                     return;
                 }
                 if (frame) frame.remove();
@@ -1166,6 +1171,8 @@
                 if (!frame || !frame.sent || !frame.contentWindow) return false;
                 frame.files = JSON.parse(JSON.stringify(files));
                 frame.contentWindow.postMessage({ type: 'update', nonce: nonce, files: frame.files }, '*');
+                // (an edit that starts asking for the comments gets them)
+                if (on.load) { var f2 = frame; on.load().then(function () { if (frame === f2 && f2.contentWindow) f2.contentWindow.postMessage({ type: 'info', info: on.info() }, '*'); }); }
                 return true;
             },
             // [2026-12-24] what Program.getVotes() and the rest answer, sent again when it changes
@@ -2279,11 +2286,24 @@
             storeKey: function () { return p ? p.id : 'new-' + format; },
             build: function () { return p && p.build ? p.build : null; },
             made: function () { return !p || !!p.mine; },
-            info: aboutProgram
+            info: aboutProgram,
+            load: loadAbout
         });
         var ran = ''; // (the code the program is running)
         function aboutProgram() {
-            return p ? { id: p.id, title: p.title, author: p.author ? shownName(p.author) : '', votes: p.votes, spinoffs: p.spinoffs, comments: p.comments } : {};
+            return p ? { id: p.id, title: p.title, author: p.author ? shownName(p.author) : '', votes: p.votes, spinoffs: p.spinoffs, comments: p.comments, commentList: aboutComments.id === p.id ? aboutComments.list : [] } : {};
+        }
+        // Program.getComments(): the comments anyone can read, fetched only for a program that asks for them
+        onComments = function (id, list) { if (p && p.id === id) { keepComments(id, list); R.info(); } };
+        var aboutComments = { id: '', at: 0, list: [] };
+        function keepComments(id, got) {
+            var one = function (c) { return { author: c.author ? shownName(c.author) : '', text: String(c.text || '').slice(0, 2000), type: c.kind === 'question' ? 'question' : 'tip', votes: c.score || 0, time: c.at || 0, replies: (c.replies || []).slice(0, 20).map(one) }; };
+            aboutComments = { id: id, at: Date.now(), list: (got || []).slice(0, 100).map(one) };
+        }
+        function loadAbout() {
+            if (!p || !/getComments/.test(JSON.stringify(files)) || (aboutComments.id === p.id && Date.now() - aboutComments.at < 30000)) return Promise.resolve();
+            var id = p.id;
+            return S.call('/lab/comments?id=' + id).then(function (j) { keepComments(id, j.comments); }, function () {});
         }
         function run() {
             ran = JSON.stringify(files);
@@ -3002,6 +3022,7 @@
         });
         return { box: el('div', { 'class': 'cl-write' }, [t, el('div', { 'class': 'cl-row space' }, [el('span', { 'class': 'cl-note', text: FORMAT_HELP }), el('div', { 'class': 'cl-row' }, [cancel ? btn('Cancel', 'small', cancel) : null, b])])]), text: t };
     }
+    var onComments = null; // (the editor page: a program's comments as just loaded, for Program.getComments())
     function comments(box, p) {
         box.innerHTML = '';
         var kind = 'tip', data = null, open = {}, order = 'top';
@@ -3028,6 +3049,7 @@
         function load() {
             return S.call('/lab/comments?id=' + p.id).then(function (j) {
                 data = j;
+                if (onComments) onComments(p.id, j.comments);
                 if (want) { var t = j.comments.find(function (c) { return c.id === want[1]; }); if (t) { kind = kindOf(t); open[t.id] = true; limit = data.comments.length; } }
                 draw();
                 if (want) {
