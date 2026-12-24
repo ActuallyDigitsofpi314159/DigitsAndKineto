@@ -3,6 +3,7 @@ name: Build C# engine
 on:
   push:
     branches: [cs-engine]
+    paths: ['cs-engine/**']
 permissions:
   contents: write
 jobs:
@@ -22,8 +23,11 @@ jobs:
           dotnet publish cs-engine -c Release -o /tmp/pub > /tmp/out/build.log 2>&1 || ok=1
           if [ -d /tmp/pub/wwwroot/_framework ]; then cp -r /tmp/pub/wwwroot/_framework /tmp/out/; fi
           cd /tmp/out
+          # Each build is added on top of the last, so the addresses of older builds keep working.
           git init -q -b cs-engine-out
+          url="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY"
+          if git fetch -q --depth=1 "$url" cs-engine-out; then git reset -q --soft FETCH_HEAD; fi
           git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "C# engine from $GITHUB_SHA"
-          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" cs-engine-out
+          git push -q "$url" cs-engine-out
           exit $ok
