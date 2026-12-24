@@ -918,6 +918,86 @@ function txt(s, x, y, size, color, align, weight, base) {
 }
 
 /* =====================================================================
+   [2026-12-24] THE CARPET AND THE NIGHT SKY (also used by vr.js)
+   ===================================================================== */
+// the carpet: an old hotel sort of pattern that almost looks like it's looking at you
+function carpet() {
+  var c = document.createElement('canvas'); c.width = c.height = 256;
+  var g = c.getContext('2d');
+  g.fillStyle = '#3a0d18'; g.fillRect(0, 0, 256, 256);
+  function diamond(x, y, r, col) { g.fillStyle = col; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); }
+  function eye(x, y) {
+    g.fillStyle = '#b5651d'; g.beginPath(); g.ellipse(x, y, 30, 15, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1d3b36'; g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#d9b03c'; g.fillRect(x - 2, y - 9, 4, 18);
+  }
+  [[64, 64], [192, 192]].forEach(function (p) { diamond(p[0], p[1], 62, '#1d3b36'); diamond(p[0], p[1], 46, '#5a1424'); eye(p[0], p[1]); });
+  [[192, 64], [64, 192]].forEach(function (p) { diamond(p[0], p[1], 62, '#8a3a16'); diamond(p[0], p[1], 46, '#3a0d18'); diamond(p[0], p[1], 28, '#d9b03c'); diamond(p[0], p[1], 14, '#1d3b36'); });
+  g.strokeStyle = '#d9b03c'; g.lineWidth = 5;
+  for (var k = 0; k <= 256; k += 128) {       // zigzags between the shapes
+    g.beginPath(); for (var x = 0; x <= 256; x += 16) g.lineTo(x, k + (x / 16 % 2 ? 7 : -7)); g.stroke();
+    g.beginPath(); for (var y = 0; y <= 256; y += 16) g.lineTo(k + (y / 16 % 2 ? 7 : -7), y); g.stroke();
+  }
+  var d = g.getImageData(0, 0, 256, 256), px = d.data;     // the fibres
+  for (var i = 0; i < px.length; i += 4) { var f = 0.65 + Math.random() * 0.55; px[i] *= f; px[i + 1] *= f; px[i + 2] *= f; }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+// for the sky: soft tileable clouds in red, the odd star in green
+function noise() {
+  var N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+  var g = c.getContext('2d'), d = g.createImageData(N, N), sum = new Float32Array(N * N);
+  for (var o = 0, cells = 4, amp = 0.53; o < 5; o++, cells *= 2, amp *= 0.5) {
+    var r = []; for (var k = 0; k < cells * cells; k++) r.push(Math.random());
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      var fx = x / N * cells, fy = y / N * cells, x0 = fx | 0, y0 = fy | 0, x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
+      var u = fx - x0, v = fy - y0; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+      var a = r[y0 * cells + x0] + (r[y0 * cells + x1] - r[y0 * cells + x0]) * u;
+      var b = r[y1 * cells + x0] + (r[y1 * cells + x1] - r[y1 * cells + x0]) * u;
+      sum[y * N + x] += (a + (b - a) * v) * amp;
+    }
+  }
+  for (var i = 0; i < N * N; i++) { d.data[i * 4] = sum[i] * 255; d.data[i * 4 + 1] = Math.random() < 0.004 ? 120 + Math.random() * 135 : 0; d.data[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+var CARPET = carpet(), NOISE = noise();
+// the carpet at 256, 128, 64, 32 and 16 pixels, so far-off floor doesn't sparkle
+var CARPET_MIPS = [256, 128, 64, 32, 16].map(function (n) {
+  var c = makeCanvas(n, n), g = c.getContext('2d');
+  g.drawImage(CARPET, 0, 0, n, n);
+  return { n: n, px: new Uint32Array(g.getImageData(0, 0, n, n).data.buffer) };
+});
+// the sky all the way round, painted once: SKY_W across 360 degrees, SKY_H up to a slope of SKY_TOP
+var SKY_W = 1024, SKY_H = 384, SKY_TOP = 3.5;
+var SKY = (function () {
+  var src = NOISE.getContext('2d').getImageData(0, 0, 256, 256).data, out = new Uint32Array(SKY_W * SKY_H);
+  function tex(u, v, ch) {        // smooth, repeating
+    var x = (u - Math.floor(u)) * 256, y = (v - Math.floor(v)) * 256, x0 = x | 0, y0 = y | 0, x1 = (x0 + 1) & 255, y1 = (y0 + 1) & 255;
+    x -= x0; y -= y0;
+    var p = src[(y0 * 256 + x0) * 4 + ch], q = src[(y0 * 256 + x1) * 4 + ch], r = src[(y1 * 256 + x0) * 4 + ch], w = src[(y1 * 256 + x1) * 4 + ch];
+    return ((p + (q - p) * x) * (1 - y) + (r + (w - r) * x) * y) / 255;
+  }
+  var ml = Math.sqrt(0.45 * 0.45 + 0.62 * 0.62 + 0.64 * 0.64), mx = 0.45 / ml, my = 0.62 / ml, mz = -0.64 / ml;
+  for (var j = 0; j < SKY_H; j++) for (var i = 0; i < SKY_W; i++) {
+    var az = i / SKY_W * TAU, t = (j + 0.5) / SKY_H * SKY_TOP, len = Math.sqrt(1 + t * t);
+    var dx = Math.cos(az) / len, up = t / len, dz = Math.sin(az) / len;
+    var qx = dx / (up + 0.22), qz = dz / (up + 0.22);
+    var cloud = sstep(0.40, 0.68, tex(qx * 0.26, qz * 0.26, 0) * 0.65 + tex(qx * 0.63, qz * 0.63, 0) * 0.35);
+    var h = sstep(0, 0.6, up), r = lerp(0.13, 0.008, h), g = lerp(0.035, 0.012, h), b = lerp(0.07, 0.035, h);
+    var star = src[((Math.floor(qz * 0.75 * 256) & 255) * 256 + (Math.floor(qx * 0.75 * 256) & 255)) * 4 + 1] / 255 * (1 - cloud) * sstep(0.12, 0.4, up);
+    r += 0.75 * star; g += 0.78 * star; b += 0.9 * star;
+    var m = dx * mx + up * my + dz * mz, mm = Math.max(m, 0);
+    var halo = Math.pow(mm, 60), disc = sstep(0.9975, 0.998, m), face = 0.75 + 0.35 * tex(dx * 3, up * 3, 0);
+    r = lerp(r + 0.22 * halo, 0.8 * face, disc); g = lerp(g + 0.17 * halo, 0.77 * face, disc); b = lerp(b + 0.14 * halo, 0.62 * face, disc);
+    var lit = Math.pow(mm, 5), c = cloud * 0.85;
+    r = lerp(r, lerp(0.085, 0.34, lit), c); g = lerp(g, lerp(0.045, 0.22, lit), c); b = lerp(b, lerp(0.085, 0.24, lit), c);
+    out[j * SKY_W + i] = (0xff000000 | (Math.min(255, b * 255) << 16) | (Math.min(255, g * 255) << 8) | Math.min(255, r * 255)) >>> 0;
+  }
+  return out;
+})();
+
+/* =====================================================================
    WORLD / MAZE GENERATION
    Cell values: 0 = open, 1 = wall1, 2 = wall2, 3 = exit portal
    ===================================================================== */
@@ -1139,13 +1219,34 @@ function renderWorld(w, view, larrys) {
   var dirX = Math.cos(a), dirY = Math.sin(a), plen = (RW / 2) / F, plX = -dirY * plen, plY = dirX * plen;
   var fogD = CFG.fogDist, x, y, i;
 
-  // ---- floor & ceiling (one color per row) ----
-  for (y = 0; y < RH; y++) {
-    var dy = y + 0.5 - hz, d = (F * 0.5) / Math.abs(dy);
-    var n = clamp(d / fogD, 0, 1), shade = clamp(0.8 - Math.pow(n, CFG.floorFogPow), 0, 1), col;
-    if (dy > 0) col = 0xff000000 | ((shade * 10) << 16) | ((shade * 40) << 8) | (shade * 80);
-    else col = 0xff000000 | ((shade * 80) << 16) | ((shade * 20) << 8) | (shade * 20);
-    u32.fill(col >>> 0, y * RW, y * RW + RW);
+  // ---- night sky (above the horizon) ----
+  var hzRow = clamp(Math.ceil(hz - 0.5), 0, RH);
+  var drift = T * 0.0016;
+  for (x = 0; x < RW; x++) {
+    var tn = (2 * (x + 0.5) / RW - 1) * plen;
+    var turn = (a + Math.atan(tn)) / TAU + drift;
+    var su = ((turn - Math.floor(turn)) * SKY_W) | 0;
+    var kv = SKY_H / SKY_TOP / Math.sqrt(1 + tn * tn) / F;     // screen rows -> sky rows
+    for (y = 0, i = x; y < hzRow; y++, i += RW) {
+      var sv = ((hz - y - 0.5) * kv) | 0;
+      u32[i] = SKY[(sv < SKY_H ? sv : SKY_H - 1) * SKY_W + su];
+    }
+  }
+  // ---- carpet (below it): one repeat of the pattern to a tile ----
+  for (y = hzRow; y < RH; y++) {
+    var d = (F * 0.5) / Math.max(y + 0.5 - hz, 0.01);
+    var fi = (clamp(1.05 - Math.pow(clamp(d / 9, 0, 1), 0.6), 0, 1) * 256) | 0;
+    var lv = 0, span = 256 * d / F;
+    while (lv < 4 && span > 1.5) { span /= 2; lv++; }
+    var mip = CARPET_MIPS[lv], cp = mip.px, n = mip.n, mask = n - 1;
+    var fx = (px + d * (dirX - plX)) * n, fy = (py + d * (dirY - plY)) * n;
+    var sx = 2 * d * plX / RW * n, sy = 2 * d * plY / RW * n;
+    fx += sx / 2; fy += sy / 2;
+    var o2 = y * RW;
+    for (x = 0; x < RW; x++, fx += sx, fy += sy) {
+      var cc = cp[(Math.floor(fy) & mask) * n + (Math.floor(fx) & mask)];
+      u32[o2 + x] = 0xff000000 | ((((cc >> 16) & 255) * fi >> 8) << 16) | ((((cc >> 8) & 255) * fi >> 8) << 8) | ((cc & 255) * fi >> 8);
+    }
   }
 
   // ---- walls ----
@@ -2367,7 +2468,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 if (window.MM2VR) MM2VR({
-  VR: VR, CFG: CFG, TEX: TEX, LARRY_FRAMES: LARRY_FRAMES, cv: cv, game: game, P: P, step: step,
+  VR: VR, CFG: CFG, CARPET: CARPET, NOISE: NOISE, TEX: TEX, LARRY_FRAMES: LARRY_FRAMES, cv: cv, game: game, P: P, step: step,
   scene: function () { return scene; }, st: function () { return st; }, T: function () { return T; },
   world: function () { return world; }, level: function () { return level; },
   view: function () { return gameView(0); }, larrys: larrysDrawn,

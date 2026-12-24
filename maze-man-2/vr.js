@@ -101,7 +101,7 @@ window.MM2VR = function (api) {
       return makeTex(new Uint8Array(px.buffer), f.n, f.n, false);
     });
     texPanel = makeTex(null); texHud = makeTex(null);
-    texCarpet = mipped(carpet()); texSky = mipped(noise());
+    texCarpet = mipped(api.CARPET); texSky = mipped(api.NOISE);
     sky = makeMesh(cube(60));
     quadBuf = gl.createBuffer();
     meshes = null; meshWorld = null; hudText = '';
@@ -114,47 +114,6 @@ window.MM2VR = function (api) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return t;
-  }
-  // the carpet: an old hotel sort of pattern that almost looks like it's looking at you
-  function carpet() {
-    var c = document.createElement('canvas'); c.width = c.height = 256;
-    var g = c.getContext('2d');
-    g.fillStyle = '#3a0d18'; g.fillRect(0, 0, 256, 256);
-    function diamond(x, y, r, col) { g.fillStyle = col; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); }
-    function eye(x, y) {
-      g.fillStyle = '#b5651d'; g.beginPath(); g.ellipse(x, y, 30, 15, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#1d3b36'; g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#d9b03c'; g.fillRect(x - 2, y - 9, 4, 18);
-    }
-    [[64, 64], [192, 192]].forEach(function (p) { diamond(p[0], p[1], 62, '#1d3b36'); diamond(p[0], p[1], 46, '#5a1424'); eye(p[0], p[1]); });
-    [[192, 64], [64, 192]].forEach(function (p) { diamond(p[0], p[1], 62, '#8a3a16'); diamond(p[0], p[1], 46, '#3a0d18'); diamond(p[0], p[1], 28, '#d9b03c'); diamond(p[0], p[1], 14, '#1d3b36'); });
-    g.strokeStyle = '#d9b03c'; g.lineWidth = 5;
-    for (var k = 0; k <= 256; k += 128) {       // zigzags between the shapes
-      g.beginPath(); for (var x = 0; x <= 256; x += 16) g.lineTo(x, k + (x / 16 % 2 ? 7 : -7)); g.stroke();
-      g.beginPath(); for (var y = 0; y <= 256; y += 16) g.lineTo(k + (y / 16 % 2 ? 7 : -7), y); g.stroke();
-    }
-    var d = g.getImageData(0, 0, 256, 256), px = d.data;     // the fibres
-    for (var i = 0; i < px.length; i += 4) { var f = 0.65 + Math.random() * 0.55; px[i] *= f; px[i + 1] *= f; px[i + 2] *= f; }
-    g.putImageData(d, 0, 0);
-    return c;
-  }
-  // for the sky: soft tileable clouds in red, the odd star in green
-  function noise() {
-    var N = 256, c = document.createElement('canvas'); c.width = c.height = N;
-    var g = c.getContext('2d'), d = g.createImageData(N, N), sum = new Float32Array(N * N);
-    for (var o = 0, cells = 4, amp = 0.53; o < 5; o++, cells *= 2, amp *= 0.5) {
-      var r = []; for (var k = 0; k < cells * cells; k++) r.push(Math.random());
-      for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
-        var fx = x / N * cells, fy = y / N * cells, x0 = fx | 0, y0 = fy | 0, x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
-        var u = fx - x0, v = fy - y0; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-        var a = r[y0 * cells + x0] + (r[y0 * cells + x1] - r[y0 * cells + x0]) * u;
-        var b = r[y1 * cells + x0] + (r[y1 * cells + x1] - r[y1 * cells + x0]) * u;
-        sum[y * N + x] += (a + (b - a) * v) * amp;
-      }
-    }
-    for (var i = 0; i < N * N; i++) { d.data[i * 4] = sum[i] * 255; d.data[i * 4 + 1] = Math.random() < 0.004 ? 120 + Math.random() * 135 : 0; d.data[i * 4 + 3] = 255; }
-    g.putImageData(d, 0, 0);
-    return c;
   }
   function cube(h) {
     var out = [];
