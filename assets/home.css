@@ -400,6 +400,19 @@ a.game-card.is-upcoming:hover .cover img,
     pointer-events: none;
 }
 .featured-cover .soon-ribbon { top: 26px; right: -46px; width: 210px; padding: 8px 0; font-size: 0.8rem; }
+/* [2026-12-23] only the middle of the ribbon shows across the corner, so a long date was cut
+   off: on hover its words scroll through, so all of it can be read */
+.soon-ribbon { overflow: hidden; }
+.soon-text { display: inline-block; }
+@keyframes soon-scroll {
+    from { transform: translateX(calc(50% + 48px)); }
+    to { transform: translateX(calc(-50% - 48px)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    a.game-card.is-upcoming:hover .soon-text,
+    a.game-card.is-upcoming:focus-visible .soon-text,
+    .featured.is-upcoming .featured-cover:hover .soon-text { animation: soon-scroll 4.5s linear infinite; }
+}
 
 /* [2026-12-16] an event going on in a game (game.js `event`): a tag at the top of its card */
 .featured.has-event { padding-top: calc(clamp(20px, 3.8vw, 42px) + 34px); }
