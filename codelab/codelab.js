@@ -2494,8 +2494,9 @@
             }
             var right = el('div', { 'class': 'cl-tools-r' });
             var made = mine || !!(p && config.me && (p.editors || []).some(function (x) { return x.id === config.me.id; }));
-            if (p) right.appendChild(made ? el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)])
-                : el('button', { type: 'button', 'class': 'cl-votes' + (p.voted ? ' on' : ''), title: p.voted ? 'Take your vote back' : 'Vote for this program', 'aria-pressed': String(!!p.voted), onclick: doVote }, [svg('up'), String(p.votes)]));
+            if (p && made) right.appendChild(el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)]));
+            // (voting is what gets programs seen: a big button with words, in the row with the others)
+            else if (p) toolbar.appendChild(el('button', { type: 'button', 'class': 'cl-votes cl-voteup' + (p.voted ? ' on' : ''), title: p.voted ? 'Take your vote back' : 'Vote for this program', 'aria-pressed': String(!!p.voted), onclick: doVote }, [svg('up'), (p.voted ? 'Voted' : 'Vote up') + ' \u00b7 ' + p.votes]));
             if (format !== 'pjs' && !SINGLE[format]) right.appendChild(iconBtn('open', 'Open it in a full tab', fullTab));
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
             right.appendChild(gear);

@@ -643,3 +643,7 @@ a.cl-doc:hover { border-color: var(--accent); }
 /* [2026-12-23] your comments, on your profile */
 .cl-said { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 a.cl-said:hover .cl-note { color: var(--accent); }
+/* the Vote up button: easy to see and to press */
+button.cl-votes.cl-voteup { background: #1f9d45; border-color: transparent; color: #fff; padding: 9px 16px; font-size: 15px; font-weight: 800; box-shadow: 0 3px 0 #12662c; white-space: nowrap; }
+button.cl-votes.cl-voteup:hover { filter: brightness(1.12); }
+button.cl-votes.cl-voteup.on { background: transparent; border-color: #2bbd57; color: #2bbd57; box-shadow: none; }

@@ -626,3 +626,7 @@ a.cl-doc:hover { border-color: var(--accent); }
 .cl-card .art.cs { background: linear-gradient(135deg, #5b2a8f, #a03a8f); }
 .cl-choice.lua { background: linear-gradient(135deg, #1b3a8a, #3b6cf2); }
 .cl-choice.cs { background: linear-gradient(135deg, #5b2a8f, #a03a8f); }
+/* the Vote up button: easy to see and to press */
+button.cl-votes.cl-voteup { background: #1f9d45; border-color: transparent; color: #fff; padding: 9px 16px; font-size: 15px; font-weight: 800; box-shadow: 0 3px 0 #12662c; white-space: nowrap; }
+button.cl-votes.cl-voteup:hover { filter: brightness(1.12); }
+button.cl-votes.cl-voteup.on { background: transparent; border-color: #2bbd57; color: #2bbd57; box-shadow: none; }
