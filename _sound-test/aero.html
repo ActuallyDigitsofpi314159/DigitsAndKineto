@@ -8,6 +8,8 @@
   the sound effects, read straight out of the game (test/aero-2000/index.html), so this page
   always matches the game. Everything plays at the game's own levels unless you turn
   "Music at full level" on. The list of every song and effect: test/aero-2000/audio/AUDIO.md
+  [Until Jan 11, 2027] Aero 2000 is sealed on GitHub, so this reads the readable copy kept only
+  on the team's computer (_aero-plain/test/). After the release it goes back to test/aero-2000/.
 -->
 <html lang="en">
 <head>
@@ -72,11 +74,11 @@
   <section>
     <h2>Sound effects</h2>
     <div class="sfx" id="sfx"></div>
-    <p class="note" id="sfxNote">The effects come from the game itself (test/aero-2000/index.html).</p>
+    <p class="note" id="sfxNote">The effects come from the game itself (its readable copy, _aero-plain/test/index.html, until Jan 11).</p>
   </section>
 </main>
-<script src="../test/aero-2000/audio/aero-audio.js"></script>
-<script src="../test/aero-2000/audio/aero-music.js"></script>
+<script src="../_aero-plain/test/audio/aero-audio.js"></script>
+<script src="../_aero-plain/test/audio/aero-music.js"></script>
 <script>
 (function () {
   var A = window.AeroMusic, GAME_LEVEL = A.level;
@@ -118,7 +120,7 @@
 
   // ---- the game's sound effects, read out of the game so they always match it
   var SFX = null;
-  fetch('../test/aero-2000/index.html').then(function (r) { return r.text(); }).then(function (src) {
+  fetch('../_aero-plain/test/index.html').then(function (r) { return r.text(); }).then(function (src) {
     var a = src.indexOf('var SFX_LEVEL'), b = src.indexOf('// ---------------------------------------------------------------- music', a);
     if (a < 0 || b < 0) throw new Error('the SFX section was not found in the game');
     SFX = new Function('PI', src.slice(a, b) + '; return SFX;')(Math.PI);
