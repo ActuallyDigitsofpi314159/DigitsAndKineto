@@ -1912,8 +1912,11 @@
         function people(j) {
             pv = j.pv;
             // [2026-12-19] the chat of the people editing it: the ones we haven't seen
+            // (a restarted server counts its chat from 1 again: without this, new messages look already seen until a reload)
+            var again = typeof j.cs === 'number' && j.cs < cs;
+            if (again) { cs = 0; pv = -1; if (o.chatReset) o.chatReset(); }
             if (j.chat && o.chat) { var fresh = j.chat.filter(function (m) { return m.seq > cs; }); if (fresh.length) o.chat(fresh); }
-            if (typeof j.cs === 'number') cs = Math.max(cs, j.cs);
+            if (!again && typeof j.cs === 'number') cs = Math.max(cs, j.cs);
             if (j.saved && j.saved.v > savedV) { if (savedV) o.saved(j.saved); savedV = j.saved.v; }
             o.people(j.people || []);
             drawCursors(j.people || []);
@@ -2316,7 +2319,7 @@
             live = liveSession({
                 id: p.id, sessions: sessions, editor: editor, Range: AceRange,
                 cursor: function () { var c = editor.getCursorPosition(); return { f: fileNow(), r: c.row, c: c.column }; },
-                people: drawLive, chat: chatAdd,
+                people: drawLive, chat: chatAdd, chatReset: function () { chatSeen = -1; },
                 saved: function (x) {
                     if (config.me && x.by === config.me.name) return;
                     p.v = x.v;
@@ -2355,13 +2358,18 @@
                 if (!chatOpen && !mine) chatUnread++;
             });
             while (chatLog.children.length > 100) chatLog.removeChild(chatLog.firstChild);
-            chatLog.scrollTop = chatLog.scrollHeight;
             if (live) drawLive(lastPeople);
+            chatDown();
+        }
+        // (to the newest message, again once the page has laid it out: some browsers measure late)
+        function chatDown() {
+            chatLog.scrollTop = chatLog.scrollHeight;
+            requestAnimationFrame(function () { chatLog.scrollTop = chatLog.scrollHeight; });
         }
         function toggleChat() {
             chatOpen = !chatOpen; chatUnread = 0;
             chatBox.hidden = !chatOpen || !live;
-            if (chatOpen) { chatLog.scrollTop = chatLog.scrollHeight; chatIn.focus(); }
+            if (chatOpen) { chatDown(); chatIn.focus(); }
             drawLive(lastPeople);
         }
         var lastPeople = [];

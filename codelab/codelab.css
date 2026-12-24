@@ -560,8 +560,8 @@ a.cl-doc:hover { border-color: var(--accent); }
 /* [2026-12-19] the chat of the people editing together, in the column beside the program */
 .cl-chat { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--card, rgba(127, 127, 127, .08)); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
 .cl-chat[hidden] { display: none; }
-.cl-chatlog { max-height: 180px; overflow: auto; font-size: 13.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; min-height: 40px; }
-.cl-chatmsg { overflow-wrap: anywhere; }
+.cl-chatlog { max-height: max(180px, 40vh); overflow: auto; -webkit-overflow-scrolling: touch; font-size: 13.5px; line-height: 1.4; min-height: 40px; }
+.cl-chatmsg { overflow-wrap: anywhere; margin-bottom: 4px; }
 .cl-chatmsg b { font-weight: 800; }
 .cl-chatmsg.mine b { color: var(--btn-purple-light, #a98bff); }
 .cl-chatmsg i { font-style: normal; color: var(--text-3); font-size: 11.5px; }
