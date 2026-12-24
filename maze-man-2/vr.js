@@ -9,7 +9,6 @@ window.MM2VR = function (api) {
   var VR = api.VR, CFG = api.CFG;
   var TILE = 2.0, WALL = 2.4, EYE = 1.5;     // metres: one maze tile, wall height, your eyes
   var LEAN = 0.34;                            // how far (m) your head can move from your body: under the player's radius
-  var SNAP = Math.PI / 6;                     // right stick: turn 30 degrees
 
   var btn = document.createElement('button');
   btn.textContent = 'Enter VR';
@@ -201,15 +200,14 @@ window.MM2VR = function (api) {
   }
 
   /* ---------------- controllers ---------------- */
-  var was = {}, turnReady = true;
+  var was = {};    // (no turning on a stick: you turn by turning round)
   function readPads(session) {
-    var fwd = 0, str = 0, turn = 0, hit = {}, now = {};
+    var fwd = 0, str = 0, hit = {}, now = {};
     for (var i = 0; i < session.inputSources.length; i++) {
       var src = session.inputSources[i], gp = src.gamepad;
       if (!gp) continue;
       var ax = gp.axes.length > 3 ? gp.axes[2] : gp.axes[0] || 0, ay = gp.axes.length > 3 ? gp.axes[3] : gp.axes[1] || 0;
-      if (src.handedness === 'right') turn = ax;
-      else if (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15) { str = ax; fwd = -ay; }
+      if (src.handedness !== 'right' && (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15)) { str = ax; fwd = -ay; }
       [['ok', 0], ['grip', 1], ['ok', 4], ['menu', 5]].forEach(function (b) {
         var key = src.handedness + b[1], down = !!(gp.buttons[b[1]] && gp.buttons[b[1]].pressed);
         now[key] = down;
@@ -218,8 +216,6 @@ window.MM2VR = function (api) {
     }
     was = now;
     VR.fwd = fwd; VR.str = str;
-    if (Math.abs(turn) < 0.3) turnReady = true;
-    else if (turnReady && Math.abs(turn) > 0.7) { turnReady = false; if (api.scene() === 'game' && !api.game.paused) base += turn > 0 ? SNAP : -SNAP; }
     return hit;
   }
   function press(hit, session) {
