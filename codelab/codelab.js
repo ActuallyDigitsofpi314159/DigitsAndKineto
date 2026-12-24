@@ -1518,8 +1518,6 @@
             root.appendChild(backLink('?docs=1', 'Documentation'));
         });
     }
-    // [2026-12-24] built-in examples for blank entries (docs-quick.js)
-    function quickDoc(e) { return (window.DK_QUICKDOCS || {})[e.id] || ''; }
     // (the C# entry was written for the old engine: say what is true now, unless a moderator has changed it)
     function freshAbout(e) { if (e && e.id === 'cs/c-in-code-lab' && /older C#/.test(e.about || '')) e.about = 'C# 15 on .NET 11, what doesn\u2019t work in the browser, and how Input works'; }
     function drawDoc(e, staff) {
@@ -1535,9 +1533,6 @@
         if (e.doc) {
             sec.appendChild(el('div', { 'class': 'cl-grid cl-docgrid' }, [card(e.doc)]));
             sec.appendChild(el('p', { 'class': 'cl-note' }, ['Written by ', nameLink(e.doc.author), '. ', el('a', { 'class': 'cl-link', href: CL + '?p=' + e.doc.id, text: 'Open it to read the code and run the examples' }), '.']));
-        } else if (quickDoc(e)) {
-            sec.appendChild(el('p', { 'class': 'cl-note', text: 'A short example to start with. Copy it into a new C# program and press Restart. An approved program from the community will take its place.' }));
-            sec.appendChild(el('pre', { 'class': 'cl-quick', tabindex: '0' }, [el('code', { text: quickDoc(e) })]));
         } else sec.appendChild(el('p', { 'class': 'cl-empty', text: 'Blank: nobody has written this one yet.' }));
         var how = el('section', { 'class': 'cl-sec' }, [el('h2', { text: e.doc ? 'Write a better one' : 'Write it' })]);
         root.appendChild(how);

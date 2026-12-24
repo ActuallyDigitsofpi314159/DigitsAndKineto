@@ -638,4 +638,3 @@ button.cl-votes.cl-voteup.on { background: transparent; border-color: #2bbd57; c
 .cl-box > .cl-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font: 400 24px/36px var(--font-body); cursor: pointer; }
 .cl-box > .cl-close:hover { filter: brightness(1.2); }
 button.cl-votes.cl-voteup { min-width: 9.6em; justify-content: center; }
-.cl-quick { overflow-x: auto; margin: 0; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text); font: 13px/1.55 ui-monospace, Consolas, Menlo, monospace; tab-size: 4; }
