@@ -475,9 +475,12 @@
     // show as the program's card: its picture, title and maker
     var PROG_LINK = /https:\/\/digitsandkineto\.com\/codelab\/\?p=([a-z0-9]{12})/g;
     function withLinks(s, into) {
-        var last = 0, m;
+        var last = 0, m, code = [], c, ticks = /`[^`\n]+`/g;
+        // [2026-12-24] a link written as code (`link` or ```link```) stays as its text, with no card
+        while ((c = ticks.exec(s))) code.push([c.index, ticks.lastIndex]);
         PROG_LINK.lastIndex = 0;
         while ((m = PROG_LINK.exec(s))) {
+            if (code.some(function (r) { return m.index > r[0] && m.index < r[1]; })) continue;
             // ([2026-12-18] !link: the program's picture, which opens it, instead of its card)
             var pic = m.index > last && s.charAt(m.index - 1) === '!';
             // (the line break around a card is the card's own)
