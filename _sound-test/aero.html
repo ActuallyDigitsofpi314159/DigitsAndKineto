@@ -1,0 +1,255 @@
+<!doctype html>
+<!--
+  Aero 2000 sound test (for the team; not part of the website).
+  The folder name starts with "_", so GitHub Pages (Jekyll) does not publish it.
+  Open it through a local server from the repository folder:
+      python3 -m http.server 8000      ->  http://localhost:8000/_sound-test/aero.html
+  It plays the game's own audio: the music engine and songs (test/aero-2000/audio/*.js) and
+  the sound effects, read straight out of the game (test/aero-2000/index.html), so this page
+  always matches the game. Everything plays at the game's own levels unless you turn
+  "Music at full level" on. The list of every song and effect: test/aero-2000/audio/AUDIO.md
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aero 2000 Sound Test</title>
+<style>
+  :root { --bg:#fdffff; --ink:#111; --muted:#555; --accent:#0a8f8f; --card:#fff; --line:#000; --soft:#f2f7fa; --on:#00a0dc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --ink:#eef; --muted:#9aa; --accent:#2ad4d4; --card:#161b22; --line:#3a4350; --soft:#1c2430; --on:#38bdf8; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 "Trebuchet MS", Arial, sans-serif; }
+  header { padding:20px 16px 8px; max-width:1100px; margin:auto; }
+  h1 { margin:0; font-size:30px; letter-spacing:2px; color:var(--accent); }
+  h1 span { color:var(--ink); font-size:16px; letter-spacing:6px; margin-left:8px; }
+  .sub { color:var(--muted); margin:6px 0 0; }
+  main { max-width:1100px; margin:auto; padding:8px 16px 40px; display:grid; gap:16px; }
+  section { background:var(--card); border:3px solid var(--line); border-radius:16px; padding:14px 16px; }
+  h2 { margin:0 0 10px; font-size:18px; }
+  .songs { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+  .song { border:2px solid var(--line); border-radius:12px; padding:10px; background:var(--soft); }
+  .song b { display:block; }
+  .song small { color:var(--muted); display:block; min-height:2.6em; }
+  .song.playing { border-color:var(--accent); box-shadow:0 0 0 3px #0a8f8f33; }
+  button { font:inherit; border:2px solid var(--line); background:var(--card); color:var(--ink); border-radius:9px; padding:5px 10px; cursor:pointer; margin:3px 4px 0 0; }
+  button:hover { border-color:var(--accent); }
+  button.on { background:var(--on); color:#fff; border-color:var(--on); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+  .row label { color:var(--muted); margin-right:6px; min-width:84px; }
+  #now { font-weight:700; }
+  #controls .row { margin:6px 0; }
+  .sfx { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; }
+  .sfx h3 { grid-column:1/-1; margin:10px 0 0; font-size:14px; color:var(--muted); }
+  .sfx button { width:100%; text-align:left; margin:0; }
+  .sfx button small { display:block; color:var(--muted); font-size:11px; }
+  #log { font:12px ui-monospace, Menlo, monospace; color:var(--muted); max-height:140px; overflow:auto; white-space:pre-wrap; }
+  .note { color:var(--muted); font-size:13px; }
+  .err { color:#d00; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AERO 2000<span>SOUND TEST</span></h1>
+  <p class="sub">Every song and sound effect in Aero 2000, played by the game's own engines at the game's own levels. Press any button to start audio.</p>
+</header>
+<main>
+  <section>
+    <h2>Soundtrack</h2>
+    <div class="songs" id="songs"></div>
+  </section>
+  <section id="controls">
+    <h2>Now playing: <span id="now">nothing</span></h2>
+    <div class="row"><label>Sections</label><span id="sections" class="row"></span></div>
+    <div class="row" id="stateRow"><label id="stateLabel">State</label><span id="states" class="row"></span></div>
+    <div class="row" id="state2Row"><label id="state2Label"></label><span id="states2" class="row"></span></div>
+    <div class="row"><label>Game</label><button id="pause">Pause menu</button><button id="mute">Sound off (M)</button><button id="full">Music at full level</button><button id="render">Download 60 s as WAV</button></div>
+    <div class="row"><label>Walkthrough</label><button id="walk">Play the boss fight (1:52), with its effects</button><span class="note" id="walkNow"></span></div>
+    <p class="note">The state buttons send the same states the game sends; the music changes on the next beat or bar, as in the game.
+      At the game's level the music sits under the effects on purpose (see AUDIO.md); "Music at full level" is for listening to the songs alone.</p>
+    <div id="log"></div>
+  </section>
+  <section>
+    <h2>Sound effects</h2>
+    <div class="sfx" id="sfx"></div>
+    <p class="note" id="sfxNote">The effects come from the game itself (test/aero-2000/index.html).</p>
+  </section>
+</main>
+<script src="../test/aero-2000/audio/aero-audio.js"></script>
+<script src="../test/aero-2000/audio/aero-music.js"></script>
+<script>
+(function () {
+  var A = window.AeroMusic, GAME_LEVEL = A.level;
+  var SONGS = [
+    ['title', 'Title Theme', 'C major, 110. The Aero 2000 Theme, a brief Adventure motif, the Theme an octave up with the expansion saw.'],
+    ['briefing', 'Briefing (intro cutscene)', 'C major, 92. The Theme softly on the triangle, no drums.'],
+    ['applac', 'World 1: Applac Galaxy', 'F major, 140. The Adventure motif handed between chip "planets".'],
+    ['xeno', 'World 2: Xeno Nebula', 'G major / E minor, 150. Star chimes, the Adventure motif developed, a suspense section.'],
+    ['daquo', 'World 3: Daquo Quasar', 'G minor, 124. The motif in minor, 7/8 bars, gravity wells, hints of the King.'],
+    ['boss1', 'Final boss: Origma', 'F# minor, 164. Origma\'s motif against the hero\'s. A race layer under half health.'],
+    ['bossCut', 'The transformation', '90. Follows the cutscene: fall, the aura void, the King appears, his dialogue.'],
+    ['boss2', 'Final boss: King of Aura', 'G minor, 172. A layer per attack, half-time in the Chrono Capsule, the Mega Nova and the hero Theme.'],
+    ['finale', 'Homecoming (ending)', 'C major, 100. The Theme, warm; its last line plays as the screen goes black.'],
+    ['endless', 'Endless', 'D major, 150. The Adventure motif, then the Theme, looping.'],
+    ['worldclear', 'World Clear (jingle)', 'At the end of World 1 and World 2.'],
+    ['gameover', 'Game Over (jingle)', 'As the skull lands.'],
+    ['newbest', 'New Best (jingle)', 'Endless: with the NEW RECORD line, instead of Game Over.']
+  ];
+  // the controls for songs that follow the game (the same states aeroMusicState() sends)
+  var STATES = {
+    boss1: { label: 'Origma', list: [['full health', { hp: 1 }], ['under half', { hp: 0.4 }]] },
+    bossCut: { label: 'Cutscene', list: [['fall', { cut: 'fall' }], ['void', { cut: 'void' }], ['king', { cut: 'king' }], ['talk', { cut: 'talk' }]] },
+    boss2: { label: 'King', list: [['aura storm', { boss: 'rain' }], ['NOVA WALL', { boss: 'nova' }], ['EMB', { boss: 'emb' }], ['CHRONO', { boss: 'chrono' }],
+      ['MEGA (wait)', { boss: 'mega' }], ['charge', { boss: 'charge' }], ['fire', { boss: 'fire' }], ['dead', { boss: 'dead' }], ['gone', { boss: 'gone' }]],
+      label2: 'Capsule', list2: [['Chrono Capsule on', { chrono: true }], ['off', { chrono: false }]] },
+    finale: { label: 'Ending', list: [['land', { fin: 'land' }], ['talk', { fin: 'talk' }], ['black', { fin: 'black' }], ['score', { fin: 'score' }]] }
+  };
+  var SFX_GROUPS = [
+    ['The ship', [['shoot', 'firing'], ['hit', 'a shot lands'], ['hurt', 'taking damage'], ['die', 'destroyed'], ['pickup', 'repair pod'], ['block', 'shield blocks a shot']]],
+    ['Aura powers', [['ready', 'AURA READY'], ['nova', 'Nova Cannon (A)'], ['shield', 'shield (S)'], ['chrono', 'Chrono Capsule (D)'], ['ability', 'switching powers (boss)'], ['surge', 'AURA SURGE (boss)']]],
+    ['Enemies', [['eshoot', 'enemy shot'], ['charge', 'enemy charges'], ['zap', 'lightning bolt'], ['boom', 'explosion'], ['bigboom', 'big explosion'], ['warn', 'warning']]],
+    ['Final boss', [['wallbreak', 'NOVA WALL breaks'], ['transform', 'into the aura void'], ['reveal', 'King of Aura appears'], ['megacharge', 'Mega Nova charge'], ['megafire', 'Mega Nova firing'], ['beam', 'the beam\'s hum (2.8 s)']]],
+    ['Menus and story', [['blip', 'next / select'], ['type', 'typing text'], ['wave', 'wave banner'], ['clear', 'wave clear'], ['pausein', 'pause'], ['pauseout', 'unpause'], ['thrust', 'landing thrusters (3.8 s)']]]
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {}, playing = '', walkTimers = [];
+  function log(s) { var l = $('log'); l.textContent = s + '\n' + l.textContent.slice(0, 4000); }
+  A.log = function (type, info) { if (type === 'section' || type === 'cue' || type === 'music' || type === 'layer' || type === 'songEnd') log(type + ': ' + (info.name || '') + (type === 'layer' ? ' ' + info.level : '')); };
+
+  // ---- the game's sound effects, read out of the game so they always match it
+  var SFX = null;
+  fetch('../test/aero-2000/index.html').then(function (r) { return r.text(); }).then(function (src) {
+    var a = src.indexOf('var SFX_LEVEL'), b = src.indexOf('// ---------------------------------------------------------------- music', a);
+    if (a < 0 || b < 0) throw new Error('the SFX section was not found in the game');
+    SFX = new Function('PI', src.slice(a, b) + '; return SFX;')(Math.PI);
+    document.querySelectorAll('.sfx button').forEach(function (bt) { bt.disabled = false; });
+  }).catch(function (e) { $('sfxNote').innerHTML = '<span class="err">Could not load the effects: ' + e.message + '</span> (open this page through a local server, see the top of the file)'; });
+  function sfx(name, amt) {
+    if (!SFX) return;
+    SFX.unlock();
+    if (name === 'beam') { SFX.hold(true); setTimeout(function () { SFX.hold(false); }, 2830); return; }
+    if (name === 'thrust' && amt === undefined) { for (var t = 6; t < 230; t += 6) (function (t) { setTimeout(function () { SFX.play('thrust', 1.1 - t / 230 * 0.8); }, t / 60 * 1000); })(t); return; }
+    SFX.play(name, amt);
+  }
+
+  // ---- songs
+  SONGS.forEach(function (s) {
+    var d = document.createElement('div');
+    d.className = 'song'; d.id = 'song-' + s[0];
+    d.innerHTML = '<b>' + s[1] + '</b><small>' + s[2] + '</small>';
+    var b = document.createElement('button'); b.textContent = 'Play'; b.disabled = !window.AERO_SONGS[s[0]];
+    b.onclick = function () { stopWalk(); play(s[0]); };
+    var st = document.createElement('button'); st.textContent = 'Stop';
+    st.onclick = function () { stopWalk(); play(''); };
+    d.appendChild(b); d.appendChild(st);
+    $('songs').appendChild(d);
+  });
+  function play(name, keepState) {
+    if (!keepState) { state = {}; A.state(state); }
+    if (A.wanted === name) A.music('');
+    A.music(name); playing = name;
+    document.querySelectorAll('.song').forEach(function (e) { e.classList.toggle('playing', e.id === 'song-' + name); });
+    $('now').textContent = name ? (SONGS.filter(function (s) { return s[0] === name; })[0] || [0, name])[1] : 'nothing';
+    buildControls(name);
+  }
+  function setState(patch) { for (var k in patch) state[k] = patch[k]; A.state(JSON.parse(JSON.stringify(state))); markButtons(); }
+  function btn(parent, label, fn, patch) {
+    var b = document.createElement('button'); b.textContent = label; b.onclick = fn;
+    if (patch) b.dataset.patch = JSON.stringify(patch);
+    $(parent).appendChild(b); return b;
+  }
+  function markButtons() {
+    document.querySelectorAll('#controls button[data-patch]').forEach(function (b) {
+      var p = JSON.parse(b.dataset.patch), on = true;
+      for (var k in p) if (state[k] !== p[k]) on = false;
+      b.classList.toggle('on', on);
+    });
+  }
+  function buildControls(name) {
+    ['sections', 'states', 'states2'].forEach(function (id) { $(id).innerHTML = ''; });
+    $('stateRow').style.display = $('state2Row').style.display = 'none';
+    var song = window.AERO_SONGS[name];
+    if (!song) return;
+    Object.keys(song.sections).forEach(function (sn) { btn('sections', sn, function () { if (A.current) A.current.go(sn, 'bar'); }); });
+    var S = STATES[name];
+    if (S) {
+      $('stateRow').style.display = ''; $('stateLabel').textContent = S.label;
+      S.list.forEach(function (x) { btn('states', x[0], function () { setState(x[1]); }, x[1]); });
+      if (S.list2) {
+        $('state2Row').style.display = ''; $('state2Label').textContent = S.label2;
+        S.list2.forEach(function (x) { btn('states2', x[0], function () { setState(x[1]); }, x[1]); });
+      }
+    }
+    markButtons();
+  }
+
+  // ---- effects
+  SFX_GROUPS.forEach(function (g) {
+    var h = document.createElement('h3'); h.textContent = g[0]; $('sfx').appendChild(h);
+    g[1].forEach(function (n) {
+      var b = document.createElement('button'); b.innerHTML = n[0] + '<small>' + n[1] + '</small>'; b.disabled = true;
+      b.onclick = function () { sfx(n[0]); };
+      $('sfx').appendChild(b);
+    });
+  });
+
+  // ---- game controls
+  var paused = false, muted = false, full = false;
+  $('pause').onclick = function () { paused = !paused; A.pause(paused); sfx(paused ? 'pausein' : 'pauseout'); this.classList.toggle('on', paused); };
+  $('mute').onclick = function () { muted = !muted; A.mute(muted); if (SFX) SFX.muted = muted; if (muted && SFX) SFX.hold(false); this.classList.toggle('on', muted); };
+  $('full').onclick = function () {
+    full = !full; A.setLevel(full ? 1 : GAME_LEVEL);
+    this.classList.toggle('on', full);
+  };
+  $('render').onclick = function () {
+    if (!playing) return;
+    var b = this; b.disabled = true; b.textContent = 'Rendering...';
+    A.render(playing, 60, [], { state: state }).then(function (buf) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(A.toWav(buf)); a.download = 'aero-' + playing + '.wav'; a.click();
+      b.disabled = false; b.textContent = 'Download 60 s as WAV';
+    });
+  };
+
+  // ---- the boss fight walkthrough, with the game's timings and its effects
+  var WALK = [
+    [0, 'Origma', function () { play('boss1'); setState({ hp: 1 }); }],
+    [20, 'Origma under half health', function () { setState({ hp: 0.4 }); }],
+    [31, 'Origma defeated: the transformation', function () { sfx('bigboom'); A.duck(0.5, 0.8); play('bossCut'); setState({ cut: 'fall' }); }],
+    [34.83, 'the aura void', function () { sfx('transform'); setState({ cut: 'void' }); }],
+    [38, 'the King of Aura appears', function () { sfx('bigboom'); setState({ cut: 'king' }); }],
+    [38.2, '', function () { sfx('reveal'); }],
+    [41, 'his dialogue', function () { setState({ cut: 'talk' }); }],
+    [47, 'AURA STORM', function () { play('boss2'); setState({ boss: 'rain', chrono: false }); sfx('warn'); }],
+    [53.5, 'NOVA WALL', function () { setState({ boss: 'nova' }); sfx('surge'); }],
+    [54.5, '', function () { sfx('nova'); }],
+    [59, 'the wall breaks', function () { sfx('clear'); sfx('wallbreak'); }],
+    [60, 'AURA STORM 2', function () { setState({ boss: 'rain' }); sfx('warn'); }],
+    [67.5, 'ELECTROMAGNETIC BOMBARDMENT', function () { setState({ boss: 'emb' }); sfx('surge'); }],
+    [68.5, '', function () { sfx('shield'); }],
+    [74, 'AURA STORM 3', function () { setState({ boss: 'rain' }); sfx('warn'); }],
+    [81.5, 'CHRONO DILATION', function () { setState({ boss: 'chrono', chrono: false }); sfx('surge'); }],
+    [82.5, 'the Chrono Capsule', function () { setState({ chrono: true }); sfx('chrono'); }],
+    [87.5, '', function () { setState({ chrono: false }); }],
+    [89, 'HE IS DEFENSELESS!', function () { setState({ boss: 'mega', chrono: false }); sfx('surge'); }],
+    [92, 'the Mega Nova charges', function () { setState({ boss: 'charge' }); sfx('megacharge'); }],
+    [92.83, 'the beam fires', function () { setState({ boss: 'fire' }); sfx('beam'); }],
+    [95.67, 'his death', function () { setState({ boss: 'dead' }); sfx('bigboom'); }],
+    [98.5, 'the golden explosion', function () { setState({ boss: 'gone' }); sfx('bigboom'); A.duck(0.35, 0.7); }],
+    [102, 'Homecoming', function () { play('finale'); setState({ fin: 'land' }); sfx('thrust'); }],
+    [112, '', function () { stopWalk(); }]
+  ];
+  // the beam's own effect repeats while it fires (every 8 frames in the game)
+  for (var f = 0; f < 170; f += 8) WALK.push([92.83 + f / 60, '', function () { sfx('megafire'); }]);
+  function stopWalk() { walkTimers.forEach(clearTimeout); walkTimers = []; $('walk').classList.remove('on'); $('walkNow').textContent = ''; }
+  $('walk').onclick = function () {
+    if (walkTimers.length) { stopWalk(); play(''); return; }
+    this.classList.add('on');
+    WALK.forEach(function (w) {
+      walkTimers.push(setTimeout(function () { w[2](); if (w[1]) $('walkNow').textContent = Math.floor(w[0] / 60) + ':' + ('0' + Math.floor(w[0] % 60)).slice(-2) + '  ' + w[1]; }, w[0] * 1000));
+    });
+  };
+  buildControls('');
+})();
+</script>
+</body>
+</html>

@@ -16,6 +16,8 @@
 <canvas id="game" width="600" height="600" tabindex="0"></canvas>
 <script src="../assets/no-zoom.js"></script>
 <script src="../assets/dk-scores.js"></script>
+<script src="audio/aero-audio.js"></script>
+<script src="audio/aero-music.js"></script>
 <script>
 (function () {
 'use strict';
@@ -1196,9 +1198,11 @@ function drawPauseButton() {
 // Each effect's level, so they all sound as loud as each other: measured by rendering
 // every effect (K-weighted, the loudest 100 ms) and set so each comes out at the same
 // level. Change a sound below? Measure it again (the team's sound test) and update its number.
-var SFX_LEVEL = { shoot: 3.273, eshoot: 6.607, zap: 2.455, hit: 1.245, boom: 0.204, bigboom: 0.148, hurt: 0.355, block: 4.416, pickup: 1.698, ready: 0.902, surge: 1.349, ability: 0.861, charge: 4.169, blip: 2.163, type: 17.783, wave: 1.365, clear: 1.445, warn: 1.641, die: 0.216, transform: 1.995, megacharge: 2.213, megafire: 0.403 };
+var SFX_LEVEL = { shoot: 3.273, eshoot: 6.607, zap: 2.455, hit: 1.245, boom: 0.204, bigboom: 0.148, hurt: 0.355, block: 4.416, pickup: 1.698, ready: 0.902, surge: 1.349, ability: 0.861, charge: 4.169, blip: 2.163, type: 17.783, wave: 1.365, clear: 1.445, warn: 1.641, die: 0.216, transform: 1.995, megacharge: 2.213, megafire: 0.403,
+    pausein: 1.469, pauseout: 1.469, nova: 0.743, shield: 1.66, chrono: 0.86, wallbreak: 0.235, reveal: 1.966,
+    thrust: 0.26, beam: 1.1 };   // (the thrusters and the beam's hum last a while, so they sit about 3.5 dB lower)
 var SFX = {
-    ac: null, out: null, muted: false, last: {}, pulse: {}, noiseL: null, noiseS: null, lvl: 1,
+    ac: null, out: null, muted: false, last: {}, pulse: {}, noiseL: null, noiseS: null, lvl: 1, beam: null,
     unlock: function () {
         if (this.ac) { if (this.ac.state === 'suspended') { this.ac.resume(); } return; }
         try {
@@ -1267,9 +1271,10 @@ var SFX = {
         s.connect(g); g.connect(this.out);
         s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
     },
-    play: function (name) {
+    // amt (optional): a little quieter or louder than usual, 0..1+ (the landing thrusters fade out)
+    play: function (name, amt) {
         var p = this;
-        p.lvl = SFX_LEVEL[name] || 1;
+        p.lvl = (SFX_LEVEL[name] || 1) * (amt === undefined ? 1 : amt);
         switch (name) {
         case 'shoot': if (p.ok(name, 0.05)) { p.chip(0.25, [1320, 990, 740, 560], 0.016, 0.05); } break;
         case 'eshoot': if (p.ok(name, 0.06)) { p.chip(0.125, [520, 390, 300], 0.025, 0.035); } break;
@@ -1293,9 +1298,84 @@ var SFX = {
         case 'transform': if (p.ok(name)) { var n = []; for (var i = 0; i < 40; i++) { n.push(110 * Math.pow(2, i / 12)); } p.chip(0.25, n, 0.075, 0.05, 0, false); } break;
         case 'megacharge': if (p.ok(name)) { var m = []; for (var j = 0; j < 24; j++) { m.push(220 * Math.pow(2, j / 8)); } p.chip(0.125, m, 0.035, 0.06, 0, false); } break;
         case 'megafire': if (p.ok(name, 0.1)) { p.hiss(0.14, 0.2, 0.7, false); p.chip(0.125, [82, 87], 0.06, 0.06, 0, false); } break;
+        // (added with the soundtrack, see audio/AUDIO.md)
+        case 'pausein': if (p.ok(name, 0.1)) { p.chip(0.5, [988, 740], 0.05, 0.045, 0, false); } break;
+        case 'pauseout': if (p.ok(name, 0.1)) { p.chip(0.5, [740, 988], 0.05, 0.045, 0, false); } break;
+        case 'nova': if (p.ok(name)) { p.chip(0.5, [131, 165, 196, 262, 330, 392, 523, 659, 784], 0.016, 0.08); p.chip(0.125, [1568, 1661, 1568, 1661, 1568, 1661], 0.03, 0.03, 0.14, false); p.hiss(0.2, 0.08, 4, true); } break;
+        case 'shield': if (p.ok(name)) { p.chip(0.25, [523, 784, 1047, 1568], 0.03, 0.06, 0, false); p.chip(0.125, [2093, 1568, 2093, 1568, 2093], 0.035, 0.03, 0.12); } break;
+        case 'chrono': if (p.ok(name)) { var cw = []; for (var q = 0; q < 12; q++) { cw.push(1319 * Math.pow(2, -q / 8)); } p.chip('tri', cw, 0.035, 0.12); p.chip(0.125, cw, 0.035, 0.03, 0.1); p.chip(0.125, [2637], 0.02, 0.035, 0.5); p.chip(0.125, [1976], 0.02, 0.035, 0.68); } break;
+        case 'wallbreak': if (p.ok(name)) { p.hiss(0.55, 0.3, 1.4, true); p.chip(0.125, [2093, 1760, 1480, 1245, 1047, 880, 740, 622], 0.035, 0.06); p.chip('tri', [196, 147, 110, 82], 0.06, 0.2); } break;
+        case 'reveal': if (p.ok(name)) { p.chip(0.125, [784, 1175, 1568, 2349, 3136, 2349, 3136], 0.045, 0.05, 0, false); p.chip(0.25, [392, 587, 784, 1175, 1568], 0.06, 0.04, 0.05); } break;
+        case 'thrust': if (p.ok(name, 0.06)) { p.hiss(0.1, 0.2, 0.8, false); } break;
         }
+    },
+    // the Mega Nova beam's hum, held while the beam fires: hold(true) starts it, hold(false) stops it
+    hold: function (on) {
+        on = on && !!this.ac && !this.muted;
+        if (on === !!this.beam) { return; }
+        var t = this.ac.currentTime, b, i;
+        if (!on) {
+            b = this.beam; this.beam = null;
+            b.g.gain.cancelScheduledValues(t); b.g.gain.setValueAtTime(b.g.gain.value, t); b.g.gain.linearRampToValueAtTime(0, t + 0.08);
+            for (i = 0; i < b.o.length; i++) { b.o[i].stop(t + 0.1); }
+            return;
+        }
+        var g = this.ac.createGain(), o1 = this.ac.createOscillator(), o2 = this.ac.createOscillator(), dur = 8;
+        o1.setPeriodicWave(this.pulse[0.125]); o2.type = 'triangle';
+        // a low C (the key the music lands in), wobbling a little every two frames like a chip vibrato
+        for (i = 0; i / 30 < dur; i++) { o1.frequency.setValueAtTime(i % 2 ? 133 : 130.8, t + i / 30); }
+        o2.frequency.setValueAtTime(65.4, t);
+        g.gain.setValueAtTime(0.05 * (SFX_LEVEL.beam || 1), t);
+        o1.connect(g); o2.connect(g); g.connect(this.out);
+        o1.start(t); o2.start(t); o1.stop(t + dur); o2.stop(t + dur);
+        this.beam = { g: g, o: [o1, o2] };
     }
 };
+
+// ---------------------------------------------------------------- music
+// The soundtrack is played by its own chip engine (audio/aero-audio.js, songs in
+// audio/aero-music.js, everything listed in audio/AUDIO.md), quieter than the effects.
+// aeroMusicTick() runs once a frame: it picks the song for this moment and tells the
+// song what is happening (the boss fight follows BF.stage, the cutscene its timing, the
+// ending fin.stage). The songs change on the beat or the bar by themselves.
+var MUS = window.AeroMusic || null;
+var MUS_WORLD = ['applac', 'xeno', 'daquo'];
+var MUS_JINGLE = { worldclear: true, gameover: true, newbest: true };
+function aeroMusicTrack() {
+    if (scene === 'title') { return 'title'; }
+    if (scene === 'intro') { return 'briefing'; }
+    if (scene === 'finale') { return 'finale'; }
+    if (scene !== 'play') { return ''; }
+    if (dead) { return death && death.jingle ? death.jingle : ''; }
+    if (BF) { return BF.stage === 'p1' ? 'boss1' : (BF.stage === 'cut1' ? 'bossCut' : 'boss2'); }
+    if (endless) { return 'endless'; }
+    if (phase === 'outro') { return 'worldclear'; }
+    var wv = waveList()[waveIdx];
+    if (wv && wv.boss && phase === 'banner') { return 'boss1'; }
+    return MUS_WORLD[world - 1];
+}
+function aeroMusicState() {
+    if (scene === 'finale') { return { fin: fin ? fin.stage : '' }; }
+    if (scene !== 'play' || !BF || dead) { return {}; }
+    if (BF.stage === 'p1') { return { hp: boss ? Math.floor(boss.hp / boss.maxHp * 10) / 10 : 1 }; }
+    if (BF.stage === 'cut1') { return { cut: dlg || BF.t >= 600 ? 'talk' : (BF.t >= 420 ? 'king' : (BF.t >= 230 ? 'void' : 'fall')) }; }
+    if (BF.stage === 'mega') { return { boss: BF.mega && BF.mega.state !== 'wait' ? BF.mega.state : 'mega' }; }
+    if (BF.stage === 'dead') { return { boss: boss ? 'dead' : 'gone' }; }
+    return { boss: BF.stage.indexOf('rain') === 0 ? 'rain' : BF.stage, chrono: chronoOn };
+}
+function aeroMusicTick() {
+    SFX.hold(scene === 'play' && !paused && !dead && !!BF && BF.stage === 'mega' && !!BF.mega && BF.mega.state === 'fire');
+    if (!MUS) { return; }
+    var want = aeroMusicTrack();
+    // World Clear plays to its end, over the next world's name card
+    if (MUS_JINGLE[MUS.wanted] && MUS.current && MUS.current.name === MUS.wanted && scene === 'play' && phase === 'intro' && !dead) { want = MUS.wanted; }
+    MUS.music(want);
+    MUS.state(aeroMusicState());
+    MUS.pause(scene === 'play' && paused);
+    MUS.mute(SFX.muted);
+}
+// dip the music for a moment under a big explosion
+function aeroDuck(amount, secs) { if (MUS) { MUS.duck(amount, secs); } }
 
 // ---------------------------------------------------------------- particles
 var parts = [];        // explosion pixels
@@ -2332,7 +2412,7 @@ function bossChunkDone() {
         if (BF.stage === 'nova' && BF.wall) {
             BF.wall.forEach(function (c) { if (c.hp > 0) { var p = wallPos(c); sparks(p.x + 4, p.y + 4, [150, 100, 255], 3); } });
             BF.wall = null;
-            SFX.play('boom');
+            SFX.play('wallbreak');
         }
         if (BF.stage === 'chrono') { enemies.forEach(function (e) { if (e.fast) { e.kill(false); } }); }
         ebullets.forEach(function (b) { sparks(b.x + 8, b.y + 6, [255, 200, 80], 2); });
@@ -2446,6 +2526,7 @@ function startTransform() {
     pbullets = [];
     boss.hp = 0;
     SFX.play('bigboom');
+    aeroDuck(0.5, 0.8);
     shake = 10;
 }
 function finishTransformInstant() {
@@ -2521,6 +2602,7 @@ function updateTransform() {
         }
         SFX.play('bigboom');
     } else if (t < 600) {
+        if (t === 432) { SFX.play('reveal'); }   // as his title card fades in
         boss.ox = boss.x; boss.oy = boss.y;
         boss.animate(1);
         boss.hover(1, 40);
@@ -2706,6 +2788,7 @@ function updateKingDeath() {
             for (var r = 0; r < 5; r++) { rings.push({ x: cx, y: cy, r: 10, max: 300 + r * 120, life: 22 + r * 6 }); }
             flashT = 45; shake = 22;
             SFX.play('bigboom');
+            aeroDuck(0.35, 0.7);
             boss = null;
         }
     } else if (t > 330 && !trans) {
@@ -2801,9 +2884,9 @@ function abilityKeys() {
         return;
     }
     if (aura < 1 || novaOn || shieldOn || chronoOn) { return; }
-    if (pressed[65] && novaUnlocked) { novaOn = true; novaLen = 0; SFX.play('ability'); }
-    else if (pressed[83] && world >= 2) { shieldOn = true; SFX.play('ability'); }
-    else if (pressed[68] && world >= 3) { chronoOn = true; SFX.play('ability'); }
+    if (pressed[65] && novaUnlocked) { novaOn = true; novaLen = 0; SFX.play('nova'); }
+    else if (pressed[83] && world >= 2) { shieldOn = true; SFX.play('shield'); }
+    else if (pressed[68] && world >= 3) { chronoOn = true; SFX.play('chrono'); }
 }
 function updateAbilities() {
     if (novaOn || shieldOn || chronoOn) {
@@ -3422,6 +3505,9 @@ function updateDeath() {
     if (d.t > 100) { d.sx *= 0.8; d.sy *= 0.8; }
     if (d.t > 120) { d.skullSize += 0.25; d.skullA -= 10; }
     if (d.t === 1 && endless) { d.newBest = waveIdx + 1 > bestWave; saveBestWave(waveIdx + 1); }
+    // the music: Game Over as the skull lands, or in Endless New Best with the NEW RECORD line
+    if (d.t === 18 && !(endless && d.newBest)) { d.jingle = 'gameover'; }
+    if (d.t === 160 && endless && d.newBest) { d.jingle = 'newbest'; }
     if (d.t > 150 && endless && pressed[27] && !trans) { startTransition(function () { endless = false; freshRun(); enterTitle(); }); return; }
     if (d.t > 150 && confirmPressed() && !trans) {
         startTransition(retry);
@@ -3898,6 +3984,7 @@ function updateFinale() {
         var tx = p.x + 40, ty = p.y - 19 * 4;
         f.sx = lerp(-160, tx, e); f.sy = lerp(110, ty, e);
         f.flame.update(f.sx, f.sy + 5.5 * 4, 4, 16, k < 1 ? 1.1 - k * 0.8 : 0);
+        if (k < 1 && t % 6 === 0) { SFX.play('thrust', 1.1 - k * 0.8); }   // the thrusters, softer as it slows
         if (t === 230) {
             for (var i = 0; i < 40; i++) { parts.push({ x: tx + rand(0, 100), y: p.y, vx: rand(-3, 3), vy: rand(-2, -0.3), life: rint(20, 40), max: 40, s: 4, c: [150, 140, 170] }); }
             SFX.play('boom');
@@ -4315,12 +4402,13 @@ function step() {
         if (paused && uiTap('resume')) { pressed[80] = true; }
         if (paused && uiTap('quit')) { pressed[81] = true; }
         if (dead && uiTap('title')) { pressed[27] = true; }
-        if ((pressed[80] || pressed[27]) && !dead && !trans) { paused = !paused; }
+        if ((pressed[80] || pressed[27]) && !dead && !trans) { paused = !paused; SFX.play(paused ? 'pausein' : 'pauseout'); }
         if (paused && pressed[81] && !trans) { startTransition(function () { if (endless) { saveBestWave(waveIdx); aeroEv('quit', {}); } endless = false; freshRun(); paused = false; enterTitle(); }); }
         if (!paused) { updatePlay(); }
     }
     else if (scene === 'finale') { updateFinale(); }
     updateTransition();
+    aeroMusicTick();
     pressed = {}; clicked = false;
 }
 function render(a) {
