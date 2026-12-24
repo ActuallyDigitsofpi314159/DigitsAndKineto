@@ -111,11 +111,12 @@ stays as the sound of switching powers in the boss fight.
   about -34.6 LUFS on one channel. The nine new ones were measured the same way. `thrust` and
   `beam` last for seconds, so they sit about 3.5 dB lower (-38). Re-measured 2026-12-24: all 22
   originals within 0.1 dB (`bigboom` and `ability` 0.7 lower, from their random noise).
-* **Music:** `AeroMusic.level` = **0.033**. On the same scale the songs average -43.9 LUFS
-  (-43.2 to -44.6), about 9 LU under an effect's peak, and their loudest 100 ms stay 3 dB or more
-  under it (the loudest, the Title: -37.8), so the effects stay clear on top. The soundtrack keeps
-  its own balance: the songs are within 1.4 dB of each other, the jingles -43.3 to -44.3, and the
-  intro cutscene's music (Briefing) is about 3 dB softer (-46.7).
+* **Music:** `AeroMusic.level` = **0.099**. That is 3x the first mix (0.033, which was too quiet
+  in play; changed 2026-12-24), or +9.5 dB. On the same scale the songs average about -34.4 LUFS
+  (-33.7 to -35.1), level with an effect's loudest 100 ms. The music's own loudest 100 ms (the
+  Title) is about -28.3. The soundtrack keeps its own balance: the songs are within 1.4 dB of each
+  other, the jingles -33.8 to -34.8, and the intro cutscene's music (Briefing) is about 3 dB softer
+  (-37.2). (These are the 0.033 measurements + 9.5 dB.)
 * **Pause:** the music drops to 45 % and is muffled (low-pass 900 Hz).
 * **Mute (M / SOUND OFF):** music and effects together.
 * **Ducking:** the music dips under Origma's defeat explosion (50 % for 0.8 s) and the golden

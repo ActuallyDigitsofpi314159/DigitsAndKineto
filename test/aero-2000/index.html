@@ -2847,7 +2847,7 @@ function drawBossOverlay() {
             fillR(255, 235, 120, al, CX - 200, 240, 400, 4);
             text('KING OF AURA', CX, 245, 3.5, [190, 60, 0], al, 'center');
         }
-        if (t < 600) { text('Esc: skip', W - 70, 580, 1.25, [120, 120, 120], 255, 'center'); }
+        if (t < 600 || (dlg && phase === 'bosscut')) { text('Esc: skip', W - 70, 580, 1.25, [120, 120, 120], 255, 'center'); }
     }
 }
 function drawBossBar() {
@@ -3105,7 +3105,9 @@ function updatePlay() {
             });
         }
     } else if (phase === 'bosscut') {
-        if (!dlg) { updateTransform(); }
+        // Esc on the King's lines skips them too (the skip itself lands on them, as before)
+        if (dlg && !dlg.closing && pressed[27] && BF.t >= 600) { var kcb = dlg.onDone; dlg = null; SFX.play('blip'); if (kcb) { kcb(); } }
+        else if (!dlg) { updateTransform(); }
     } else if (phase === 'kboom') {
         updateKingDeath();
     } else if (phase === 'bossdeath') {
@@ -4402,7 +4404,9 @@ function step() {
         if (paused && uiTap('resume')) { pressed[80] = true; }
         if (paused && uiTap('quit')) { pressed[81] = true; }
         if (dead && uiTap('title')) { pressed[27] = true; }
-        if ((pressed[80] || pressed[27]) && !dead && !trans) { paused = !paused; SFX.play(paused ? 'pausein' : 'pauseout'); }
+        // Esc pauses, except in the transformation cutscene, where it skips (P still pauses there)
+        var escSkips = phase === 'bosscut' && !paused;
+        if ((pressed[80] || (pressed[27] && !escSkips)) && !dead && !trans) { paused = !paused; SFX.play(paused ? 'pausein' : 'pauseout'); pressed[27] = false; }
         if (paused && pressed[81] && !trans) { startTransition(function () { if (endless) { saveBestWave(waveIdx); aeroEv('quit', {}); } endless = false; freshRun(); paused = false; enterTitle(); }); }
         if (!paused) { updatePlay(); }
     }
