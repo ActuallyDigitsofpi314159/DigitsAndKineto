@@ -2601,7 +2601,7 @@
                         toast(p.build.approved ? 'The game is up.' : 'The game is up. A moderator looks at it before others can play it.');
                         run();
                         drawActions();
-                    }, function (e) { go.disabled = false; file.disabled = false; link.disabled = false; bar.hidden = true; label.textContent = 'Upload'; err.textContent = errText(e); });
+                    }, function (e) { go.disabled = false; file.disabled = false; link.disabled = false; bar.hidden = true; label.textContent = 'Upload'; err.textContent = errText(e) + (e && !e.error && e.message ? ' (' + e.name + ': ' + e.message + ')' : ''); });
                 }, 'upload');
                 box.appendChild(el('div', { 'class': 'cl-row' }, [file]));
                 box.appendChild(el('div', { 'class': 'cl-row' }, [link]));
