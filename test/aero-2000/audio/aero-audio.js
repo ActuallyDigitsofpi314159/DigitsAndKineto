@@ -494,9 +494,10 @@
     wanted: '',         // the song the game asked for
     paused: false, muted: false,
     // The music's volume next to the effects (measured, see AUDIO.md). The effects' loudest
-    // 100 ms are about -34.6 LUFS. At 0.099 (3x the first mix of 0.033, asked for 2026-12-24)
-    // the songs average about -34.4, level with an effect's peak.
-    level: 0.099
+    // 100 ms are about -34.6 LUFS. The first mix (0.033) was too quiet in play: 3x (0.099),
+    // then "a tad louder" (0.125, +2 dB), both asked for 2026-12-24. The songs now average
+    // about -32.4, a little above an effect's peak.
+    level: 0.125
   };
   function logEv(type, info) { if (AM.log) try { AM.log(type, info); } catch (e) { /* tests */ } }
   function levelNow() { return AM.muted ? 0 : (AM.paused ? 0.45 : 1) * AM.level; }

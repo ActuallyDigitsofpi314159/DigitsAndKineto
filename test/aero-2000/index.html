@@ -1203,6 +1203,7 @@ var SFX_LEVEL = { shoot: 3.273, eshoot: 6.607, zap: 2.455, hit: 1.245, boom: 0.2
     thrust: 0.26, beam: 1.1 };   // (the thrusters and the beam's hum last a while, so they sit about 3.5 dB lower)
 var SFX = {
     ac: null, out: null, muted: false, last: {}, pulse: {}, noiseL: null, noiseS: null, lvl: 1, beam: null,
+    skip: null,   // function(name): true to leave an effect out (the game sets it, see SFX_FIGHT)
     unlock: function () {
         if (this.ac) { if (this.ac.state === 'suspended') { this.ac.resume(); } return; }
         try {
@@ -1274,6 +1275,7 @@ var SFX = {
     // amt (optional): a little quieter or louder than usual, 0..1+ (the landing thrusters fade out)
     play: function (name, amt) {
         var p = this;
+        if (p.skip && p.skip(name)) { return; }
         p.lvl = (SFX_LEVEL[name] || 1) * (amt === undefined ? 1 : amt);
         switch (name) {
         case 'shoot': if (p.ok(name, 0.05)) { p.chip(0.25, [1320, 990, 740, 560], 0.016, 0.05); } break;
@@ -1339,6 +1341,29 @@ var SFX = {
 // song what is happening (the boss fight follows BF.stage, the cutscene its timing, the
 // ending fin.stage). The songs change on the beat or the bar by themselves.
 var MUS = window.AeroMusic || null;
+// the player's sound settings (the pause menu: MUSIC (N), SOUND FX (F); M turns all of it
+// on or off), kept for the next visit
+var SOUND = { music: true, sfx: true };
+try {
+    SOUND.music = window.localStorage.getItem('aero2000_music') !== '0';
+    SOUND.sfx = window.localStorage.getItem('aero2000_sfx') !== '0';
+} catch (e) { /* private mode: both on */ }
+SFX.muted = !SOUND.sfx;
+function soundKeys() {
+    if (pressed[77]) { var any = SOUND.music || SOUND.sfx; SOUND.music = SOUND.sfx = !any; }
+    if (pressed[78]) { SOUND.music = !SOUND.music; }
+    if (pressed[70]) { SOUND.sfx = !SOUND.sfx; }
+    if (!pressed[77] && !pressed[78] && !pressed[70]) { return; }
+    SFX.muted = !SOUND.sfx;
+    try {
+        window.localStorage.setItem('aero2000_music', SOUND.music ? '1' : '0');
+        window.localStorage.setItem('aero2000_sfx', SOUND.sfx ? '1' : '0');
+    } catch (e) { /* not kept, still works */ }
+}
+// once you're dead the fight behind the game over goes on without its sounds (the King kept
+// zapping and warning under the Game Over jingle)
+var SFX_FIGHT = { shoot: 1, eshoot: 1, zap: 1, warn: 1, hit: 1, block: 1, charge: 1, megacharge: 1, megafire: 1 };
+SFX.skip = function (name) { return dead && scene === 'play' && SFX_FIGHT[name] === 1; };
 var MUS_WORLD = ['applac', 'xeno', 'daquo'];
 var MUS_JINGLE = { worldclear: true, gameover: true, newbest: true };
 function aeroMusicTrack() {
@@ -1372,7 +1397,7 @@ function aeroMusicTick() {
     MUS.music(want);
     MUS.state(aeroMusicState());
     MUS.pause(scene === 'play' && paused);
-    MUS.mute(SFX.muted);
+    MUS.mute(!SOUND.music);
 }
 // dip the music for a moment under a big explosion
 function aeroDuck(amount, secs) { if (MUS) { MUS.duck(amount, secs); } }
@@ -3005,6 +3030,8 @@ function hurtPlayer(n, src) {
 function die() {
     if (dead) { return; }
     dead = true;
+    // a power that's running stops with you (the Nova Cannon kept hitting under the game over)
+    novaOn = shieldOn = chronoOn = false; novaShown = 0;
     explodeSprite(SPR.aero, player.x, player.y, player.s, 120, 1.3);
     SFX.play('die');
     saveHi();
@@ -3300,8 +3327,9 @@ function drawPlay(a) {
         fillR(0, 0, 0, 170, 0, 0, W, H);
         text('PAUSED', CX, 200, 6, [0, 255, 255], 255, 'center');
         uiButton('resume', 'RESUME  (P)', CX, 290, 2.5, [255, 255, 255]);
-        uiButton('sound', 'SOUND: ' + (SFX.muted ? 'OFF' : 'ON') + '  (M)', CX, 345, 2, [200, 200, 200]);
-        uiButton('quit', 'QUIT TO TITLE  (Q)', CX, 395, 2, [200, 200, 200]);
+        uiButton('music', 'MUSIC: ' + (SOUND.music ? 'ON' : 'OFF') + '  (N)', CX, 338, 2, SOUND.music ? [200, 200, 200] : [130, 130, 150]);
+        uiButton('sfx', 'SOUND FX: ' + (SOUND.sfx ? 'ON' : 'OFF') + '  (F)', CX, 378, 2, SOUND.sfx ? [200, 200, 200] : [130, 130, 150]);
+        uiButton('quit', 'QUIT TO TITLE  (Q)', CX, 418, 2, [200, 200, 200]);
         dkLine('pausename', 470, 1.75);
     }
     if (dead) { drawDeath(); }
@@ -4393,9 +4421,10 @@ function step() {
     if (dkClick()) { pressed = {}; clicked = false; return; }
     tapPower();
     if (TOUCH.update) { TOUCH.update(); }
-    if (uiTap('sound')) { pressed[77] = true; }
+    if (uiTap('music')) { pressed[78] = true; }
+    if (uiTap('sfx')) { pressed[70] = true; }
     if (uiTap('skip')) { pressed[27] = true; }
-    if (pressed[77]) { SFX.muted = !SFX.muted; }
+    soundKeys();
     if (scene === 'loading') { updateLoading(); }
     else if (scene === 'title') { updateTitle(); }
     else if (scene === 'intro') { updateIntro(); }

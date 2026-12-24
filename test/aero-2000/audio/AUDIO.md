@@ -111,14 +111,16 @@ stays as the sound of switching powers in the boss fight.
   about -34.6 LUFS on one channel. The nine new ones were measured the same way. `thrust` and
   `beam` last for seconds, so they sit about 3.5 dB lower (-38). Re-measured 2026-12-24: all 22
   originals within 0.1 dB (`bigboom` and `ability` 0.7 lower, from their random noise).
-* **Music:** `AeroMusic.level` = **0.099**. That is 3x the first mix (0.033, which was too quiet
-  in play; changed 2026-12-24), or +9.5 dB. On the same scale the songs average about -34.4 LUFS
-  (-33.7 to -35.1), level with an effect's loudest 100 ms. The music's own loudest 100 ms (the
-  Title) is about -28.3. The soundtrack keeps its own balance: the songs are within 1.4 dB of each
-  other, the jingles -33.8 to -34.8, and the intro cutscene's music (Briefing) is about 3 dB softer
-  (-37.2). (These are the 0.033 measurements + 9.5 dB.)
+* **Music:** `AeroMusic.level` = **0.125**. The first mix (0.033) was too quiet in play, so on
+  2026-12-24 it went to 3x (0.099), then a little louder again (0.125): +11.6 dB in all. On the
+  same scale the songs average about -32.4 LUFS (-31.7 to -33.1), a little above an effect's
+  loudest 100 ms. The music's own loudest 100 ms (the Title) is about -26.4, and its sample peaks
+  stay under -13 dBFS. The soundtrack keeps its own balance: the songs are within 1.4 dB of each
+  other, the jingles -31.8 to -32.8, and the intro cutscene's music (Briefing) is about 3 dB
+  softer (-35.2). (The 0.033 measurements + 11.6 dB; 0.099 was re-measured and matched.)
 * **Pause:** the music drops to 45 % and is muffled (low-pass 900 Hz).
-* **Mute (M / SOUND OFF):** music and effects together.
+* **Sound settings (pause menu):** MUSIC on/off (N) and SOUND FX on/off (F), each on its own; M turns
+  all sound on or off. They're kept for the next visit (localStorage `aero2000_music`, `aero2000_sfx`).
 * **Ducking:** the music dips under Origma's defeat explosion (50 % for 0.8 s) and the golden
   explosion (35 % for 0.7 s). It doesn't dip under the King's reveal or the Mega Nova beam: the
   music is the moment there.
