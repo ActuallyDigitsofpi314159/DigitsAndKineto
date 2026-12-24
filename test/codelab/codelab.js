@@ -1338,9 +1338,8 @@
         }
         var tile = open(to, { 'class': cls, title: x.doc ? 'Read the documentation for ' + x.name : 'Blank: write the documentation for ' + x.name },
             inner.concat([x.doc ? el('b', { 'class': 'cl-docmark', text: 'Documented' }) : x.mine === 'pending' ? el('b', { 'class': 'cl-docmark wait', text: 'Waiting for a check' }) : null, x.pending ? el('b', { 'class': 'cl-docmark wait', text: x.pending + ' to check' }) : null]));
-        if (!x.doc) return tile;
-        // ([2026-12-23] a documented one opens its program, so the way to send another one is here too)
-        return el('div', { 'class': 'cl-docpair' }, [tile, open('?doc=' + encodeURIComponent(x.id), { 'class': 'cl-docbetter', title: 'Send your own documentation for ' + x.name, text: 'Write a better one' })]);
+        // ([2026-12-24] "Write a better one" isn't under every card: it's on the program a card opens)
+        return tile;
     }
     // the entries in groups by category, with a find box and a filter (blank / documented)
     function docList(box, entries, opts) {
@@ -2357,32 +2356,60 @@
             clearTimeout(timer);
             timer = setTimeout(afterEdit, 350);
         }
-        // [2026-12-20] folded parts (//{ ... //} and { } blocks) stay folded after a reload: the first line of each one is kept, per file, in this browser
+        // [2026-12-20] folded parts (//{ ... //} and { } blocks) stay folded after a reload.
+        // [2026-12-24] Save and Publish keep them with the program too, so everyone who opens it sees them closed.
+        // In this browser, your own folding wins until the saved folds change.
+        var foldsReady = {}, foldDirty = false;
+        // the first line of every folded part, also of the ones inside another folded part
+        function foldRows(session) {
+            var rows = [];
+            (function walk(list, base) {
+                list.forEach(function (f) { rows.push(base + f.start.row); if (f.subFolds) walk(f.subFolds, base + f.start.row); });
+            })(session.getAllFolds(), 0);
+            return rows.sort(function (a, b) { return a - b; });
+        }
+        function savedRows(k) { return (p && p.folds && p.folds[k]) || []; }
+        function foldsNow() {
+            var out = {};
+            FILES[format].forEach(function (k) { var r = sessions[k] && foldsReady[k] ? foldRows(sessions[k]) : savedRows(k); if (r.length) out[k] = r; });
+            return out;
+        }
+        function checkFolds() {
+            var d = !!(p && editable() && FILES[format].some(function (k) { return foldsReady[k] && String(foldRows(sessions[k])) !== String(savedRows(k)); }));
+            if (d !== foldDirty) { foldDirty = d; drawActions(); }
+        }
         function keepFolds(session, k) {
-            if (!p || !p.id) return;
-            var FK = 'dk-codelab-folds:' + p.id + ':' + k, t = 0, ready = false;
+            var FK = p && p.id ? 'dk-codelab-folds:' + p.id + ':' + k : null, t = 0;
             // (the language's folding loads a moment after the session is made: put them back when it has, then keep saving)
             var restore = function () {
+                if (foldsReady[k]) return;
                 try {
-                    (JSON.parse(localStorage.getItem(FK)) || []).forEach(function (row) {
-                        if (typeof row !== 'number' || session.getFoldAt(row, 0)) return;
+                    var rows = savedRows(k), kept = FK && JSON.parse(localStorage.getItem(FK) || 'null');
+                    if (Array.isArray(kept)) { if (!rows.length) rows = kept; }
+                    else if (kept && kept.base === String(rows)) rows = kept.rows;
+                    // (from the bottom up, so a part inside another is folded before the one around it)
+                    rows.slice().sort(function (a, b) { return b - a; }).forEach(function (row) {
+                        if (typeof row !== 'number' || session.getFoldAt(row, session.getLine(row).length)) return;
                         var r = session.getFoldWidgetRange(row);
                         if (r) session.addFold('...', r);
                     });
                 } catch (e) {}
-                ready = true;
+                foldsReady[k] = true;
+                checkFolds();
             };
             session.once('changeMode', function () { setTimeout(restore, 0); });
-            setTimeout(function () { if (!ready) restore(); }, 2500);
-            var save = function () {
-                if (!ready) return;
+            setTimeout(restore, 2500);
+            var keep = function () {
+                if (!foldsReady[k]) return;
                 clearTimeout(t);
                 t = setTimeout(function () {
-                    try { var rows = session.getAllFolds().map(function (f) { return f.start.row; }); if (rows.length) localStorage.setItem(FK, JSON.stringify(rows)); else localStorage.removeItem(FK); } catch (e) {}
+                    if (!foldsReady[k]) return;
+                    if (FK) try { localStorage.setItem(FK, JSON.stringify({ base: String(savedRows(k)), rows: foldRows(session) })); } catch (e) {}
+                    checkFolds();
                 }, 500);
             };
-            session.on('changeFold', save);
-            session.on('change', save);
+            session.on('changeFold', keep);
+            session.on('change', keep);
         }
         loadAce().then(function (ace) {
             if (!edBox.isConnected) return;
@@ -2555,8 +2582,9 @@
                 toolbar.appendChild(btn('Spin-off', mine ? '' : 'go', function () { publish(p); }, 'fork'));
                 if (editable()) {
                     // ([2026-12-17] with no changes it still saves: a new thumbnail, of the program as it is now)
-                    var save = btn('Save', dirty ? 'go' : '', doSave, dirty ? 'save' : 'check');
-                    save.title = dirty ? 'Save your changes' : 'Saved. Save again for a new thumbnail of the program as it is now';
+                    var unkept = dirty || foldDirty;
+                    var save = btn('Save', unkept ? 'go' : '', doSave, unkept ? 'save' : 'check');
+                    save.title = unkept ? 'Save your changes' : 'Saved. Save again for a new thumbnail of the program as it is now';
                     toolbar.appendChild(save);
                 }
             }
@@ -2766,7 +2794,7 @@
             }
             if (!p) {
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'Error Guy checks your code as you type, and the program waits until he’s happy. To turn him off, put //ignore errors at the top of the code. Loops that run over 2.5 seconds get stopped; to allow them, put //forever loops at the top.' }));
-                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : EMBED[format] ? FMT[format] + ' games stay on their maker’s own GitHub Pages: export for the web, turn on Pages for the repository, press Link GitHub once, and put the site’s address in the program. It runs in a box of its own: it can’t see anything of Code Lab or your account. A moderator looks at each new address before other people can play it; until then only you can. Report a game that breaks the rules like any program.' : format === 'cs' ? 'C# in your browser (Mono and the Roslyn compiler). The first run downloads about 25 MB. It needs a static Main method (as in the starting code); it is an older C# than the newest, so very new features may not compile. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). There is no drawing or files yet.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : EMBED[format] ? FMT[format] + ' games stay on their maker’s own GitHub Pages: export for the web, turn on Pages for the repository, press Link GitHub once, and put the site’s address in the program. It runs in a box of its own: it can’t see anything of Code Lab or your account. A moderator looks at each new address before other people can play it; until then only you can. Report a game that breaks the rules like any program.' : format === 'cs' ? 'C# in your browser (Mono and the Roslyn compiler). The first run downloads about 25 MB. It needs a static Main method (as in the starting code); it is an older C# than the newest, so very new features may not compile. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). With import pygame it can draw too. There are no files.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));
@@ -2790,9 +2818,9 @@
         }
         function doSave() {
             if (bytes(files) > MAX) return toast('That program is too big: a program’s code can be up to 1 MB.', true);
-            var sent = JSON.parse(JSON.stringify(files)), had = dirty;
+            var sent = JSON.parse(JSON.stringify(files)), had = dirty || foldDirty, folds = foldsNow();
             R.shot().then(function (thumb) {
-                var body = { id: p.id, v: p.v, files: sent };
+                var body = { id: p.id, v: p.v, files: sent, folds: folds };
                 if (thumb) body.thumb = thumb;
                 if (format === 'pjs') body.canvas = canvas;
                 return S.call('/lab/save', body, 60000);
@@ -2800,6 +2828,7 @@
                 j.program.files = null;
                 saved = sent;
                 useProgram(j.program, true);
+                checkFolds();
                 toast(j.same ? 'No changes to save.' : had ? 'Saved.' : 'Saved a new thumbnail.');
                 assetNote(j);
             }, function (e) {
@@ -2873,6 +2902,7 @@
                     go2.disabled = true;
                     var body = { title: t.value, description: d.value, hidden: hid.checked, files: files };
                     if (of) body.id = of.id; else body.format = format;
+                    body.folds = foldsNow();
                     if (format === 'pjs') body.canvas = canvas;
                     R.shot().then(function (thumb) {
                         if (thumb) body.thumb = thumb;

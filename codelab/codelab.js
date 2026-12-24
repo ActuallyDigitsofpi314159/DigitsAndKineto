@@ -533,7 +533,14 @@
         if (p.thumb) pic.appendChild(el('img', { src: thumbUrl(p), alt: '', loading: 'lazy' }));
         else pic.textContent = FMT[p.format] || p.format;
         t.textContent = p.title;
-        m.textContent = 'by ' + shownName(p.author) + ' · ' + (FMT[p.format] || p.format) + ' · ' + p.votes + (p.votes === 1 ? ' vote' : ' votes');
+        m.textContent = 'by ' + byNames(p) + ' · ' + (FMT[p.format] || p.format) + ' · ' + p.votes + (p.votes === 1 ? ' vote' : ' votes');
+    }
+    // (everyone who made it: the owner, then the people who edit it with them)
+    function byNames(p) { return [p.author].concat(p.with || []).map(shownName).join(' & '); }
+    function byLinks(p) {
+        var kids = [nameLink(p.author)];
+        (p.with || []).forEach(function (x) { kids.push(document.createTextNode(' & '), nameLink(x)); });
+        return el('span', { 'class': 'cl-makers' }, kids);
     }
     var FORMAT_HELP = '*bold*  %italics%  _underline_  `code`  ```a block of code```  · links to Code Lab programs show as cards (other links aren’t allowed)';
 
@@ -551,7 +558,7 @@
             ])]),
             el('div', { 'class': 'body' }, [
                 el('a', { 'class': 't', href: href, onclick: open, text: p.title }),
-                el('div', { 'class': 'm' }, [nameLink(p.author), el('span', { 'class': 'v', title: p.votes + ' votes' }, [svg('up'), String(p.votes)])]),
+                el('div', { 'class': 'm' }, [byLinks(p), el('span', { 'class': 'v', title: p.votes + ' votes' }, [svg('up'), String(p.votes)])]),
                 p.tags ? tagRow(p.tags.slice(0, 4)) : null
             ])
         ]);
@@ -737,6 +744,8 @@
     // (for "Did you mean ...?": names JSHint knows by itself)
     var STANDARD = ['Math', 'Number', 'String', 'Array', 'Object', 'JSON', 'Date', 'parseInt', 'parseFloat', 'isNaN', 'Infinity', 'NaN', 'undefined', 'console', 'Boolean', 'RegExp', 'Error', 'Map', 'Set', 'Promise'];
     var BROWSER = ['document', 'window', 'alert', 'prompt', 'confirm', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'navigator', 'location', 'Image', 'Audio', 'performance', 'addEventListener', 'getComputedStyle', 'innerWidth', 'innerHeight'];
+    // (browser names a web page has that JSHint doesn't know: sound, mostly)
+    var PAGE_NAMES = ['AudioContext', 'webkitAudioContext', 'OfflineAudioContext', 'SpeechSynthesisUtterance', 'speechSynthesis'];
     // (JSHint's warnings that aren't mistakes in a program like these)
     var QUIET = ['W069', 'W083', 'W040', 'W089', 'W061', 'W079', 'W014', 'W082', 'W093', 'W086', 'W018', 'W004']; // ([2026-12-18] W004: a var again: harmless, and Khan Academy says nothing)
     function dist(a, b) {
@@ -782,7 +791,7 @@
         QUIET.forEach(function (c) { opts['-' + c] = true; });
         var predef = {};
         // ([2026-12-17] localStorage and sessionStorage: every program has its own, see program-store.js)
-        (names || []).concat(EVENT_NAMES[fmt] || [], ['localStorage', 'sessionStorage']).forEach(function (n) { predef[n] = true; });
+        (names || []).concat(EVENT_NAMES[fmt] || [], ['localStorage', 'sessionStorage'], fmt === 'html' ? PAGE_NAMES : []).forEach(function (n) { predef[n] = true; });
         try { window.JSHINT(code, opts, predef); } catch (e) { return []; }
         var data = window.JSHINT.data() || {};
         var mine = (data.globals || []).concat((data.functions || []).map(function (f) { return f.name; }));
@@ -1091,12 +1100,12 @@
 
     // ---- starting code ----
     var START = {
-        pjs: { js: 'var x = 200;\nvar speed = 3;\n\ndraw = function() {\n    background(255, 255, 255);\n    noStroke();\n    fill(44, 138, 255);\n    ellipse(x, 200, 80, 80);\n    x += speed;\n    if (x > 360 || x < 40) {\n        speed = -speed;\n    }\n    fill(253, 58, 64);\n    ellipse(mouseX, mouseY, 30, 30);\n};\n' },
+        pjs: { js: 'var x = 200;\nvar speed = 3;\n\ndraw = function() {\n  background(255, 255, 255);\n  noStroke();\n  fill(44, 138, 255);\n  ellipse(x, 200, 80, 80);\n  x += speed;\n  if (x > 360 || x < 40) {\n    speed = -speed;\n  }\n  fill(253, 58, 64);\n  ellipse(mouseX, mouseY, 30, 30);\n};\n' },
         p5: { js: 'function setup() {\n  createCanvas(windowWidth, windowHeight);\n}\n\nfunction windowResized() {\n  resizeCanvas(windowWidth, windowHeight);\n}\n\nfunction draw() {\n  background(240);\n  noStroke();\n  fill(44, 138, 255);\n  circle(mouseX, mouseY, 60);\n}\n' },
         html: {
-            html: '<!DOCTYPE html>\n<html>\n<head>\n    <meta charset="utf-8">\n    <title>My page</title>\n</head>\n<body>\n    <h1>Hello!</h1>\n    <button id="go">Click me</button>\n    <p id="out"></p>\n</body>\n</html>\n',
-            css: 'body {\n    font-family: sans-serif;\n    padding: 20px;\n}\n\nh1 {\n    color: #2c8aff;\n}\n',
-            js: 'var count = 0;\ndocument.getElementById("go").addEventListener("click", function () {\n    count++;\n    document.getElementById("out").textContent = "Clicked " + count + " times";\n});\n'
+            html: '<!DOCTYPE html>\n<html>\n<head>\n  <meta charset="utf-8">\n  <title>My page</title>\n</head>\n<body>\n  <h1>Hello!</h1>\n  <button id="go">Click me</button>\n  <p id="out"></p>\n</body>\n</html>\n',
+            css: 'body {\n  font-family: sans-serif;\n  padding: 20px;\n}\n\nh1 {\n  color: #2c8aff;\n}\n',
+            js: 'var count = 0;\ndocument.getElementById("go").addEventListener("click", function () {\n  count++;\n  document.getElementById("out").textContent = "Clicked " + count + " times";\n});\n'
         }
     };
     START.py = { py: '# Python in Code Lab. Press Restart to run it.\n# print() shows its text in the box above, and input() asks for an answer there.\n\nname = input("What is your name? ")\nprint("Hello,", name)\n\nfor i in range(1, 6):\n    print(i, "squared is", i * i)\n\ntotal = sum(i * i for i in range(1, 6))\nprint("Together:", total)\n' };
@@ -2153,7 +2162,9 @@
             frame: function () { fit(); },
             storeKey: function () { return p ? p.id : 'new-' + format; }
         });
+        var ran = ''; // (the code the program is running)
         function run() {
+            ran = JSON.stringify(files);
             if (!problems.length) guy.hide();
             keepDraft(true);
             R.run(files, format === 'pjs' ? canvas : null);
@@ -2183,7 +2194,9 @@
             check().then(function (list) {
                 if (list === null || list.length || !auto.checked) return;
                 if (format === 'py') return; // (Python runs when Restart is pressed: loading it takes a moment)
-                if (format === 'html' || !R.update(files)) run();
+                var now = JSON.stringify(files);
+                if (now === ran) return; // (undone, or typed back: nothing to restart)
+                if (format === 'html' || !R.update(files)) run(); else ran = now;
             });
         }
         // [2026-12-20] (kept while it is typed in, changed in the settings or run: so a program typed in, then run
@@ -2205,42 +2218,72 @@
             keepDraft();
             drawActions();
             clearTimeout(timer);
-            timer = setTimeout(afterEdit, 350);
+            // (with others here, their typing arrives in bursts: wait until everyone has paused)
+            timer = setTimeout(afterEdit, live && lastPeople.length > 1 ? 1500 : 350);
         }
-        // [2026-12-20] folded parts (//{ ... //} and { } blocks) stay folded after a reload: the first line of each one is kept, per file, in this browser
+        // [2026-12-20] folded parts (//{ ... //} and { } blocks) stay folded after a reload.
+        // [2026-12-24] Save and Publish keep them with the program too, so everyone who opens it sees them closed.
+        // In this browser, your own folding wins until the saved folds change.
+        var foldsReady = {}, foldDirty = false;
+        // the first line of every folded part, also of the ones inside another folded part
+        function foldRows(session) {
+            var rows = [];
+            (function walk(list, base) {
+                list.forEach(function (f) { rows.push(base + f.start.row); if (f.subFolds) walk(f.subFolds, base + f.start.row); });
+            })(session.getAllFolds(), 0);
+            return rows.sort(function (a, b) { return a - b; });
+        }
+        function savedRows(k) { return (p && p.folds && p.folds[k]) || []; }
+        function foldsNow() {
+            var out = {};
+            FILES[format].forEach(function (k) { var r = sessions[k] && foldsReady[k] ? foldRows(sessions[k]) : savedRows(k); if (r.length) out[k] = r; });
+            return out;
+        }
+        function checkFolds() {
+            var d = !!(p && editable() && FILES[format].some(function (k) { return foldsReady[k] && String(foldRows(sessions[k])) !== String(savedRows(k)); }));
+            if (d !== foldDirty) { foldDirty = d; drawActions(); }
+        }
         function keepFolds(session, k) {
-            if (!p || !p.id) return;
-            var FK = 'dk-codelab-folds:' + p.id + ':' + k, t = 0, ready = false;
+            var FK = p && p.id ? 'dk-codelab-folds:' + p.id + ':' + k : null, t = 0;
             // (the language's folding loads a moment after the session is made: put them back when it has, then keep saving)
             var restore = function () {
+                if (foldsReady[k]) return;
                 try {
-                    (JSON.parse(localStorage.getItem(FK)) || []).forEach(function (row) {
-                        if (typeof row !== 'number' || session.getFoldAt(row, 0)) return;
+                    var rows = savedRows(k), kept = FK && JSON.parse(localStorage.getItem(FK) || 'null');
+                    if (Array.isArray(kept)) { if (!rows.length) rows = kept; }
+                    else if (kept && kept.base === String(rows)) rows = kept.rows;
+                    // (from the bottom up, so a part inside another is folded before the one around it)
+                    rows.slice().sort(function (a, b) { return b - a; }).forEach(function (row) {
+                        if (typeof row !== 'number' || session.getFoldAt(row, session.getLine(row).length)) return;
                         var r = session.getFoldWidgetRange(row);
                         if (r) session.addFold('...', r);
                     });
                 } catch (e) {}
-                ready = true;
+                foldsReady[k] = true;
+                checkFolds();
             };
             session.once('changeMode', function () { setTimeout(restore, 0); });
-            setTimeout(function () { if (!ready) restore(); }, 2500);
-            var save = function () {
-                if (!ready) return;
+            setTimeout(restore, 2500);
+            var keep = function () {
+                if (!foldsReady[k]) return;
                 clearTimeout(t);
                 t = setTimeout(function () {
-                    try { var rows = session.getAllFolds().map(function (f) { return f.start.row; }); if (rows.length) localStorage.setItem(FK, JSON.stringify(rows)); else localStorage.removeItem(FK); } catch (e) {}
+                    if (!foldsReady[k]) return;
+                    if (FK) try { localStorage.setItem(FK, JSON.stringify({ base: String(savedRows(k)), rows: foldRows(session) })); } catch (e) {}
+                    checkFolds();
                 }, 500);
             };
-            session.on('changeFold', save);
-            session.on('change', save);
+            session.on('changeFold', keep);
+            session.on('change', keep);
         }
         loadAce().then(function (ace) {
             if (!edBox.isConnected) return;
-            editor = ace.edit(edBox, { theme: aceTheme(), fontSize: 14, tabSize: 4, useSoftTabs: true, showPrintMargin: false, wrap: wrapPref() });
+            editor = ace.edit(edBox, { theme: aceTheme(), fontSize: 14, tabSize: 2, useSoftTabs: true, showPrintMargin: false, wrap: wrapPref() });
             FILES[format].forEach(function (k) {
                 var mode = k === 'js' ? 'javascript' : k === 'py' ? 'python' : k;
                 sessions[k] = ace.createEditSession(files[k], 'ace/mode/' + mode);
                 sessions[k].setUseWorker(false); // (Error Guy checks it instead)
+                sessions[k].setTabSize(2); sessions[k].setUseSoftTabs(true);
                 sessions[k].setUseWrapMode(wrapPref());
                 sessions[k].setNewLineMode('unix'); // ([2026-12-17] the same text everywhere, for live editing)
                 sessions[k].on('change', function (d) { if (live) live.local(k, d); });
@@ -2395,13 +2438,15 @@
                 toolbar.appendChild(btn('Spin-off', mine ? '' : 'go', function () { publish(p); }, 'fork'));
                 if (editable()) {
                     // ([2026-12-17] with no changes it still saves: a new thumbnail, of the program as it is now)
-                    var save = btn('Save', dirty ? 'go' : '', doSave, dirty ? 'save' : 'check');
-                    save.title = dirty ? 'Save your changes' : 'Saved. Save again for a new thumbnail of the program as it is now';
+                    var unkept = dirty || foldDirty;
+                    var save = btn('Save', unkept ? 'go' : '', doSave, unkept ? 'save' : 'check');
+                    save.title = unkept ? 'Save your changes' : 'Saved. Save again for a new thumbnail of the program as it is now';
                     toolbar.appendChild(save);
                 }
             }
             var right = el('div', { 'class': 'cl-tools-r' });
-            if (p) right.appendChild(mine ? el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)])
+            var made = mine || !!(p && config.me && (p.editors || []).some(function (x) { return x.id === config.me.id; }));
+            if (p) right.appendChild(made ? el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)])
                 : el('button', { type: 'button', 'class': 'cl-votes' + (p.voted ? ' on' : ''), title: p.voted ? 'Take your vote back' : 'Vote for this program', 'aria-pressed': String(!!p.voted), onclick: doVote }, [svg('up'), String(p.votes)]));
             if (format !== 'pjs' && format !== 'py') right.appendChild(iconBtn('open', 'Open it in a full tab', fullTab));
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
@@ -2510,7 +2555,7 @@
             }
             if (!p) {
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'Error Guy checks your code as you type, and the program waits until he’s happy. To turn him off, put //ignore errors at the top of the code. Loops that run over 2.5 seconds get stopped; to allow them, put //forever loops at the top.' }));
-                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). There is no drawing or files yet.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). With import pygame it can draw too. There are no files.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));
@@ -2534,9 +2579,9 @@
         }
         function doSave() {
             if (bytes(files) > MAX) return toast('That program is too big: a program’s code can be up to 1 MB.', true);
-            var sent = JSON.parse(JSON.stringify(files)), had = dirty;
+            var sent = JSON.parse(JSON.stringify(files)), had = dirty || foldDirty, folds = foldsNow();
             R.shot().then(function (thumb) {
-                var body = { id: p.id, v: p.v, files: sent };
+                var body = { id: p.id, v: p.v, files: sent, folds: folds };
                 if (thumb) body.thumb = thumb;
                 if (format === 'pjs') body.canvas = canvas;
                 return S.call('/lab/save', body, 60000);
@@ -2544,6 +2589,7 @@
                 j.program.files = null;
                 saved = sent;
                 useProgram(j.program, true);
+                checkFolds();
                 toast(j.same ? 'No changes to save.' : had ? 'Saved.' : 'Saved a new thumbnail.');
                 assetNote(j);
             }, function (e) {
@@ -2616,6 +2662,7 @@
                     go2.disabled = true;
                     var body = { title: t.value, description: d.value, hidden: hid.checked, files: files };
                     if (of) body.id = of.id; else body.format = format;
+                    body.folds = foldsNow();
                     if (format === 'pjs') body.canvas = canvas;
                     R.shot().then(function (thumb) {
                         if (thumb) body.thumb = thumb;
@@ -2711,8 +2758,14 @@
     }
     function comments(box, p) {
         box.innerHTML = '';
-        var kind = 'tip', data = null, open = {}, order = 'top';
-        var KINDS = [['tip', 'Tips & Thanks'], ['q', 'Questions']];
+        var kind = 'all', data = null, open = {}, order = 'top';
+        var KINDS = [['all', 'All'], ['c', 'Comments'], ['u', 'Updates'], ['q', 'Questions'], ['tip', 'Tips & Thanks']];
+        var TAG = { c: 'comment', u: 'update', q: 'question', tip: 'tip / thanks' };
+        var EMPTY = { all: 'No comments yet.', c: 'No comments yet.', u: 'No updates yet.', q: 'No questions yet.', tip: 'No tips or thanks yet.' };
+        var ASK = { all: 'Write a comment', c: 'Write a comment', u: 'What’s new in this program?', q: 'Ask a question about this program', tip: 'Say thanks, or give a tip' };
+        var BATCH = 15, limit = BATCH, watcher = null;
+        function ofKind(k) { return data.comments.filter(function (c) { return k === 'all' || c.kind === k; }); }
+        function maker() { return !!(data.mine || (config.me && (p.editors || []).some(function (x) { return x.id === config.me.id; }))); }
         var tabs = el('div', { 'class': 'cl-tabs', role: 'tablist' });
         var list = el('div', { 'class': 'cl-cms' }), foot = el('div');
         // ([2026-12-18] Top (by votes, as it was) or Recent (newest first); pinned ones stay first)
@@ -2729,7 +2782,7 @@
         function load() {
             return S.call('/lab/comments?id=' + p.id).then(function (j) {
                 data = j;
-                if (want) { var t = j.comments.find(function (c) { return c.id === want[1]; }); if (t) { kind = t.kind; open[t.id] = true; } }
+                if (want) { var t = j.comments.find(function (c) { return c.id === want[1]; }); if (t) { kind = 'all'; open[t.id] = true; limit = data.comments.length; } }
                 draw();
                 if (want) {
                     var n = document.getElementById('c-' + want[1]);
@@ -2741,29 +2794,45 @@
         function draw() {
             tabs.innerHTML = '';
             KINDS.forEach(function (t) {
-                var n = data.comments.filter(function (c) { return c.kind === t[0]; }).length;
-                tabs.appendChild(el('button', { type: 'button', role: 'tab', 'aria-selected': String(kind === t[0]), 'class': 'cl-tab' + (kind === t[0] ? ' on' : ''), text: t[1] + ' (' + n + ')', onclick: function () { kind = t[0]; draw(); } }));
+                var n = ofKind(t[0]).length;
+                tabs.appendChild(el('button', { type: 'button', role: 'tab', 'aria-selected': String(kind === t[0]), 'class': 'cl-tab' + (kind === t[0] ? ' on' : ''), text: t[1] + ' (' + n + ')', onclick: function () { kind = t[0]; limit = BATCH; draw(); } }));
             });
             list.innerHTML = '';
-            var mine = data.comments.filter(function (c) { return c.kind === kind; });
+            var mine = ofKind(kind);
             if (order === 'recent') mine.sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at; });
             sorter.innerHTML = '';
             if (mine.length > 1) [['top', 'Top'], ['recent', 'Recent']].forEach(function (o) {
-                sorter.appendChild(el('button', { type: 'button', 'class': 'cl-sort' + (order === o[0] ? ' on' : ''), 'aria-pressed': String(order === o[0]), text: o[1], onclick: function () { order = o[0]; draw(); } }));
+                sorter.appendChild(el('button', { type: 'button', 'class': 'cl-sort' + (order === o[0] ? ' on' : ''), 'aria-pressed': String(order === o[0]), text: o[1], onclick: function () { order = o[0]; limit = BATCH; draw(); } }));
             });
-            if (!mine.length) list.appendChild(el('p', { 'class': 'cl-empty', text: kind === 'q' ? 'No questions yet.' : 'No tips or thanks yet.' }));
-            mine.forEach(function (c) { list.appendChild(comment(c, false)); });
-            if (window.DKNames) DKNames.find(list);
+            if (!mine.length) list.appendChild(el('p', { 'class': 'cl-empty', text: EMPTY[kind] }));
+            show(mine, 0);
             // at the top: a new one
             foot.innerHTML = '';
             if (data.locked) foot.appendChild(el('p', { 'class': 'cl-note', text: 'Comments are locked: no new ones.' }));
             else if (!signedIn()) foot.appendChild(el('p', { 'class': 'cl-note' }, ['Sign in to comment. ', btn('Sign in', 'small', function () { needSignIn(); })]));
-            else foot.appendChild(writeBox(kind === 'q' ? 'Ask a question about this program' : 'Say thanks, or give a tip', kind === 'q' ? 'Ask' : 'Post', function (text) {
-                return S.call('/lab/comment', { id: p.id, text: text, kind: kind }).then(load);
+            else if (kind === 'u' && !maker()) foot.appendChild(el('p', { 'class': 'cl-note', text: 'Only the people who made it post updates.' }));
+            else foot.appendChild(writeBox(ASK[kind], kind === 'q' ? 'Ask' : 'Post', function (text) {
+                return S.call('/lab/comment', { id: p.id, text: text, kind: kind === 'all' ? 'c' : kind }).then(load);
             }).box);
             if (data.mine) foot.appendChild(el('div', { 'class': 'cl-row', style: 'margin:10px 0' }, [btn(data.locked ? 'Unlock comments' : 'Lock comments', 'small', function () {
                 S.call('/lab/comments/lock', { id: p.id, lock: !data.locked }).then(load, function (e) { toast(errText(e), true); });
             })]));
+        }
+        // (a batch at a time: the next one as the end of the list scrolls into view)
+        function show(mine, from) {
+            if (watcher) { watcher.disconnect(); watcher = null; }
+            var to = Math.min(mine.length, Math.max(limit, from));
+            mine.slice(from, to).forEach(function (c) { list.appendChild(comment(c, false)); });
+            if (window.DKNames) DKNames.find(list);
+            if (to >= mine.length) return;
+            var more = el('div', { 'class': 'cl-cm-more' });
+            var next = function () { if (!more.isConnected) return; more.remove(); limit = to + BATCH; show(mine, to); };
+            more.appendChild(btn('Show more (' + (mine.length - to) + ')', 'small', next));
+            list.appendChild(more);
+            if (window.IntersectionObserver) {
+                watcher = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) next(); }, { rootMargin: '200px' });
+                watcher.observe(more);
+            }
         }
         function comment(c, isReply) {
             var own = !!c.mine;
@@ -2821,6 +2890,7 @@
                     el('div', { 'class': 'who' }, [
                         nameLink(c.author),
                         c.owner ? el('span', { 'class': 'cl-tag', text: 'creator' }) : null,
+                        !isReply && kind === 'all' && TAG[c.kind] ? el('span', { 'class': 'cl-tag', text: TAG[c.kind] }) : null,
                         c.pin ? el('span', { 'class': 'cl-tag', text: 'pinned' }) : null,
                         el('span', { 'class': 'when', text: ago(c.at) + (c.edited ? ' (edited)' : '') })
                     ]),

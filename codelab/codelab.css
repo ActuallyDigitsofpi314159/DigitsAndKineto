@@ -617,3 +617,7 @@ a.cl-doc:hover { border-color: var(--accent); }
 .cl-subprog > .cl-card { flex: 0 0 170px; width: 170px; max-width: 100%; }
 .cl-subside { flex: 1 1 120px; min-width: 0; }
 .cl-subside .cl-note { margin: 0 0 6px; }
+
+/* programs made together, and comment categories */
+.cl-card .m .cl-makers { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-cm-more { display: flex; justify-content: center; padding: 8px 0; }
