@@ -2822,13 +2822,13 @@
     }
     function comments(box, p) {
         box.innerHTML = '';
-        var kind = 'c', chosen = false, data = null, open = {}, order = 'top';
-        var KINDS = [['c', 'Comments'], ['q', 'Questions'], ['tip', 'Tips & Thanks']];
-        var EMPTY = { c: 'No comments yet.', q: 'No questions yet.', tip: 'No tips or thanks yet.' };
-        var ASK = { c: 'Write a comment', q: 'Ask a question about this program', tip: 'Say thanks, or give a tip' };
+        var kind = 'tip', data = null, open = {}, order = 'top';
+        var KINDS = [['tip', 'Tips & Thanks'], ['q', 'Questions']];
+        var EMPTY = { q: 'No questions yet.', tip: 'No tips or thanks yet.' };
+        var ASK = { q: 'Ask a question about this program', tip: 'Say thanks, or give a tip' };
         var BATCH = 15, limit = BATCH, watcher = null;
-        // (no Updates here: one written while there were shows with the comments)
-        function kindOf(c) { return c.kind === 'u' ? 'c' : c.kind; }
+        // (anything that isn't a question, such as one written while there were more tabs, is a tip or thanks)
+        function kindOf(c) { return c.kind === 'q' ? 'q' : 'tip'; }
         function ofKind(k) { return data.comments.filter(function (c) { return kindOf(c) === k; }); }
         var tabs = el('div', { 'class': 'cl-tabs', role: 'tablist' });
         var list = el('div', { 'class': 'cl-cms' }), foot = el('div');
@@ -2846,7 +2846,7 @@
         function load() {
             return S.call('/lab/comments?id=' + p.id).then(function (j) {
                 data = j;
-                if (want) { var t = j.comments.find(function (c) { return c.id === want[1]; }); if (t) { kind = kindOf(t); chosen = true; open[t.id] = true; limit = data.comments.length; } }
+                if (want) { var t = j.comments.find(function (c) { return c.id === want[1]; }); if (t) { kind = kindOf(t); open[t.id] = true; limit = data.comments.length; } }
                 draw();
                 if (want) {
                     var n = document.getElementById('c-' + want[1]);
@@ -2856,8 +2856,6 @@
             }, function (e) { list.textContent = errText(e); });
         }
         function draw() {
-            // (first time: the first of the three that has something)
-            if (!chosen) { chosen = true; var first = KINDS.filter(function (t) { return ofKind(t[0]).length; })[0]; if (first) kind = first[0]; }
             tabs.innerHTML = '';
             KINDS.forEach(function (t) {
                 var n = ofKind(t[0]).length;
@@ -2879,8 +2877,8 @@
             else foot.appendChild(writeBox(ASK[kind], kind === 'q' ? 'Ask' : 'Post', function (text) {
                 return S.call('/lab/comment', { id: p.id, text: text, kind: kind }).then(load);
             }).box);
-            if (data.mine) foot.appendChild(el('div', { 'class': 'cl-row', style: 'margin:10px 0' }, [btn(data.locked ? 'Unlock comments' : 'Lock comments', 'small', function () {
-                S.call('/lab/comments/lock', { id: p.id, lock: !data.locked }).then(load, function (e) { toast(errText(e), true); });
+            if (data.mine && data.locked) foot.appendChild(el('div', { 'class': 'cl-row', style: 'margin:10px 0' }, [btn('Unlock comments', 'small', function () {
+                S.call('/lab/comments/lock', { id: p.id, lock: false }).then(load, function (e) { toast(errText(e), true); });
             })]));
         }
         // (a batch at a time: the next one as the end of the list scrolls into view)
