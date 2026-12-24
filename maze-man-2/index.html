@@ -1113,7 +1113,7 @@ Larry.prototype.update = function (dt, w, P) {
   var mx = 0, my = 0;
   if (tx !== null) {
     var ddx = tx - this.x, ddy = ty - this.y, dd = Math.sqrt(ddx * ddx + ddy * ddy);
-    if (dd > 0.001) { var st = Math.min(this.speed * dt, dd); mx = ddx / dd * st; my = ddy / dd * st; }
+    if (dd > 0.001) { var st = Math.min(this.speed * (VR.on ? VR.slow : 1) * dt, dd); mx = ddx / dd * st; my = ddy / dd * st; }
   }
   var nx = this.x + mx, ny = this.y + my;
   var canX = !w.solid(nx, this.y), canY = !w.solid(this.x, ny);
@@ -1287,7 +1287,7 @@ function drawWhite(a, col) { if (a <= 0.002) return; scr(); ctx.fillStyle = col 
    INPUT
    ===================================================================== */
 var keys = {};
-var VR = { on: false, fwd: 0, str: 0 };   // set by vr.js while you're in the headset
+var VR = { on: false, fwd: 0, str: 0, slow: 0.65 };   // set by vr.js while you're in the headset
 var pointer = { x: -1, y: -1, inside: false, down: false };
 var locked = false, lockFailed = false, wantLock = false;
 var drag = { id: null, sx: 0, sy: 0, lx: 0, ly: 0, moved: false };
@@ -1405,7 +1405,7 @@ var world = null;
 var fadeBlack = 1;                     // screen fade from black (start of game / back to menu)
 function setScene(s) { scene = s; st = 0; }
 // [2026-12-08] playtime (in a maze, not paused), deaths and mazes entered, for the leaderboard's stats
-var mzPlay = window.DKScores && DKScores.playtime ? DKScores.playtime('maze', function () { return scene === 'game' && !game.paused; }) : null;
+var mzPlay = window.DKScores && DKScores.playtime ? DKScores.playtime('maze', function () { return !VR.on && scene === 'game' && !game.paused; }) : null;
 
 // Title screen world (same layout as KA)
 var titleWorld = worldFromText([
@@ -1533,7 +1533,7 @@ function pauseBtnHit(px, py) { var r = pauseBtnRect(); return isTouch && px > r.
 
 // data: the level as the leaderboard server made it (else it's made here, and doesn't count)
 function loadLevel(lv, data) {
-  if (mzPlay) mzPlay.count('mazes');
+  if (mzPlay && !VR.on) mzPlay.count('mazes');
   if (data) { world = worldFromServer(data); level = data.level; simRand = seededRand(data.seed); }
   else { level = lv; world = generateLevel(lv); simRand = Math.random; MZ.on = false; }
   P.x = world.spawn.x; P.y = world.spawn.y; P.a = world.spawn.a; P.pitch = 0; P.vx = P.vy = 0;
@@ -1625,7 +1625,7 @@ function gameTick(dt) {
   var ca = Math.cos(P.a), sa = Math.sin(P.a);
   var mx = ca * fwd - sa * str, my = sa * fwd + ca * str, ml = Math.sqrt(mx * mx + my * my);
   if (ml > 1) { mx /= ml; my /= ml; }
-  var spd = CFG.playerSpeed * (game.wake < 2.4 ? lerp(0.3, 1, sstep(1.0, 2.4, game.wake)) : 1);
+  var spd = CFG.playerSpeed * (VR.on ? VR.slow : 1) * (game.wake < 2.4 ? lerp(0.3, 1, sstep(1.0, 2.4, game.wake)) : 1);
   var k = 1 - Math.exp(-dt * 16);
   P.vx += (mx * spd - P.vx) * k; P.vy += (my * spd - P.vy) * k;
   var r = CFG.playerRadius, ox = P.x, oy = P.y;
@@ -1752,7 +1752,7 @@ function mzAsk(path, body, timeout) {
 }
 // a new game, asked for when Play is pressed (the intro takes long enough) or at a death (for Try Again)
 function mzPrefetch() {
-  if (!mzReady()) return;
+  if (VR.on || !mzReady()) return;
   var f = MZ.prefetch;
   if (f && (f.state === 'pending' || (f.state === 'ok' && T - f.at < 3600))) return;
   MZ.prefetch = mzAsk('/maze/start', {}, 6000);
@@ -1762,6 +1762,8 @@ function mzSettled() { var f = MZ.prefetch; return !f || f.state !== 'pending' |
 function mzTake() {
   var f = MZ.prefetch;
   MZ.prefetch = null; MZ.on = false; MZ.run = ''; MZ.token = ''; MZ.note = ''; MZ.counted = false;
+  MZ.vr = false;
+  if (VR.on) { mzVR(); return null; }
   if (!mzReady()) return null;
   if (!f || f.state !== 'ok') { MZ.note = "Offline: this game won't go on the leaderboard"; return null; }
   MZ.on = true; MZ.run = f.j.run; MZ.token = f.j.token;
@@ -1778,6 +1780,8 @@ function drawWait() {
   if (mzSettled() || T - mzAfterT > 6) { var f = mzAfter; mzAfter = null; if (f) f(); }
 }
 function mzStop(note) { MZ.on = false; MZ.note = note; }
+// [2026-12-24] a game played in VR (even partly) is just for fun: it never goes to the server
+function mzVR() { MZ.vr = true; MZ.wait = null; mzStop("VR games don't go on the leaderboard"); }
 // the exit: send this level's steps (gzipped where the browser can)
 function mzPack(bytes) {
   function b64(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
@@ -1985,12 +1989,12 @@ var btnRetry = new Button('Try Again', 190, 458, 220, 48);
 var btnMenuD = new Button('Main Menu', 190, 516, 220, 44, { secondary: true, size: 18 });
 function startDeath() {
   setScene('dead');
-  if (mzPlay) mzPlay.count('deaths');
+  if (mzPlay && !VR.on) mzPlay.count('deaths');
   MZ.counted = MZ.on;
   MZ.on = false;
   mzPrefetch();
-  death.reached = level; death.newBest = level > best;
-  if (level > best) { best = level; store.set('mazeman2_best', String(best)); if (mzSync) mzSync.changed(); }
+  death.reached = level; death.newBest = !MZ.vr && level > best;
+  if (death.newBest) { best = level; store.set('mazeman2_best', String(best)); if (mzSync) mzSync.changed(); }
   death.dust = []; death.unlocked = false;
 }
 var jumpCv = null;
@@ -2368,7 +2372,9 @@ if (window.MM2VR) MM2VR({
   world: function () { return world; }, level: function () { return level; },
   view: function () { return gameView(0); }, larrys: larrysDrawn,
   startIntro: startIntro, completeContinue: completeContinue, retry: retry, toMenu: toMenu,
-  pause: pauseGame, resume: resumeGame, key: onKey, releaseLock: releaseLock
+  pause: pauseGame, resume: resumeGame, key: onKey, releaseLock: releaseLock,
+  enter: function () { mzVR(); },
+  leave: function () { if (scene === 'dead') mzPrefetch(); }      // so Try Again on the flat screen counts
 });
 
 // test hooks (harmless in normal play)
