@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- [2026-12-21] CODE LAB: RUNNER FOR LUA, C++ AND C# PROGRAMS.
+     Like runner-py.html, this page is put in an <iframe sandbox="allow-scripts"> by codelab.js (an origin of its own:
+     no D&K key, no Code Lab storage, nothing of the website) and gets the program with a postMessage from Code Lab.
+     The three languages run on engines from jsDelivr, each pinned to one version, inside a Web Worker made here, so a program that
+     never ends only freezes the worker: Restart throws it away.
+       Lua   wasmoon 1.16.0 (the real Lua 5.4 in WebAssembly)
+       C++   @live-codes/clang-wasm 0.3.0 (Clang 22 and its libraries in WebAssembly: the whole standard library, about 30 MB)
+       C#    our own build of .NET 11 and Roslyn (C# 15 and the whole library, about 40 MB). Its source is in the cs-engine branch;
+             GitHub Actions builds it onto the cs-engine-out branch, and jsDelivr serves one commit of that
+     A sandboxed frame has no cache of its own, so Code Lab downloads the engine's files once (an ordinary page, so the browser's
+     cache works) and sends them here; a file that is missing is fetched from jsDelivr, the only address this page may connect to.
+     Programs print text; what they read (Console.ReadLine, cin, io.read) comes from the Input box. There are no files or network. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/gh/ActuallyDigitsofpi314159/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765/_framework/; worker-src blob:; connect-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>Code Lab text runner</title>
+<style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #14161f; color: #e8ebf5; }
+body { display: flex; flex-direction: column; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+#bar { flex: none; padding: 6px 12px; font: 12px/1.4 system-ui, sans-serif; color: #98a1bd; background: #0f1119; border-bottom: 1px solid #262a3a; display: flex; gap: 8px; align-items: center; }
+#dot { width: 8px; height: 8px; border-radius: 50%; background: #98a1bd; flex: none; }
+body.run #dot { background: #3fd94a; animation: pulse 1s infinite; }
+body.bad #dot { background: #fd3a40; }
+@keyframes pulse { 50% { opacity: .35; } }
+#inp { flex: none; background: #0f1119; border-bottom: 1px solid #262a3a; font: 12px/1.4 system-ui, sans-serif; color: #98a1bd; }
+#inp summary { cursor: pointer; padding: 5px 12px; }
+#inp textarea { display: block; box-sizing: border-box; width: 100%; height: 5.5em; resize: vertical; margin: 0; padding: 6px 12px; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #e8ebf5; background: #14161f; border: 0; border-top: 1px solid #262a3a; outline: none; }
+#out { flex: 1; margin: 0; padding: 10px 12px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.e { color: #ff8a8f; }
+.n { color: #98a1bd; font-family: system-ui, sans-serif; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="bar"><span id="dot"></span><span id="st">Starting&hellip;</span></div>
+<details id="inp"><summary id="inpsum">Input: what the program reads</summary><textarea id="inptext" spellcheck="false" aria-label="Input the program reads, one line for each question" placeholder="One line for each time the program asks (Console.ReadLine, cin, io.read)"></textarea></details>
+<pre id="out" aria-live="polite"></pre>
+<script>
+(function () {
+    'use strict';
+    var up = parent, nonce = '', started = false, worker = null, lang = '', eng = null, busy = false, workerReady = false, pending = null, ranYet = false, slow = 0;
+    var MAX_LINES = 200000, lines = 0, capped = false, tx = [];
+    var out = document.getElementById('out'), st = document.getElementById('st');
+    var NAMES = { lua: 'Lua', cpp: 'C++', cs: 'C#' };
+    var BASES = {
+        lua: /^https:\/\/cdn\.jsdelivr\.net\/npm\/wasmoon@1\.16\.0\/dist\//,
+        cpp: /^https:\/\/cdn\.jsdelivr\.net\/npm\/@live-codes\/clang-wasm@0\.3\.0\//,
+        cs: /^https:\/\/cdn\.jsdelivr\.net\/gh\/ActuallyDigitsofpi314159\/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765\/_framework\//
+    };
+    var ROOTS = { lua: 'https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/', cpp: 'https://cdn.jsdelivr.net/npm/@live-codes/clang-wasm@0.3.0/', cs: 'https://cdn.jsdelivr.net/gh/ActuallyDigitsofpi314159/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765/_framework/' };
+    function post(type, extra) { var m = extra || {}; m.type = type; m.nonce = nonce; try { up.postMessage(m, '*'); } catch (e) {} }
+    function status(t, cls) { st.textContent = t; document.body.className = cls || ''; }
+    // ---- [2026-12-20] ANSI escape codes: colours (the 16, the 256 and 24-bit ones), bold, dim, italic, underline and reverse,
+    // and clearing the screen (ESC[2J). Anything else of the kind (moving the cursor...) is left out. The style carries on from one line
+    // of output to the next until it is reset (ESC[0m), as in a terminal. Built as text nodes and styles: nothing becomes HTML. ----
+    var C16 = ['#2b2f3a', '#e5484d', '#3fd94a', '#f5d90a', '#4c8dff', '#c26bff', '#2bc4d8', '#d5d9e6'], C16B = ['#6b7390', '#ff6b70', '#7dff86', '#ffe94d', '#7aa9ff', '#dc9bff', '#6be6f5', '#ffffff'];
+    var sty = { fg: '', bg: '', b: 0, d: 0, i: 0, u: 0, r: 0 };
+    function c256(n) {
+        if (n < 8) return C16[n];
+        if (n < 16) return C16B[n - 8];
+        if (n < 232) { n -= 16; var f = function (x) { return x ? 55 + x * 40 : 0; }; return 'rgb(' + f(Math.floor(n / 36)) + ',' + f(Math.floor(n / 6) % 6) + ',' + f(n % 6) + ')'; }
+        var v = 8 + (n - 232) * 10;
+        return 'rgb(' + v + ',' + v + ',' + v + ')';
+    }
+    function sgr(list) {
+        var n = list.length ? list : [0];
+        for (var k = 0; k < n.length; k++) {
+            var c = n[k];
+            if (c === 0) sty = { fg: '', bg: '', b: 0, d: 0, i: 0, u: 0, r: 0 };
+            else if (c === 1) sty.b = 1; else if (c === 2) sty.d = 1; else if (c === 3) sty.i = 1; else if (c === 4) sty.u = 1; else if (c === 7) sty.r = 1;
+            else if (c === 22) { sty.b = 0; sty.d = 0; } else if (c === 23) sty.i = 0; else if (c === 24) sty.u = 0; else if (c === 27) sty.r = 0;
+            else if (c >= 30 && c <= 37) sty.fg = C16[c - 30]; else if (c >= 90 && c <= 97) sty.fg = C16B[c - 90];
+            else if (c >= 40 && c <= 47) sty.bg = C16[c - 40]; else if (c >= 100 && c <= 107) sty.bg = C16B[c - 100];
+            else if (c === 39) sty.fg = ''; else if (c === 49) sty.bg = '';
+            else if (c === 38 || c === 48) {
+                var col = '';
+                if (n[k + 1] === 5 && n[k + 2] >= 0 && n[k + 2] <= 255) { col = c256(n[k + 2]); k += 2; }
+                else if (n[k + 1] === 2) { var r = n[k + 2], g = n[k + 3], b = n[k + 4]; if ([r, g, b].every(function (x) { return x >= 0 && x <= 255; })) col = 'rgb(' + r + ',' + g + ',' + b + ')'; k += 4; }
+                if (c === 38) sty.fg = col; else sty.bg = col;
+            }
+        }
+    }
+    function plain(t) { return String(t).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b[^\[]?/g, '').replace(/\r/g, ''); }
+    // the text with its codes: spans in the line's box (true if the screen was cleared)
+    function ansiInto(box, text) {
+        var re = /\x1b\[([0-9;?]*)([A-Za-z])/g, last = 0, m, cleared = false;
+        function piece(t) {
+            t = String(t).replace(/\x1b[^\[]?/g, '').replace(/\r/g, '');
+            if (!t) return;
+            if (!(sty.fg || sty.bg || sty.b || sty.d || sty.i || sty.u || sty.r)) { box.appendChild(document.createTextNode(t)); return; }
+            var sp = document.createElement('span'), fg = sty.fg, bg = sty.bg;
+            if (sty.r) { var x = fg || '#e8ebf5'; fg = bg || '#14161f'; bg = x; }
+            if (fg) sp.style.color = fg;
+            if (bg) sp.style.backgroundColor = bg;
+            if (sty.b) sp.style.fontWeight = '700';
+            if (sty.d) sp.style.opacity = '.6';
+            if (sty.i) sp.style.fontStyle = 'italic';
+            if (sty.u) sp.style.textDecoration = 'underline';
+            sp.textContent = t;
+            box.appendChild(sp);
+        }
+        while ((m = re.exec(text))) {
+            piece(text.slice(last, m.index));
+            last = re.lastIndex;
+            if (m[2] === 'm') sgr(m[1].split(';').map(function (x) { return x === '' ? 0 : parseInt(x, 10) || 0; }));
+            else if (m[2] === 'J' && /^[23]$/.test(m[1])) cleared = true;
+        }
+        piece(text.slice(last));
+        return cleared;
+    }
+    function add(text, cls) {
+        if (lines >= MAX_LINES) {
+            if (!capped) { capped = true; var n = document.createElement('div'); n.className = 'n'; n.textContent = 'That is a lot of output, so the rest is not shown.'; out.appendChild(n); }
+            return;
+        }
+        var d = document.createElement('div');
+        if (cls) d.className = cls;
+        if (cls) d.textContent = plain(text);
+        else if (ansiInto(d, text)) { out.textContent = ''; lines = 0; tx.length = 0; }   // (the screen was cleared)
+        var shown = d.textContent;
+        if (!shown && /\x1b\[[23]J/.test(text)) return;
+        lines++;
+        if (tx.length < 40) tx.push({ t: shown, e: cls === 'e' });
+        out.appendChild(d);
+        out.scrollTop = out.scrollHeight;
+    }
+
+
+    // ---- the worker: one per run page; it keeps its engine for the next Restart unless the program is stuck ----
+    function workerMain() {
+        var map = new Map(), fetch0 = self.fetch, lang = '', texts = {}, ready = null, factory = null, compiler = null, curOut = 0, curErr = 0;
+        var CAP = 20000000, sent = 0;
+        self.fetch = function (u, o) {
+            var k = String(u && u.url ? u.url : u).split('#')[0].split('?')[0], b = map.get(k);
+            if (b) return Promise.resolve(new Response(b.slice(0), { status: 200, headers: { 'content-type': /\.wasm$/.test(k) ? 'application/wasm' : 'application/octet-stream' } }));
+            return fetch0.call(self, u, o);
+        };
+        function say(t) { postMessage({ t: 'status', x: t }); }
+        function write(s, err) {
+            s = String(s);
+            sent += s.length;
+            if (sent > CAP) { if (sent - s.length <= CAP) postMessage({ t: 'out', x: '\n(That is a lot of output, so it was stopped.)\n', e: 1 }); throw new Error('__dkcap'); }
+            postMessage({ t: 'out', x: s, e: err ? 1 : 0 });
+        }
+        function text(url) { var b = map.get(url); return b ? new TextDecoder().decode(b) : fetch0.call(self, url).then(function (r) { return r.text(); }); }
+        function indirect(code) { (0, eval)(code); }
+        function lines(s) { return String(s || '').replace(/\r/g, '').split('\n'); }
+
+        // ---- Lua ----
+        function initLua(R) {
+            return Promise.resolve(text(R + 'index.js')).then(function (t) {
+                indirect(t);
+                factory = new self.wasmoon.LuaFactory(R + 'glue.wasm');
+            });
+        }
+        var PRELUDE = [
+            'local w, r = __dkw, __dkr',
+            'print = function(...) local n = select("#", ...) local t = {} for i = 1, n do t[i] = tostring((select(i, ...))) end w(table.concat(t, "\\t") .. "\\n") end',
+            'io.write = function(...) for i = 1, select("#", ...) do w(tostring((select(i, ...)))) end return io.stdout end',
+            'io.stdout = { write = function(self, ...) return io.write(...) end, flush = function() end, close = function() end, setvbuf = function() end }',
+            'io.stderr = { write = function(self, ...) for i = 1, select("#", ...) do __dke(tostring((select(i, ...)))) end return self end, flush = function() end, close = function() end }',
+            'io.read = function(f) return r(f == nil and "l" or f) end',
+            'io.lines = function() return function() return r("l") end end',
+            'io.open, io.popen, io.tmpfile, os.execute, os.remove, os.rename, os.tmpname, os.getenv, loadfile, dofile = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil',
+            'io.input, io.output = function() return io.stdout end, function() return io.stdout end'
+        ].join('\n');
+        function runLua(code, input) {
+            var rest = String(input || '').replace(/\r/g, '');
+            function read(f) {
+                f = String(f).replace(/^\*/, '');
+                if (/^\d+$/.test(f)) { var n = +f, s = rest.slice(0, n); rest = rest.slice(n); return n && !s ? null : s; }
+                if (f === 'a') { var all = rest; rest = ''; return all; }
+                if (f === 'n') { var m = /^\s*([-+]?(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+))/.exec(rest); if (!m) { rest = ''; return null; } rest = rest.slice(m[0].length); return Number(m[1]); }
+                if (!rest) return null;
+                var i = rest.indexOf('\n'), line;
+                if (i < 0) { line = rest; rest = ''; } else { line = rest.slice(0, i + (f === 'L' ? 1 : 0)); rest = rest.slice(i + 1); }
+                return line;
+            }
+            return factory.createEngine().then(function (lua) {
+                lua.global.set('__dkw', function (s) { write(s, false); });
+                lua.global.set('__dke', function (s) { write(s, true); });
+                lua.global.set('__dkr', read);
+                return lua.doString(PRELUDE).then(function () { return lua.doString(code); }).then(function () { try { lua.global.close(); } catch (e) {} return { ok: 1 }; }, function (e) {
+                    try { lua.global.close(); } catch (x) {}
+                    throw e;
+                });
+            });
+        }
+        function luaFail(e) {
+            var msg = String(e && e.message || e), m = /^\[string "[^\n]*?"\]:(\d+): ?([\s\S]*)$/.exec(msg);
+            return m ? { line: +m[1], message: m[2].split('\nstack traceback')[0].trim() } : { line: 0, message: msg.split('\n')[0] };
+        }
+
+        // ---- C++ ----
+        function initCpp(R) {
+            return Promise.resolve(text(R + 'dist/clang-wasm.global.js')).then(function (t) {
+                indirect(t);
+                return self.clangWasm.createCompiler('cpp', { baseUrl: R + 'assets/', std: 'gnu++20', onProgress: function (v) { say('Downloading the C++ compiler\u2026 ' + Math.round(v * 100) + '%'); } });
+            }).then(function (c) { compiler = c; });
+        }
+        function runCpp(code, input) {
+            say('Compiling\u2026');
+            return compiler.run(code, String(input || '').replace(/\r/g, '') + (input ? '\n' : '')).then(function (r) {
+                if (r.errors && r.errors.length) {
+                    var first = null;
+                    r.errors.forEach(function (l) { var m = /^main\.cpp:(\d+):(\d+): (?:fatal )?error: (.*)$/.exec(l); if (m && !first) first = { line: +m[1], message: m[3] }; });
+                    r.errors.forEach(function (l) { if (!/^Error: process exited/.test(l)) write(l + '\n', true); });
+                    throw { dk: first || { line: 0, message: String(r.errors[0]).replace(/^Error: /, '') }, shown: 1 };
+                }
+                write(r.output || '', false);
+                return { exit: r.exitCode };
+            });
+        }
+
+        // ---- C# ----  (the engine is DkEngine in the cs-engine branch: it compiles, runs and answers in JSON)
+        var cs = null;
+        function initCs(R) {
+            self.dkCsWrite = function (s, err) { write(s, err); };
+            // (.NET won't start without crypto.subtle, which a worker inside this origin-less frame doesn't get; only its presence is checked)
+            try { if (!self.crypto.subtle) Object.defineProperty(self.crypto, 'subtle', { configurable: true, value: {} }); } catch (e) {}
+            return import(R + 'dotnet.js').then(function (m) { return m.dotnet.create(); }).then(function (rt) {
+                var config = rt.getConfig(), res = config.resources;
+                return rt.getAssemblyExports(config.mainAssemblyName).then(function (x) {
+                    // (the library files that run the program are also what it is compiled against)
+                    return Promise.all(res.coreAssembly.concat(res.assembly).map(function (a) {
+                        return fetch(new URL(a.resolvedUrl || a.name, R).href).then(function (r) { if (!r.ok) throw new Error(a.name + ' is missing'); return r.arrayBuffer(); });
+                    })).then(function (all) {
+                        all.forEach(function (b) { x.DkEngine.AddReference(new Uint8Array(b)); });
+                        cs = x.DkEngine;
+                    });
+                });
+            });
+        }
+        function runCs(code, input) {
+            say('Compiling\u2026');
+            return cs.Run(code, String(input || '').replace(/\r/g, '')).then(function (json) {
+                if (sent > CAP) throw new Error('__dkcap');
+                var r = JSON.parse(json);
+                if (r.errors) {
+                    r.errors.forEach(function (x) { write((x.line ? 'Line ' + x.line + ': ' : '') + x.message + '\n', true); });
+                    throw { dk: r.errors[0] || { line: 0, message: 'Something is wrong with the code.' }, shown: 1 };
+                }
+                if (r.crash) throw { dk: { line: 0, message: 'The program stopped: ' + r.crash } };
+                return {};
+            });
+        }
+
+        onmessage = function (e) {
+            var d = e.data;
+            if (d.t === 'init') {
+                lang = d.lang;
+                d.files.forEach(function (f) { map.set(f.u, f.b); });
+                say(lang === 'lua' ? 'Starting Lua\u2026' : lang === 'cpp' ? 'Starting the C++ compiler\u2026' : 'Starting C#\u2026');
+                ready = (lang === 'lua' ? initLua : lang === 'cpp' ? initCpp : initCs)(d.root).then(function () { postMessage({ t: 'ready' }); }, function (x) { postMessage({ t: 'fail', x: String(x && x.message || x), init: 1 }); });
+                return;
+            }
+            if (d.t === 'run') {
+                sent = 0;
+                Promise.resolve(ready).then(function () {
+                    say('Running\u2026');
+                    return (lang === 'lua' ? runLua : lang === 'cpp' ? runCpp : runCs)(d.code, d.input);
+                }).then(function (r) { postMessage({ t: 'done', exit: r && r.exit }); }, function (x) {
+                    if (x && x.message === '__dkcap') { postMessage({ t: 'done', capped: 1 }); return; }
+                    var f = x && x.dk ? x.dk : lang === 'lua' ? luaFail(x) : { line: 0, message: String(x && x.message || x).split('\n')[0] };
+                    postMessage({ t: 'fail', x: f.message, line: f.line, shown: x && x.shown ? 1 : 0 });
+                });
+            }
+        };
+    }
+    var workerUrl = null;
+    function makeWorker() {
+        if (!workerUrl) workerUrl = URL.createObjectURL(new Blob(['(' + workerMain.toString() + ')()'], { type: 'text/javascript' }));
+        var w;
+        try { w = new Worker(workerUrl); } catch (e) { return null; }
+        w.onmessage = function (e) {
+            if (w !== worker) return;
+            var d = e.data;
+            if (d.t === 'out') add(d.x, d.e ? 'e' : '');
+            else if (d.t === 'status') status(d.x, 'run');
+            else if (d.t === 'ready') { workerReady = true; clearTimeout(slow); if (pending) { var p = pending; pending = null; go(p.code, p.input); } }
+            else if (d.t === 'fail') { clearTimeout(slow); busy = false; if (d.init) { workerReady = false; status(NAMES[lang] + ' could not start here.', 'bad'); add('Could not start ' + NAMES[lang] + ': ' + d.x + ' (check your internet and press Restart).', 'e'); post('error', { message: NAMES[lang] + ' could not start.', line: 0, file: 'js', runtime: true }); } else fail(d.x, d.line, d.shown); }
+            else if (d.t === 'done') {
+                busy = false;
+                flushPartial();
+                if (d.capped) status('Stopped: too much output. Fix it and press Restart.', 'bad');
+                else status('Finished' + (d.exit ? ' (exit code ' + d.exit + ')' : '') + '. Press Restart to run it again.', '');
+            }
+        };
+        w.onerror = function (e) { if (w === worker) { busy = false; fail(String(e && e.message || 'The program stopped.'), 0); } };
+        return w;
+    }
+    // (a line is added as it is finished; the last one, with no newline, when the program ends)
+    var partial = '';
+    var addRaw = add;
+    function addLine(s, cls) { addRaw(s, cls); }
+    add = function (text, cls) {
+        if (cls === 'e') { flushPartial(); String(text).replace(/\n$/, '').split('\n').forEach(function (l) { addLine(l, 'e'); }); return; }
+        partial += text;
+        var i = partial.lastIndexOf('\n');
+        if (i < 0) return;
+        partial.slice(0, i).split('\n').forEach(function (l) { addLine(l, ''); });
+        partial = partial.slice(i + 1);
+    };
+    function flushPartial() { if (partial) { addLine(partial, ''); partial = ''; } }
+    function fail(msg, line, shown) {
+        flushPartial();
+        if (!shown) add((line ? 'Line ' + line + ': ' : '') + msg, 'e');
+        status('Stopped by a mistake. Fix it and press Restart.', 'bad');
+        post('error', { message: msg, line: line || 0, file: 'js', runtime: true });
+    }
+    function files() {
+        var list = [];
+        if (!eng) return list;
+        for (var i = 0; i < eng.urls.length; i++) list.push({ u: eng.urls[i], b: eng.bufs[i] });
+        return list;
+    }
+    function spawn() {
+        var w = makeWorker();
+        if (!w) return null;
+        worker = w;
+        workerReady = false;
+        w.postMessage({ t: 'init', lang: lang, root: ROOTS[lang], files: files() });
+        return w;
+    }
+    var lastCode = '';
+    function go(code, input) {
+        busy = true;
+        lastCode = code;
+        worker.postMessage({ t: 'run', code: code, input: input });
+    }
+    function start(code) {
+        status('Starting ' + NAMES[lang] + '\u2026', 'run');
+        var input = document.getElementById('inptext').value;
+        if (worker && workerReady && !busy) { go(code, input); return; }
+        if (worker) { var old = worker; worker = null; old.terminate(); }   // (stuck, or not started: a new one)
+        if (!spawn()) { status(NAMES[lang] + ' could not start here.', 'bad'); post('error', { message: NAMES[lang] + ' could not start in this browser.', line: 0, file: 'js', runtime: true }); return; }
+        pending = { code: code, input: input };
+        clearTimeout(slow);
+        if (!ranYet) slow = setTimeout(function () { status('Downloading ' + NAMES[lang] + ' (about ' + (lang === 'lua' ? '1' : lang === 'cpp' ? '30' : '40') + ' MB the first time)\u2026', 'run'); }, 2500);
+        ranYet = true;
+    }
+
+    // the thumbnail: what it printed, as a small picture (250 x 250, a JPEG)
+    var COLORS = { lua: ['#3b6cf2', '#ffffff'], cpp: ['#5c8dd6', '#ffffff'], cs: ['#8a5ad6', '#ffffff'] };
+    function shotUrl() {
+        if (!tx.length) return '';
+        try {
+            var c = document.createElement('canvas'), g, k = COLORS[lang] || ['#3fd94a', '#0b2a0e'];
+            c.width = c.height = 250;
+            g = c.getContext('2d');
+            g.fillStyle = '#14161f'; g.fillRect(0, 0, 250, 250);
+            g.fillStyle = k[0]; g.fillRect(0, 0, 250, 22);
+            g.fillStyle = k[1]; g.font = 'bold 13px sans-serif'; g.fillText(NAMES[lang] || '', 8, 15);
+            g.font = '14px monospace';
+            for (var i = 0; i < tx.length && i < 14; i++) {
+                g.fillStyle = tx[i].e ? '#ff8a8f' : '#e8ebf5';
+                var t = tx[i].t.replace(/\t/g, '  ');
+                g.fillText(t.length > 28 ? t.slice(0, 27) + '\u2026' : t, 8, 42 + i * 15.5);
+            }
+            var q = 0.8, u = c.toDataURL('image/jpeg', q);
+            while (u.length > 78000 && q > 0.2) { q -= 0.15; u = c.toDataURL('image/jpeg', q); }
+            return u;
+        } catch (e) { return ''; }
+    }
+    function engineOk(d) {
+        var e = d.eng;
+        return e && Array.isArray(e.urls) && Array.isArray(e.bufs) && e.urls.length === e.bufs.length && e.urls.length < 200 &&
+            e.urls.every(function (u) { return typeof u === 'string' && BASES[lang].test(u); }) && e.bufs.every(function (b) { return b instanceof ArrayBuffer; }) ? e : null;
+    }
+    function reset() {
+        out.textContent = ''; lines = 0; capped = false; tx.length = 0; partial = '';
+        sty = { fg: '', bg: '', b: 0, d: 0, i: 0, u: 0, r: 0 };
+    }
+    window.addEventListener('message', function (e) {
+        if (e.source !== up) return;
+        var d = e.data;
+        if (!d || typeof d !== 'object') return;
+        if (d.type === 'shot') { if (started && d.nonce === nonce) post('shot', { url: shotUrl() }); return; }
+        if (d.type === 'update') { if (started && d.nonce === nonce) post('live', { result: 'swapped' }); return; } // (no live changes: Restart runs it again)
+        // Restart: the same page again, with a new nonce (the old program is stopped, the screen cleared)
+        if (d.type === 'rerun' && started && typeof d.nonce === 'string' && d.files) {
+            nonce = d.nonce;
+            clearTimeout(slow);
+            reset();
+            start(String(d.files[lang] || ''));
+            return;
+        }
+        if (d.type !== 'run' || started || typeof d.nonce !== 'string' || !d.files || !NAMES[d.format]) return;
+        started = true;
+        nonce = d.nonce;
+        lang = d.format;
+        eng = engineOk(d);
+        document.getElementById('inpsum').textContent = 'Input: what the program reads (' + (lang === 'cs' ? 'Console.ReadLine' : lang === 'cpp' ? 'cin' : 'io.read') + ')';
+        start(String(d.files[lang] || ''));
+    });
+    up.postMessage({ type: 'ready' }, '*');
+})();
+</script>
+</body>
+</html>

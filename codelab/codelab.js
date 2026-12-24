@@ -18,9 +18,13 @@
     var root = document.getElementById('cl');
     var page = document.querySelector('.cl-page');
     var ACE = 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/';
-    var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python' };
-    var FILES = { pjs: ['js'], p5: ['js'], html: ['html', 'css', 'js'], py: ['py'] };
-    var FILE_NAMES = { html: 'index.html', css: 'style.css', js: 'script.js', py: 'main.py' };
+    var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python', lua: 'Lua', cs: 'C#' };
+    // the languages that print text and take no live edits: one file, a Restart to run it
+    var SINGLE = { py: 1, lua: 1, cs: 1 };
+    // (Lua and C# run in runner-text.html)
+    var TEXTRUN = { lua: 1, cs: 1 };
+    var FILES = { pjs: ['js'], p5: ['js'], html: ['html', 'css', 'js'], py: ['py'], lua: ['lua'], cs: ['cs'] };
+    var FILE_NAMES = { html: 'index.html', css: 'style.css', js: 'script.js', py: 'main.py', lua: 'main.lua', cs: 'Program.cs' };
     var MAX = 1024 * 1024;
     var config = { reasons: {}, titleMax: 80, descMax: 2000, commentMax: 1000 };
     var leave = null; // (the open program: what to do before leaving it)
@@ -566,7 +570,7 @@
     // [2026-12-21] a program's #tags (from its description): each one opens the programs that have it
     function tagRow(tags) { return el('div', { 'class': 'cl-hashes' }, tags.map(function (t) { return link('?tag=' + encodeURIComponent(t), '#' + t, 'cl-hash'); })); }
     // the languages to show in the lists, as chosen before ('' = all of them)
-    var LANGS = ['pjs', 'p5', 'html', 'py'];
+    var LANGS = ['pjs', 'p5', 'html', 'py', 'lua', 'cs'];
     function langsKept() { try { return cleanLangs(localStorage.getItem('dkcl-langs') || ''); } catch (e) { return ''; } }
     function cleanLangs(s) { var on = String(s).split(',').filter(function (f) { return LANGS.indexOf(f) >= 0; }); return on.length && on.length < LANGS.length ? on.join(',') : ''; }
     // a list of programs: path gives the address for a page. [2026-12-17] The next page loads by
@@ -613,7 +617,9 @@
         ['pjs', 'ProcessingJS', 'Drawing and animation, as on Khan Academy: draw = function() { ... }'],
         ['p5', 'p5.js', 'The Processing Foundation’s JavaScript library: setup() and draw()'],
         ['html', 'HTML', 'A web page: HTML, CSS and JavaScript'],
-        ['py', 'Python', 'Basic Python: print, input(), loops and functions, run in your browser']
+        ['py', 'Python', 'Basic Python: print, input(), loops and functions, run in your browser'],
+        ['lua', 'Lua', 'The small scripting language games use: print, tables and functions (Lua 5.4)'],
+        ['cs', 'C#', 'Console programs: Console.WriteLine, LINQ, classes. C# 15. Loads about 40 MB the first time']
     ];
     function newProgram() {
         dialog('New program', function (box, close) {
@@ -854,7 +860,7 @@
         return out.sort(function (a, b) { return a.line - b.line; });
     }
     function lint(files, fmt) {
-        if (fmt === 'py') return Promise.resolve([]); // (Python's own mistakes show when it runs)
+        if (SINGLE[fmt]) return Promise.resolve([]); // (Python's, Lua's and C#'s own mistakes show when they run)
         return loadHint().then(function () {
             var out = fmt === 'html' ? lintHtml(files.html || '').concat(lintCss(files.css || ''), lintJs(files.js || '', 'html', 'js', /<script[^>]*\ssrc\s*=/i.test(files.html || ''))) : lintJs(files.js || '', fmt, 'js');
             return out.slice(0, 100);
@@ -926,7 +932,34 @@
         }).catch(function (e) { pgFile = null; throw e; });
         return pgFile.then(function (w) { return { base: base.base, names: base.names.concat(w.name), bufs: base.bufs.concat(w.buf) }; }, function () { return base; });
     }
+    // [2026-12-21] Lua and C#: runner-text.html, and the engine's files (fetched here, so the browser's cache works, and kept for every run).
+    // Each is pinned to one version on jsDelivr; runner-text.html only takes files from these addresses.
+    var ENG = {
+        lua: { root: 'https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/', files: ['index.js', 'glue.wasm'] },
+        cs: { root: 'https://cdn.jsdelivr.net/gh/ActuallyDigitsofpi314159/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765/_framework/', files: ['dotnet.js', 'dotnet.runtime.js', 'dotnet.native.js', 'dotnet.native.wasm', 'icudt_EFIGS.dat'] }
+    };
+    var engKept = {}, runnerText = null;
+    function engineFiles(lang) {
+        if (!engKept[lang]) {
+            var e = ENG[lang], names = Promise.resolve(e.files);
+            // (C#: the list of its library files is inside its dotnet.js)
+            if (lang === 'cs') names = fetch(e.root + 'dotnet.js').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
+                return e.files.concat((t.match(/"name": ?"[^"\/]+\.dll"/g) || []).map(function (x) { return x.split('"')[3]; }));
+            });
+            engKept[lang] = names.then(function (list) {
+                return Promise.all(list.map(function (n) { return fetch(e.root + n).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }); })).then(function (bufs) {
+                    return { urls: list.map(function (n) { return e.root + n; }), bufs: bufs };
+                });
+            }).catch(function (x) { engKept[lang] = null; throw x; });
+        }
+        return engKept[lang];
+    }
     function getRunner(fmt) {
+        if (TEXTRUN[fmt]) {
+            engineFiles(fmt).catch(function () {});   // (start fetching the engine now)
+            if (!runnerText) runnerText = fetch(CL + 'runner-text.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).catch(function () { runnerText = null; throw { error: 'The ' + FMT[fmt] + ' runner couldn’t load (offline?).' }; });
+            return runnerText;
+        }
         if (fmt === 'py') {
             pyodideFiles().catch(function () {});   // (start fetching Python's files now)
             if (!runnerPy) runnerPy = fetch(CL + 'runner-py.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).catch(function () { runnerPy = null; throw { error: 'The Python runner couldn’t load (offline?).' }; });
@@ -1014,12 +1047,14 @@
             if (!d || typeof d !== 'object') return;
             if (d.type === 'ready' && !frame.sent) {
                 frame.sent = true;
-                var go = function (py) {
+                var go = function (py, eng) {
                     if (!frame || !frame.contentWindow) return;
-                    frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: format, files: frame.files, canvas: frame.canvas, allow: frame.okAssets || [], store: on.storeKey ? storeGet(on.storeKey()) : {}, py: py || null }, '*');
+                    frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: format, files: frame.files, canvas: frame.canvas, allow: frame.okAssets || [], store: on.storeKey ? storeGet(on.storeKey()) : {}, py: py || null, eng: eng || null }, '*');
                 };
                 // Python: Pyodide's files come from here, kept in memory, so a run doesn't download them again (the sandboxed frame has no cache of its own)
-                if (format === 'py') pyodideFiles().then(function (f) { return frame && frame.pg ? pygameFiles(f) : f; }).then(go, function () { go(null); }); else go(null);
+                if (format === 'py') pyodideFiles().then(function (f) { return frame && frame.pg ? pygameFiles(f) : f; }).then(go, function () { go(null); });
+                else if (TEXTRUN[format]) engineFiles(format).then(function (f) { go(null, f); }, function () { go(null, null); });
+                else go(null);
                 return;
             }
             if (d.nonce !== nonce) return;
@@ -1042,7 +1077,7 @@
             run: function (files, canvas) {
                 storeFlush();
                 // [2026-12-20] Python: Restart goes to the same page (Python stays loaded there, a spare is ready), not a new one
-                if (format === 'py' && frame && frame.sent && frame.contentWindow && frame.isConnected && !frame.pg && !usesPygame(files)) {
+                if ((TEXTRUN[format] || format === 'py') && frame && frame.sent && frame.contentWindow && frame.isConnected && !frame.pg && !usesPygame(files)) {
                     consoleBox.innerHTML = '';
                     lines = 0;
                     nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -1109,6 +1144,8 @@
         }
     };
     START.py = { py: '# Python in Code Lab. Press Restart to run it.\n# print() shows its text in the box above, and input() asks for an answer there.\n\nname = input("What is your name? ")\nprint("Hello,", name)\n\nfor i in range(1, 6):\n    print(i, "squared is", i * i)\n\ntotal = sum(i * i for i in range(1, 6))\nprint("Together:", total)\n' };
+    START.lua = { lua: '-- Lua in Code Lab. Press Restart to run it.\n-- print() shows its text in the box above. io.read() reads the Input box.\n\nlocal name = "world"\nprint("Hello, " .. name .. "!")\n\nlocal total = 0\nfor i = 1, 5 do\n    print(i .. " squared is " .. i * i)\n    total = total + i * i\nend\nprint("Together: " .. total)\n\nlocal function fact(n)\n    if n <= 1 then return 1 end\n    return n * fact(n - 1)\nend\nprint("5! = " .. fact(5))\n' };
+    START.cs = { cs: '// C# 15 in Code Lab (.NET 11). Press Restart to run it.\n// Console.WriteLine shows its text in the box above. Console.ReadLine reads the Input box.\nusing System;\nusing System.Linq;\n\npublic class Program\n{\n    public static void Main()\n    {\n        var squares = Enumerable.Range(1, 5).Select(n => n * n);\n        Console.WriteLine("Squares: " + string.Join(", ", squares));\n\n        string name = "world";\n        Console.WriteLine($"Hello, {name}!");\n    }\n}\n' };
     var DRAFT = function (fmt) { return 'dk-codelab-draft-' + fmt; };
     function draft(fmt) { try { var d = JSON.parse(localStorage.getItem(DRAFT(fmt))); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
     var SIZES = [400, 500, 600]; // (the usual ones; any whole number from 100 to 1000 works)
@@ -1196,13 +1233,15 @@
     // ---- [2026-12-18] documentation, from the server: a list of entries (a function or an idea),
     // blank until someone's program is approved as its docs. Pages: ?docs=1 (the list), ?doc=ID
     // (an entry: its docs, how to write them), and ?new=pjs&doc=ID (the editor, with the template) ----
-    var LIBNAME = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML and CSS', py: 'Python' };
+    var LIBNAME = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML and CSS', py: 'Python', lua: 'Lua', cs: 'C#' };
     // what the editor starts with for an entry (title, description with the parameters, commented examples)
     function docTemplate(e) {
         var n = e.name, jsCall = /^[A-Za-z_$][\w$]*$/.test(n) ? n : 'name';
         var files;
         if (e.lib === 'pjs') files = { js: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   ' + jsCall + '(a, b);\n//   ' + jsCall + '(a, b, c);\n\nbackground(255, 255, 255);\n\n// Your demo goes here: show ' + n + ' working, with a comment on each line.\n' };
         else if (e.lib === 'py') files = { py: '# Documentation: ' + n + '\n# ' + (e.about || 'Say in one line what it does.') + '\n#\n# Usage examples (take away the # to try one):\n#   (an example here)\n\n# Your demo goes here: show ' + n + ' working, with a comment on each part.\nprint("Hello from the documentation for ' + n.replace(/["\\]/g, '') + '")\n' };
+        else if (e.lib === 'lua') files = { lua: '-- Documentation: ' + n + '\n-- ' + (e.about || 'Say in one line what it does.') + '\n--\n-- Usage examples (take away the -- to try one):\n--   (an example here)\n\n-- Your demo goes here: show ' + n + ' working, with a comment on each part.\nprint("Hello from the documentation for ' + n.replace(/["\\]/g, '') + '")\n' };
+        else if (e.lib === 'cs') files = { cs: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   (an example here)\n\nusing System;\n\npublic class Program\n{\n    public static void Main()\n    {\n        // Your demo goes here: show ' + n.replace(/[\r\n]/g, ' ') + ' working, with a comment on each part.\n        Console.WriteLine("Hello from the documentation");\n    }\n}\n' };
         else if (e.lib === 'p5') files = { js: '// Documentation: ' + n + '\n// ' + (e.about || 'Say in one line what it does.') + '\n//\n// Usage examples (take away the // to try one):\n//   ' + jsCall + '(a, b);\n//   ' + jsCall + '(a, b, c);\n\nfunction setup() {\n  createCanvas(windowWidth, windowHeight);\n}\n\nfunction windowResized() {\n  resizeCanvas(windowWidth, windowHeight);\n}\n\nfunction draw() {\n  background(240);\n  // Your demo goes here: show ' + n + ' working, with a comment on each line.\n}\n' };
         else files = { html: '<!DOCTYPE html>\n<html>\n<head>\n    <meta charset="utf-8">\n    <title>Documentation: ' + n.replace(/[<>&]/g, '') + '</title>\n</head>\n<body>\n    <!-- Usage example: show ' + n.replace(/[<>&-]/g, '') + ' working here, with a comment on each part. -->\n</body>\n</html>\n', css: '/* Documentation: ' + n.replace(/\*\//g, '') + '\n   ' + (e.about || 'Say in one line what it does.').replace(/\*\//g, '') + '\n   Usage examples: write them as comments, then a demo below. */\n', js: '// (optional) code for your demo\n' };
         return {
@@ -1271,6 +1310,7 @@
             ['What is different from Khan Academy?', ['Programs are shared under the MIT license, so anyone can learn from and build on them (with credit). Beyond that:', '\u2022 Subpages: a page for your own news, with Subscribe and Updates, so followers hear when you post something new.', '\u2022 Contests anyone can propose; a moderator checks each one before it opens.', '\u2022 Documentation written by the community, each entry a working program.', '\u2022 Edit a program together with friends, live.', '\u2022 Error Guy, a helper in the editor that explains mistakes in plain words.', '\u2022 Lists never run out: keep scrolling.', '\u2022 Short addresses like /codelab/program/ID, /codelab/subpage/NAME and /codelab/contest/ID.']],
             ['Why is my program a different size?', ['A ProcessingJS program can be any size from 100 to 1000 pixels wide and high: add ?width=600&height=400 to its address, or use the size box in the editor. A p5.js program starts at the size of its window (createCanvas(windowWidth, windowHeight)).']],
             ['What about Python?', ['Python runs basic programs that print their answers and can ask with input(), run in your browser (like Khan Academy, it uses Pyodide). input() works, and so does print(). It can draw with pygame too: start with import pygame, make a window with pygame.display.set_mode((400, 400)), and the picture shows above the printed text (the first run downloads a bit more). Click the picture to use the keyboard. Files aren\'t there yet. Pick Python in New program.']]
+            ['What about Lua and C#?', ['They run in your browser too, and print text: Lua 5.4 (print, tables, functions), and C# 15 on .NET 11. Press Restart to run. What the program reads (io.read, Console.ReadLine) comes from the Input box above the output, one line each. The first time takes a download (Lua about 1 MB, C# about 40 MB), then it is quick; if a program never ends, Restart throws it away. C# can use top-level statements or a Main method, but console colors and ReadKey don\'t work in the browser. There is no drawing, files or network. Pick one in New program.']],
         ]],
         ['KACL and other places', [
             ['What is KACL (CloverCode), and how is it different?', ['KACL, now called CloverCode, is another community project that grew up around the same time, made by someone else (Arrow) and a different team. We are going separate ways: it has its own accounts, its own servers, its own rules and its own programs, and so do we. Your account and programs on one do not move to the other.', 'It is fine to use both, and we wish them well. We would rather make Code Lab the best it can be than argue about who is better.']],
@@ -2159,7 +2199,7 @@
             // (a mistake while it runs: Error Guy says it too, unless he has something already)
             error: function (d) {
                 if (flags.ignore || problems.length) return;
-                guy.show([{ file: format === 'py' ? 'py' : format === 'html' ? (d.file === 'html' ? 'html' : 'js') : 'js', line: d.line, text: 'Something went wrong while it ran: ' + String(d.message || 'an error') }]);
+                guy.show([{ file: SINGLE[format] ? FILES[format][0] : format === 'html' ? (d.file === 'html' ? 'html' : 'js') : 'js', line: d.line, text: 'Something went wrong while it ran: ' + String(d.message || 'an error') }]);
             },
             live: function (result) { if (result === 'swapped' && !problems.length) guy.hide(); },
             frame: function () { fit(); },
@@ -2196,7 +2236,7 @@
         function afterEdit() {
             check().then(function (list) {
                 if (list === null || list.length || !auto.checked) return;
-                if (format === 'py') return; // (Python runs when Restart is pressed: loading it takes a moment)
+                if (SINGLE[format]) return; // (Python, Lua and C# run when Restart is pressed: loading them takes a moment)
                 var now = JSON.stringify(files);
                 if (now === ran) return; // (undone, or typed back: nothing to restart)
                 if (format === 'html' || !R.update(files)) run(); else ran = now;
@@ -2283,7 +2323,7 @@
             if (!edBox.isConnected) return;
             editor = ace.edit(edBox, { theme: aceTheme(), fontSize: 14, tabSize: 2, useSoftTabs: true, showPrintMargin: false, wrap: wrapPref() });
             FILES[format].forEach(function (k) {
-                var mode = k === 'js' ? 'javascript' : k === 'py' ? 'python' : k;
+                var mode = k === 'js' ? 'javascript' : k === 'py' ? 'python' : k === 'cs' ? 'csharp' : k;
                 sessions[k] = ace.createEditSession(files[k], 'ace/mode/' + mode);
                 sessions[k].setUseWorker(false); // (Error Guy checks it instead)
                 sessions[k].setTabSize(2); sessions[k].setUseSoftTabs(true);
@@ -2456,7 +2496,7 @@
             var made = mine || !!(p && config.me && (p.editors || []).some(function (x) { return x.id === config.me.id; }));
             if (p) right.appendChild(made ? el('span', { 'class': 'cl-votes', title: 'Votes (you can’t vote for your own program)' }, [svg('up'), String(p.votes)])
                 : el('button', { type: 'button', 'class': 'cl-votes' + (p.voted ? ' on' : ''), title: p.voted ? 'Take your vote back' : 'Vote for this program', 'aria-pressed': String(!!p.voted), onclick: doVote }, [svg('up'), String(p.votes)]));
-            if (format !== 'pjs' && format !== 'py') right.appendChild(iconBtn('open', 'Open it in a full tab', fullTab));
+            if (format !== 'pjs' && !SINGLE[format]) right.appendChild(iconBtn('open', 'Open it in a full tab', fullTab));
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
             right.appendChild(gear);
             toolbar.appendChild(right);
@@ -2563,7 +2603,7 @@
             }
             if (!p) {
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'Error Guy checks your code as you type, and the program waits until he’s happy. To turn him off, put //ignore errors at the top of the code. Loops that run over 2.5 seconds get stopped; to allow them, put //forever loops at the top.' }));
-                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). With import pygame it can draw too. There are no files.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cs' ? 'C# in your browser (.NET 11). The first run downloads about 40 MB. You can use top-level statements or a Main method. Console colors and ReadKey don\u2019t work in the browser. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). With import pygame it can draw too. There are no files.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));

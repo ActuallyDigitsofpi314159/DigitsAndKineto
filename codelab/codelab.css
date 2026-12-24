@@ -621,3 +621,8 @@ a.cl-doc:hover { border-color: var(--accent); }
 /* programs made together, and comment categories */
 .cl-card .m .cl-makers { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-cm-more { display: flex; justify-content: center; padding: 8px 0; }
+/* Lua and C# cards */
+.cl-card .art.lua { background: linear-gradient(135deg, #1b3a8a, #3b6cf2); }
+.cl-card .art.cs { background: linear-gradient(135deg, #5b2a8f, #a03a8f); }
+.cl-choice.lua { background: linear-gradient(135deg, #1b3a8a, #3b6cf2); }
+.cl-choice.cs { background: linear-gradient(135deg, #5b2a8f, #a03a8f); }
