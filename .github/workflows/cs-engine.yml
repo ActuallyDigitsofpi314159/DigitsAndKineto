@@ -1,0 +1,29 @@
+# Builds Code Lab's C# engine. The result goes to the cs-engine-out branch, which jsDelivr serves.
+name: Build C# engine
+on:
+  push:
+    branches: [cs-engine]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Publish and push the result
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir /tmp/out
+          ok=0
+          dotnet publish cs-engine -c Release -o /tmp/pub > /tmp/out/build.log 2>&1 || ok=1
+          if [ -d /tmp/pub/wwwroot/_framework ]; then cp -r /tmp/pub/wwwroot/_framework /tmp/out/; fi
+          cd /tmp/out
+          git init -q -b cs-engine-out
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "C# engine from $GITHUB_SHA"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" cs-engine-out
+          exit $ok
