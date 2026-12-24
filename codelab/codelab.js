@@ -2133,6 +2133,20 @@
             ]));
             if (p.parent) head.appendChild(el('div', { 'class': 'cl-credit' }, ['Spin-off of ', p.parent.gone ? el('b', { text: p.parent.title }) : link('?p=' + p.parent.id, p.parent.title), ' by ' + p.parent.name + (p.parent.gone ? ' (deleted)' : '')]));
             if (p.origin) head.appendChild(el('div', { 'class': 'cl-credit' }, ['Originally ', link('?p=' + p.origin.id, p.origin.title), ' by ' + p.origin.name]));
+            // [2026-12-24] a request to edit it with them: nothing changes until you say yes
+            if (p.invited) {
+                var answer = function (yes) {
+                    S.call('/lab/collab/answer', { id: p.id, yes: yes }).then(function (j) {
+                        setEditors(j.program); drawActions();
+                        toast(yes ? 'You’re in: you can edit it with them now.' : 'Turned down.');
+                    }, function (e) { toast(errText(e), true); });
+                };
+                head.appendChild(el('div', { 'class': 'cl-credit cl-invite' }, [
+                    el('span', {}, [nameLink(p.author), ' wants you to edit this with them.']),
+                    btn('Accept', 'small go', function () { answer(true); }),
+                    btn('No thanks', 'small', function () { answer(false); })
+                ]));
+            }
             // ([2026-12-17] the people who edit it with its owner)
             if (p.editors && p.editors.length) {
                 var wth = el('div', { 'class': 'cl-credit' }, ['Made together with ']);
@@ -2493,22 +2507,27 @@
         }
         // who edits it: the owner adds and takes off people
         function setEditors(np) {
-            p.editors = np.editors; p.collab = np.collab;
+            p.editors = np.editors; p.collab = np.collab; p.invites = np.invites; p.invited = np.invited;
             drawHead();
             if (p.editors && p.editors.length) startLive(); else stopLive();
         }
         function inviteBox() {
             dialog('Edit together', function (box, close) {
-                box.appendChild(el('p', { 'class': 'cl-note', text: 'People you add can change this program’s code with you, live: you see each other’s typing as it happens, and any of you can save. They can’t rename, hide or delete it, and it stays yours. Up to 5 people.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: 'People you ask get a request. Once they accept it, they can change this program’s code with you, live: you see each other’s typing as it happens, and any of you can save. They can’t rename, hide or delete it, and it stays yours. Up to 5 people.' }));
                 var listBox = el('div', { 'class': 'cl-collabs' });
                 box.appendChild(listBox);
                 var err = el('div', { 'class': 'cl-err' });
                 function draw() {
                     listBox.innerHTML = '';
-                    var ed = p.editors || [];
-                    if (!ed.length) listBox.appendChild(el('p', { 'class': 'cl-empty', text: 'Nobody yet.' }));
+                    var ed = p.editors || [], asked = p.invites || [];
+                    if (!ed.length && !asked.length) listBox.appendChild(el('p', { 'class': 'cl-empty', text: 'Nobody yet.' }));
                     ed.forEach(function (x) {
                         listBox.appendChild(el('div', { 'class': 'cl-collab' }, [avatar(x, 28), nameLink(x), btn('Remove', 'small bad', function () {
+                            S.call('/lab/collab/remove', { id: p.id, uid: x.id }).then(function (j) { setEditors(j.program); draw(); }, function (e) { err.textContent = errText(e); });
+                        })]));
+                    });
+                    asked.forEach(function (x) {
+                        listBox.appendChild(el('div', { 'class': 'cl-collab' }, [avatar(x, 28), nameLink(x), el('span', { 'class': 'cl-note', text: 'hasn’t answered yet' }), btn('Cancel request', 'small', function () {
                             S.call('/lab/collab/remove', { id: p.id, uid: x.id }).then(function (j) { setEditors(j.program); draw(); }, function (e) { err.textContent = errText(e); });
                         })]));
                     });
@@ -2521,12 +2540,12 @@
                     S.call('/lab/collab/invite', { id: p.id, name: v }).then(function (j) {
                         name.value = ''; err.textContent = '';
                         setEditors(j.program); draw();
-                        toast(j.already ? 'They can edit it already.' : 'Added. They got a notification, and can edit it now.');
+                        toast(j.already ? 'They can edit it already.' : j.asked ? 'You already asked them.' : 'Request sent. They can edit it once they accept.');
                     }, function (e) { err.textContent = errText(e); });
                 };
                 name.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-                box.appendChild(el('label', { text: 'Add someone' }));
-                box.appendChild(el('div', { 'class': 'cl-row' }, [personPicker(name, function () { /* (it fills the box: then Add) */ }), btn('Add', 'go', add, 'plus')]));
+                box.appendChild(el('label', { text: 'Ask someone' }));
+                box.appendChild(el('div', { 'class': 'cl-row' }, [personPicker(name, function () { /* (it fills the box: then Ask) */ }), btn('Ask', 'go', add, 'plus')]));
                 box.appendChild(err);
                 box.appendChild(el('div', { 'class': 'cl-row' }, [btn('Done', '', close)]));
                 draw();
@@ -3132,7 +3151,8 @@
         if (n.kind === 'sub') return [from + ' posted an update on ', el('b', { text: n.sub })];
         if (n.kind === 'docs') return [n.text || 'Your documentation was checked.'];
         if (n.kind === 'contest') return [from + ' ' + (n.text || 'did something in') + ' ', el('b', { text: n.ctitle || 'a contest' })];
-        if (n.kind === 'collab') return [from + ' let you edit ', el('b', { text: n.title || 'a program' }), ' with them'];
+        if (n.kind === 'collab') return [from + ' asked you to edit ', el('b', { text: n.title || 'a program' }), ' with them: open it to accept or say no'];
+        if (n.kind === 'collabok') return [from + ' said yes to editing ', el('b', { text: n.title || 'a program' }), ' with you'];
         var on = [' on ', el('b', { text: n.title || 'a program' })];
         if (n.kind === 'comment') return [from + (n.q ? ' asked a question' : ' commented')].concat(on);
         if (n.kind === 'reply') return [from + (n.q ? ' answered your question' : ' replied to your comment')].concat(on);
