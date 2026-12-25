@@ -41,7 +41,7 @@
     if (window.DKScores) return;
     var API = 'https://party.digitsandkineto.com/scores';
     try { API = localStorage.getItem('dk.scores.api') || API; } catch (e) {}
-    var KEY = 'dk.scores.key', ME = 'dk.scores.me', DEV = 'dk.scores.dev', BAN = 'dk.scores.ban';
+    var KEY = 'dk.scores.key', ME = 'dk.scores.me', DEV = 'dk.scores.dev', BAN = 'dk.scores.ban', HELD = 'dk.scores.held';
     var store = {
         get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
         set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
@@ -97,6 +97,8 @@
         if (key) headers['X-DK-Key'] = key;
         var dev = device();
         if (dev) headers['X-DK-Dev'] = dev;
+        // ([2026-12-25] a ban this browser was told of goes back with every request)
+        if (store.get(HELD)) headers['X-DK-Held'] = store.get(HELD);
         var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var timer = ctl && setTimeout(function () { ctl.abort(); }, timeout || 8000);
         var opts = { method: body === undefined ? 'GET' : 'POST', headers: headers, signal: ctl ? ctl.signal : undefined, cache: 'no-store' };
@@ -105,6 +107,7 @@
             if (timer) clearTimeout(timer);
             return r.json().catch(function () { return {}; }).then(function (j) {
                 if (j && j.ban) keepBan(j.ban);
+                if (j) keepHeld(j.held);
                 if (!r.ok) throw { code: r.status, error: j.error || 'The scores server said ' + r.status + '.', data: j };
                 return j;
             });
@@ -144,6 +147,9 @@
     // a report, as typed; none: "banned by an admin"). Kept in this browser, so the box still
     // shows after a ban signs it out. DASH shows it when a moderator removes the player or
     // closes their party, and when they open multiplayer; the Account page when it opens.
+    function keepHeld(h) {
+        if (typeof h === 'string' && /^[\w.-]{1,40}$/.test(h)) store.set(HELD, h);
+    }
     function keepBan(b) {
         if (!b || !b.name) return;
         store.set(BAN, JSON.stringify({ name: String(b.name), until: +b.until || 0, msgs: (b.msgs || []).slice(0, 40).map(String) }));
@@ -1086,12 +1092,14 @@
             x.setRequestHeader('Content-Type', type || 'application/octet-stream');
             if (key) x.setRequestHeader('X-DK-Key', key);
             if (dev) x.setRequestHeader('X-DK-Dev', dev);
+            if (store.get(HELD)) x.setRequestHeader('X-DK-Held', store.get(HELD));
             x.timeout = 15 * 60 * 1000;
             x.upload.onprogress = function (e) { if (progress && e.lengthComputable) progress(e.loaded / e.total); };
             x.onload = function () {
                 var j = {};
                 try { j = JSON.parse(x.responseText); } catch (e) {}
                 if (j.ban) keepBan(j.ban);
+                keepHeld(j.held);
                 if (x.status >= 200 && x.status < 300) ok(j);
                 else no({ code: x.status, error: j.error || 'The server said ' + x.status + '.', data: j });
             };
