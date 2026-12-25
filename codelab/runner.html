@@ -35,7 +35,7 @@
      and GitHub Pages sites (*.github.io). Code Lab's own files come from jsDelivr too.
      localStorage: each program has its own (100 KB), kept by Code Lab under the program's
      id, never the website's storage. sessionStorage: its own too, gone when it stops. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://*.github.io; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob: https://nasa.gov https://*.nasa.gov; media-src data: blob: https://nasa.gov https://*.nasa.gov; font-src data: https://fonts.gstatic.com; connect-src https://nasa.gov https://*.nasa.gov; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://*.github.io; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob: https://nasa.gov https://*.nasa.gov https://party.digitsandkineto.com/scores/api/lab/media/; media-src data: blob: https://nasa.gov https://*.nasa.gov https://party.digitsandkineto.com/scores/api/lab/media/; font-src data: https://fonts.gstatic.com; connect-src https://nasa.gov https://*.nasa.gov https://party.digitsandkineto.com/scores/api/lab/media/; form-action 'none'; base-uri 'none'">
 <title>Code Lab runner</title>
 <style>
 html, body { margin: 0; padding: 0; background: #fff; overflow: hidden; width: 100%; height: 100%; }
@@ -380,11 +380,63 @@ body.full.html { display: block; background: #fff; }
         return 'swapped';
     }
 
+    // ---- [2026-12-25] your own uploaded pictures, sounds and videos: "media/<id>.<ext>" (the server only sends checked ones) ----
+    var MEDIA = 'https://party.digitsandkineto.com/scores/api/lab/media/';
+    var MEDIA_NAME = /^media\/([a-z0-9]{12}\.(?:png|jpg|gif|webp|wav|ogg|mp3|m4a|mp4|webm))$/;
+    function mediaUrl(n) { var m = typeof n === 'string' && MEDIA_NAME.exec(n); return m ? MEDIA + m[1] : ''; }
+    var pictures = Object.create(null); // url -> Image
+    function picture(url) {
+        if (!pictures[url]) {
+            var im = pictures[url] = new Image();
+            im.crossOrigin = 'anonymous';
+            im.done = new Promise(function (ok) { im.onload = ok; im.onerror = function () { once('media:' + url, 'A picture didn’t load. It only works after a moderator approves it.'); ok(); }; });
+            im.src = url;
+        }
+        return pictures[url];
+    }
+    // (ProcessingJS wants a picture at once: the ones the code names are fetched before it starts)
+    function preloadPictures(code) {
+        var re = /["'](media\/[a-z0-9]{12}\.(?:png|jpg|gif|webp))["']/g, m, all = [];
+        while ((m = re.exec(code))) all.push(picture(mediaUrl(m[1])).done);
+        return all.length ? Promise.race([Promise.all(all), new Promise(function (r) { setTimeout(r, 8000); })]) : Promise.resolve();
+    }
+    function sound(url) { var a = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.src = url; a.onerror = function () { once('media:' + url, 'A sound didn’t load. It only works after a moderator approves it.'); }; return a; }
+    function video(p, url) {
+        var v = document.createElement('video');
+        v.crossOrigin = 'anonymous'; v.preload = 'auto'; v.playsInline = true; v.src = url;
+        v.onerror = function () { once('media:' + url, 'A video didn’t load. It only works after a moderator approves it.'); };
+        var go = function () { var x = v.play(); if (x && x.catch) x.catch(function () { once('play', 'The browser only plays sound and video after you click the program.'); }); };
+        return {
+            play: go,
+            loop: function () { v.loop = true; go(); },
+            pause: function () { v.pause(); },
+            stop: function () { v.pause(); v.currentTime = 0; },
+            volume: function (n) { v.volume = Math.max(0, Math.min(1, Number(n) || 0)); },
+            draw: function (x, y, w, h) { if (v.readyState >= 2) p.externals.context.drawImage(v, x || 0, y || 0, w || v.videoWidth, h || v.videoHeight); }
+        };
+    }
+    // p5.js: its own loaders, told where "media/..." is
+    function mediaForP5() {
+        ['loadImage', 'createImg', 'createVideo', 'createAudio'].forEach(function (k) {
+            var was = window.p5.prototype[k];
+            if (typeof was !== 'function') return;
+            window.p5.prototype[k] = function (src) {
+                var args = [].slice.call(arguments);
+                if (Array.isArray(src)) args[0] = src.map(function (x) { return mediaUrl(x) || x; });
+                var u = mediaUrl(src);
+                if (u) { args[0] = u; if (k === 'createImg') { if (args.length < 2) args[1] = ''; if (typeof args[2] !== 'string') args.splice(2, 0, 'anonymous'); } }
+                var made = was.apply(this, args);
+                if (u && (k === 'createVideo' || k === 'createAudio') && made && made.elt) { made.elt.crossOrigin = 'anonymous'; made.elt.load(); }
+                return made;
+            };
+        });
+    }
+
     // ---- ProcessingJS, as close to Khan Academy as we can: angles in degrees, draw =
     // function () {...} and the other events set by assignment, mouseIsPressed and
     // keyIsPressed, println and debug to the console under the program ----
     var EVENTS = ['draw', 'mouseClicked', 'mousePressed', 'mouseReleased', 'mouseMoved', 'mouseDragged', 'mouseOver', 'mouseOut', 'mouseScrolled', 'keyPressed', 'keyReleased', 'keyTyped'];
-    var KA = ['mouseIsPressed', 'keyIsPressed', 'println', 'debug', 'getImage', 'getSound', 'playSound', 'Program', 'angleMode', 'PJSCodeInjector', 'LoopProtector'];
+    var KA = ['mouseIsPressed', 'keyIsPressed', 'println', 'debug', 'getImage', 'getSound', 'getVideo', 'playSound', 'Program', 'angleMode', 'PJSCodeInjector', 'LoopProtector'];
     var told = {};
     function once(k, t) { if (!told[k]) { told[k] = 1; post('log', { text: t, level: 'warn' }); } }
     function ka(p) {
@@ -424,6 +476,17 @@ body.full.html { display: block; background: #fff; }
         // and making a new one each time (canvas, redraw, reading its pixels back) lagged them
         var pics = Object.create(null);
         p.getImage = function (name) {
+            var url = mediaUrl(String(name));
+            if (url) {
+                if (pics[url]) return pics[url];
+                var src = picture(url);
+                if (!src.complete || !src.naturalWidth) return p.createImage(1, 1, p.ARGB); // (still coming)
+                var cv = document.createElement('canvas'); cv.width = src.naturalWidth; cv.height = src.naturalHeight;
+                cv.getContext('2d').drawImage(src, 0, 0);
+                var out = p.createImage(cv.width, cv.height, p.ARGB);
+                out.fromImageData(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height));
+                return (pics[url] = out);
+            }
             if (!M) { once('img', 'Code Lab’s pictures didn’t load: getImage gives a blank image.'); return p.createImage(1, 1, p.ARGB); }
             name = String(name);
             var got = M.imageName(name);
@@ -438,13 +501,32 @@ body.full.html { display: block; background: #fff; }
             if (!c.__waiting) pics[got] = im; // (art still loading: blank for now, so make it again next time)
             return im;
         };
+        var sounds = Object.create(null), videos = Object.create(null);
+        p.getVideo = function (name) {
+            var url = mediaUrl(String(name));
+            if (!url) { once('video', 'getVideo takes one of your own videos: "media/…". Use the Media button to upload one.'); url = 'data:,'; }
+            return videos[url] || (videos[url] = video(p, url));
+        };
         p.getSound = function (name) {
             name = String(name);
+            var url = mediaUrl(name);
+            if (url) return sounds[url] || (sounds[url] = { name: name, url: url, audio: sound(url) });
             var got = M ? M.soundName(name) : name;
             if (M && got !== name) once('snd:' + name, 'getSound("' + name + '"): Code Lab has its own sounds, so this is "' + got + '". Click inside the quotes in the code to pick one.');
             return { name: got, audio: { play: function () { if (M) M.play(got); } } };
         };
-        p.playSound = function (s, volume) { if (M && s) M.play(s.name || String(s), volume); };
+        p.playSound = function (s, volume) {
+            if (typeof s === 'string' && mediaUrl(s)) s = p.getSound(s);
+            if (s && s.url) {
+                var a = s.audio.paused ? s.audio : s.audio.cloneNode();
+                a.volume = volume === undefined ? 1 : Math.max(0, Math.min(1, Number(volume) || 0));
+                a.currentTime = 0;
+                var x = a.play();
+                if (x && x.catch) x.catch(function () { once('play', 'The browser only plays sound and video after you click the program.'); });
+                return;
+            }
+            if (M && s) M.play(s.name || String(s), volume);
+        };
         // [2026-12-18] tint() then noTint(): ProcessingJS tints the image's own pixels in place when it
         // draws (it works on image.toImageData(), not a copy), so the image stayed tinted after noTint()
         // and each tinted draw darkened it more. While a tint is on, image() draws a copy; the program's
@@ -609,6 +691,7 @@ body.full.html { display: block; background: #fff; }
         if (!readable(code)) return;
         var ps = pieces(code, parse(code));
         load(P5, function () {
+            mediaForP5();
             var names = [];
             for (var k in window.p5.prototype) if (k.charAt(0) !== '_') names.push(k);
             window.Program = program_;
@@ -641,6 +724,9 @@ body.full.html { display: block; background: #fff; }
             'addEventListener("message",function(e){if(e.source===up&&e.data&&e.data.type==="info")about=e.data.info||{}});' +
             '(' + KEEP + ')(' + JSON.stringify(store0).replace(/</g, '\\u003c') + ',function(o){post({type:"store",data:o})});' +
             '})();<\/script>';
+        // ([2026-12-25] "media/..." in quotes or url( ) is your uploaded file)
+        var at = function (t) { return String(t || '').replace(/(["'(])media\/([a-z0-9]{12}\.(?:png|jpg|gif|webp|wav|ogg|mp3|m4a|mp4|webm))(?=["')])/g, '$1' + MEDIA + '$2'); };
+        files = { html: at(files.html), css: at(files.css), js: at(files.js) };
         var html = String(files.html || '');
         var css = '<style>\n' + String(files.css || '').replace(/<\/style/gi, '<\\/style') + '\n</style>';
         var js = '<script>' + guard(String(files.js || '')).replace(/<\/script/gi, '<\\/script') + '\n//# sourceURL=js-file.js\n<\/script>';
@@ -782,7 +868,7 @@ body.full.html { display: block; background: #fff; }
         var mediaReady = window.DKMedia && window.DKMedia.ready ? Promise.race([window.DKMedia.ready, new Promise(function (r) { setTimeout(r, 1500); })]) : Promise.resolve();
         mediaReady.then(function () { load(ACORN, function () {
             try {
-                if (d.format === 'pjs') runPjs(String(d.files.js || ''));
+                if (d.format === 'pjs') preloadPictures(String(d.files.js || '')).then(function () { try { runPjs(String(d.files.js || '')); } catch (err) { report(err); } });
                 else if (d.format === 'p5') runP5(String(d.files.js || ''));
                 else if (d.format === 'html') runHtml(d.files);
             } catch (err) { report(err); }

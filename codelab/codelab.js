@@ -1808,7 +1808,7 @@
                     var re = /\b(getImage|getSound)\s*\(\s*(["'])([^"'\n]*)(["']?)/g, m;
                     while ((m = re.exec(line))) {
                         var qa = m.index + m[0].indexOf(m[2]) + 1, qb = qa + m[3].length;
-                        if (pos.column >= qa && pos.column <= qb) return picker(m[1] === 'getImage' ? 'img' : 'snd', pos.row, qa, qb, m[3], !!m[4]);
+                        if (m[3].indexOf('media/') !== 0 && pos.column >= qa && pos.column <= qb) return picker(m[1] === 'getImage' ? 'img' : 'snd', pos.row, qa, qb, m[3], !!m[4]);
                     }
                 }
                 // on a number (not in a comment or a string: Ace's tokens say)
@@ -2607,6 +2607,8 @@
                 }
             }
             if (mine && EMBED[format] && p.build) toolbar.appendChild(btn('Thumbnail', '', thumbBox));
+            // [2026-12-25] your own pictures, sounds and videos
+            if ((format === 'pjs' || format === 'p5' || format === 'html' || format === 'py') && config && config.media && config.me && (!p || editable())) toolbar.appendChild(btn('Media', '', mediaBox, 'upload'));
             var right = el('div', { 'class': 'cl-tools-r' });
             if (p && EMBED[format] && p.build) right.appendChild(iconBtn('full', 'Fullscreen', gameFull));
             var made = mine || !!(p && config.me && (p.editors || []).some(function (x) { return x.id === config.me.id; }));
@@ -2617,6 +2619,54 @@
             var gear = iconBtn('gear', 'Settings', function () { settings(gear); });
             right.appendChild(gear);
             toolbar.appendChild(right);
+        }
+        // [2026-12-25] upload a picture, sound or video (a moderator checks it), and put its code where the cursor is
+        function mediaBox() {
+            dialog('Your pictures, sounds and videos', function (box, close) {
+                box.appendChild(el('p', { 'class': 'cl-note', text: 'A moderator checks each file before it works in a program. Pictures up to 2 MB (PNG, JPEG, GIF, WebP), sounds up to 5 MB (MP3, WAV, OGG, M4A), videos up to 12 MB (MP4, WebM). Only upload what you made or are allowed to use.' }));
+                if (format === 'py') box.appendChild(el('p', { 'class': 'cl-note', text: 'Python uses them with pygame (import pygame first): PNG, JPEG, GIF or WebP pictures, and MP3, WAV or OGG sounds. Videos and M4A don’t play in pygame.' }));
+                var err = el('p', { 'class': 'cl-err', role: 'alert' });
+                var list = el('div', {});
+                var file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,audio/*,video/mp4,video/webm' });
+                file.addEventListener('change', function () {
+                    var f = file.files && file.files[0];
+                    if (!f) return;
+                    err.textContent = 'Sending…';
+                    S.upload('/lab/media?name=' + encodeURIComponent(f.name), f, function (x) { err.textContent = 'Sending ' + Math.round(x * 100) + '%'; }).then(function (j) {
+                        err.textContent = j.file.state === 'ok' ? 'Uploaded.' : 'Uploaded. It works once a moderator approves it.';
+                        file.value = '';
+                        draw();
+                    }, function (e) { err.textContent = errText(e); file.value = ''; });
+                });
+                var code = function (x) {
+                    var n = '"media/' + x.file + '"';
+                    if (format === 'py') return (x.kind === 'image' ? 'pygame.image.load(' : 'pygame.mixer.Sound(') + n + ')';
+                    if (format === 'html') return x.kind === 'image' ? '<img src=' + n + ' alt="">' : '<' + x.kind + ' src=' + n + ' controls></' + x.kind + '>';
+                    if (format === 'p5') return (x.kind === 'image' ? 'loadImage(' : x.kind === 'audio' ? 'createAudio(' : 'createVideo(') + n + ')';
+                    return (x.kind === 'image' ? 'getImage(' : x.kind === 'audio' ? 'getSound(' : 'getVideo(') + n + ')';
+                };
+                var draw = function () {
+                    S.call('/lab/media').then(function (j) {
+                        list.innerHTML = '';
+                        if (!j.files.length) list.appendChild(el('p', { 'class': 'cl-note', text: 'Nothing uploaded yet.' }));
+                        j.files.forEach(function (x) {
+                            var row = el('div', { 'class': 'cl-row' }, [el('span', { text: x.name + ' · ' + (x.state === 'ok' ? 'approved' : x.state === 'no' ? 'turned down' : 'waiting for a check') })]);
+                            if (x.state !== 'no' && !(format === 'py' && (x.kind === 'video' || /\.m4a$/.test(x.file)))) row.appendChild(btn('Insert', 'small', function () { editor.insert(code(x)); close(); editor.focus(); }));
+                            row.appendChild(btn('Delete', 'small', function () {
+                                if (!confirm('Delete “' + x.name + '”? Programs that use it will stop showing it.')) return;
+                                S.call('/lab/media/delete', { mid: x.mid }).then(draw, function (e) { err.textContent = errText(e); });
+                            }));
+                            list.appendChild(row);
+                        });
+                    }, function (e) { err.textContent = errText(e); });
+                };
+                box.appendChild(file);
+                box.appendChild(err);
+                box.appendChild(list);
+                if (format === 'pjs') box.appendChild(el('p', { 'class': 'cl-note', text: 'ProcessingJS: image(getImage(…), x, y); playSound(getSound(…)); var v = getVideo(…); v.loop(); then v.draw(x, y, w, h) in draw.' }));
+                box.appendChild(el('div', { 'class': 'cl-row' }, [btn('Done', '', close)]));
+                draw();
+            });
         }
         // [2026-12-24] a game over the whole screen. The page's own fullscreen where the browser has it, and
         // in any case the game is laid over the page (iPhones have no fullscreen for this), with a way out
@@ -2821,7 +2871,7 @@
             }
             if (!p) {
                 box.appendChild(el('p', { 'class': 'cl-note', text: 'Error Guy checks your code as you type, and the program waits until he’s happy. To turn him off, put //ignore errors at the top of the code. Loops that run over 2.5 seconds get stopped; to allow them, put //forever loops at the top.' }));
-                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : format === 'cs' ? 'C# in your browser (.NET 11). The first run downloads about 40 MB. You can use top-level statements or a Main method. Console colors and ReadKey don\u2019t work in the browser. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). With import pygame it can draw too. There are no files.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
+                box.appendChild(el('p', { 'class': 'cl-note', text: format === 'pjs' ? 'ProcessingJS, as on Khan Academy: angles are in degrees, and draw = function() { ... } runs 60 times a second. Change the canvas size in Settings (the gear under the program). getImage("...") and getSound("...") use Code Lab’s own pictures and sounds: click inside the quotes to pick one. Click a number in the code for a slider.' : format === 'p5' ? 'p5.js 1.11: setup() runs once, then draw() runs every frame.' : format === 'lua' ? 'Lua 5.4, run in your browser (wasmoon). The first run downloads about 1 MB. Press Restart to run it again. print() and io.write() show text; io.read() reads the Input box above the output. There is no drawing or files.' : format === 'cpp' ? 'C++ (Clang 22, GNU++20), compiled and run in your browser: the whole standard library, cin and cout. The first run downloads about 30 MB and starts the compiler, then it is quick. Press Restart to compile and run it. cin reads the Input box above the output. There is no drawing, files or network.' : format === 'cs' ? 'C# in your browser (.NET 11). The first run downloads about 40 MB. You can use top-level statements or a Main method. Console colors and ReadKey don\u2019t work in the browser. Console.ReadLine() reads the Input box above the output (one line each). If it stops with an error, the text printed before that stays. There is no drawing, files or network.' : format === 'py' ? 'Python, run in your browser by Pyodide. The first run downloads about 10 MB, then it is quick. Press Restart to run it again. It prints text and can ask with input(). With import pygame it can draw too, and load pictures and sounds you upload with the Media button. There are no other files.' : 'A web page: index.html, with style.css and script.js put in for you. It can’t load anything from the internet.' }));
                 return;
             }
             if (p.description) box.appendChild(rich(p.description, 'cl-desc'));

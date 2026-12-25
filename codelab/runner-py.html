@@ -9,7 +9,7 @@
      Worker made here, so a program that never ends only ever freezes the worker: Restart throws it away. The page's
      policy lets it fetch from jsDelivr only (Pyodide's own files) and nowhere else. Programs print text (input()
      asks in a box here) or draw with pygame on a canvas, which runs in the page instead of the worker; there are no files. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src blob:; connect-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src blob:; connect-src https://cdn.jsdelivr.net https://party.digitsandkineto.com/scores/api/lab/media/; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>Code Lab Python runner</title>
 <style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #14161f; color: #e8ebf5; }
@@ -380,6 +380,23 @@ body.pg #out:empty { display: none; }
     // [2026-12-21] PYGAME. It draws to a canvas, which a worker here can't give it, so these programs run in the page. Restart
     // then needs a new frame, which Code Lab makes. The package (pygame-ce, from Pyodide's own files) comes from jsDelivr.
     var PG = /(^|\n)[ \t]*(from[ \t]+pygame\b|import[ \t]+[^\n#]*\bpygame\b)/;
+    // [2026-12-25] uploaded pictures and sounds: each "media/<id>.<ext>" the program names is put in Python's own memory under
+    // that name before it runs, so pygame.image.load("media/...") and pygame.mixer.Sound("media/...") work as with any file
+    async function loadMedia(py, code) {
+        var re = /(["'])media\/([a-z0-9]{12}(\.[0-9a-f]{24})?\.(png|jpg|gif|webp|wav|ogg|mp3))\1/g, m, seen = {}, names = [];
+        while ((m = re.exec(code)) && names.length < 40) if (!seen[m[2]]) { seen[m[2]] = 1; names.push(m[2]); }
+        if (!names.length) return;
+        status('Getting your pictures and sounds\u2026', 'run');
+        var dir = py.FS.cwd() + '/media';   // (Python's own folder; mkdirTree takes a whole path only)
+        py.FS.mkdirTree(dir);
+        await Promise.all(names.map(async function (n) {
+            try {
+                var r = await fetch('https://party.digitsandkineto.com/scores/api/lab/media/' + n);
+                if (!r.ok) throw 0;
+                py.FS.writeFile(dir + '/' + n, new Uint8Array(await r.arrayBuffer()));
+            } catch (e) { add('media/' + n + ' could not be loaded (is it still waiting for a moderator?)', 'e'); }
+        }));
+    }
     function startPygame(code, pre) {
         pgMode = true;
         status('Starting Python and pygame\u2026 (a bigger download the first time)', 'run');
@@ -408,6 +425,7 @@ body.pg #out:empty { display: none; }
                 py.setStderr({ batched: function (s) { add(s, 'e'); } });
                 window._dkinput = function (p) { return new Promise(function (res) { ask(String(p), res); }); };
                 py.runPython(PRE);
+                await loadMedia(py, code);
                 ranYet = true;
                 status('Running\u2026 click the picture to use the keyboard', 'run');
                 cv.focus();
