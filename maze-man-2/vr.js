@@ -93,6 +93,10 @@ window.MM2VR = function (api) {
     ['p', 't', 's'].forEach(function (n) { loc[n] = gl.getAttribLocation(prog, n); });
     ['mvp', 'model', 'eye', 'tex', 'mode', 'T', 'fogPow', 'danger', 'lit'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
     for (var i = 1; i <= 3; i++) texW[i] = makeTex(new Uint8Array(api.TEX[i].px.buffer), api.TEX[i].w, api.TEX[i].h, i < 3);
+    for (i = 1; i <= 3; i++) {   // calm in the distance (the textures are 256 now)
+      gl.bindTexture(gl.TEXTURE_2D, texW[i]); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    }
     // Larry: see-through where there's no Larry, full alpha where he glows, half where he doesn't
     texLarry = api.LARRY_FRAMES.map(function (f) {
       var px = new Uint32Array(f.n * f.n);

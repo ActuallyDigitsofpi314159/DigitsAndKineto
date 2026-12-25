@@ -151,6 +151,38 @@
   // tune plays in octave 1. Change this one number to move it.
   var WUMPUS_TUNE_OCTAVE = 1;
   var NOTE_INDEX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  // [2026-12-25] Larry's scream for the jumpscare, made sample by sample: two shrieking voices
+  // (the fast rasp in them is what makes a scream sound like one), a growl under them and a hit up front
+  var screamData = null;
+  function makeScream(rate) {
+    var n = Math.floor(rate * 1.9), d = new Float32Array(n), TAU = Math.PI * 2, seed = 9;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; }
+    function bp(freq, q) {                  // a band-pass filter
+      var w = TAU * freq / rate, al = Math.sin(w) / (2 * q), a0 = 1 + al, b = al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0;
+      var x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      return function (x) { var y = b * x - b * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+    }
+    var f1 = bp(1050, 3), f2 = bp(1900, 4), f3 = bp(3100, 5), hiss = bp(3800, 1.2), grit = bp(420, 1);
+    var p1 = 0, p2 = 0, p3 = 0, sub = 0, wob = 0, wobTo = 0;
+    for (var i = 0; i < n; i++) {
+      var t = i / rate;
+      if (i % Math.floor(rate / 45) === 0) wobTo = rnd();
+      wob += (wobTo - wob) * 0.004;
+      var f = t < 0.09 ? 480 + 7200 * t : t < 0.9 ? 1130 - (t - 0.09) * 180 : 984 - (t - 0.9) * 620;
+      f *= 1 + wob * 0.09 + 0.025 * Math.sin(TAU * 11 * t);
+      p1 = (p1 + f / rate) % 1; p2 = (p2 + f * 1.414 / rate) % 1; p3 = (p3 + f * 0.53 / rate) % 1;
+      var rasp = 0.55 + 0.45 * Math.sin(TAU * (68 + wob * 25) * t);
+      var src = ((2 * p1 - 1) + 0.7 * (2 * p2 - 1) + 0.6 * (2 * p3 - 1) + 0.5 * rnd()) * rasp;
+      var voice = Math.tanh((f1(src) * 3 + f2(src) * 3 + f3(src) * 2.5 + src * 0.25) * 3.5);
+      var env = Math.min(1, t / 0.012) * (t < 1.25 ? 1 : Math.max(0, 1 - (t - 1.25) / 0.65));
+      sub += TAU * (34 + 90 * Math.exp(-t * 7)) / rate;
+      var hit = Math.sin(sub) * Math.exp(-t * 3.2) + rnd() * Math.exp(-t * 40);
+      var growl = Math.tanh(grit(rnd() * 2 + (2 * ((t * 61) % 1) - 1)) * 5) * (0.6 + 0.4 * Math.sin(TAU * 31 * t));
+      d[i] = Math.tanh((voice * 0.95 + growl * 0.4 + hiss(rnd()) * 0.7) * env * 1.3 + hit * 0.9) * 0.95;
+    }
+    return d;
+  }
+
   function noteFreq(name) {
     var m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
     if (!m) return 0;
@@ -572,6 +604,13 @@
         var g = gainNode(o, 0), bp = filter('bandpass', 2800 + Math.random() * 1600, 3, g);
         noise(at, bp).stop(env(g.gain, at, (0.22 + Math.random() * 0.12) * v, 0.05, 0.05, 0.14));
       }
+    },
+    'larry-scream': function (t, o, v) {
+      if (!screamData || screamData.sampleRate !== ctx.sampleRate) {
+        var d = makeScream(ctx.sampleRate);
+        screamData = ctx.createBuffer(1, d.length, ctx.sampleRate); screamData.getChannelData(0).set(d);
+      }
+      var src = ctx.createBufferSource(); src.buffer = screamData; src.connect(gainNode(o, 0.85 * v)); src.start(t);
     },
     // a huge, close-up roar for a jumpscare
     bigroar: function (t, o, v) {
