@@ -692,6 +692,28 @@
         box.appendChild(helpersBox);
         var bannedBox = el('div', 'adm-sub');
         box.appendChild(bannedBox);
+        // [2026-12-25] who voted for the programs under a username (it still works after a ban)
+        var votes = el('button', 'adm-btn', 'Who voted for their programs');
+        votes.type = 'button';
+        f.appendChild(votes);
+        votes.onclick = function () {
+            var name = f.querySelector('input').value.trim();
+            if (!name) { note(box, 'Type the username first.', true); return; }
+            adm('/votes', { name: name }).then(function (j) {
+                detail.hidden = false;
+                detail.innerHTML = '';
+                detail.appendChild(el('h3', '', 'Votes for ' + esc(name) + '\'s programs'));
+                if (!j.programs.length) { detail.appendChild(el('p', 'adm-empty', 'No votes on any program under that name.')); return; }
+                detail.appendChild(el('p', 'adm-small', 'Voters with the same group number have used the same internet address (a household, a school, or one person with several accounts).'));
+                j.programs.forEach(function (g) {
+                    detail.appendChild(el('h3', '', esc(g.title) + ' <span class="adm-small">' + g.voters.length + ' vote' + (g.voters.length === 1 ? '' : 's') + '</span>'));
+                    g.voters.forEach(function (v) {
+                        detail.appendChild(el('div', 'adm-pd-ip', '<b>' + esc(v.name) + '</b> <span class="adm-small">voted ' + esc(when(v.voted)) +
+                            (v.joined ? ' · joined ' + esc(day(v.joined)) + ' · ' + v.devices + ' device' + (v.devices === 1 ? '' : 's') : '') + (v.group ? ' · group ' + v.group : '') + '</span>'));
+                    });
+                });
+            }, function (e) { note(box, errText(e), true); });
+        };
         var find = function () {
             var q = f.querySelector('input').value.trim();
             adm('/players', { q: q }).then(function (j) {
