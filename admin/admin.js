@@ -738,6 +738,11 @@
                     var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>' + (x.until ? 'temp ban until ' + esc(when(x.until)) + ', from ' : '') + esc(day(x.at)) + (x.by ? ' by ' + esc(x.by) : '') + '</span>');
                     // ([2026-12-25] other accounts that used the banned one's address)
                     if (x.others) row.appendChild(el('div', 'adm-small', 'Same address: ' + x.others.map(esc).join(', ')));
+                    // ([2026-12-25] nothing at all from their address or device, for a year; Unban lifts it)
+                    if (x.ipBanned) row.appendChild(el('div', 'adm-small', 'IP/device banned'));
+                    if (x.canBlock) row.appendChild(sureButton('IP + device ban', '', function () {
+                        adm('/block', { name: x.name }).then(function (k) { note(box, 'Blocked ' + k.addresses + ' address(es) and ' + k.devices + ' device(s) for ' + x.name + '.'); banned(); }, function (e) { note(box, errText(e), true); });
+                    }));
                     row.appendChild(sureButton('Unban', '', function () {
                         adm('/unban', { name: x.name }).then(function () { note(box, x.until ? x.name + '\u2019s temp ban is over.' : x.name + ' can be used as a username again.'); banned(); find(); }, function (e) { note(box, errText(e), true); });
                     }));
