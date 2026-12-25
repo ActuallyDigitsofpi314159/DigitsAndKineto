@@ -736,6 +736,8 @@
                 if (!b.length) { bannedBox.appendChild(el('p', 'adm-empty', 'None.')); return; }
                 b.forEach(function (x) {
                     var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>' + (x.until ? 'temp ban until ' + esc(when(x.until)) + ', from ' : '') + esc(day(x.at)) + (x.by ? ' by ' + esc(x.by) : '') + '</span>');
+                    // ([2026-12-25] other accounts that used the banned one's address)
+                    if (x.others) row.appendChild(el('div', 'adm-small', 'Same address: ' + x.others.map(esc).join(', ')));
                     row.appendChild(sureButton('Unban', '', function () {
                         adm('/unban', { name: x.name }).then(function () { note(box, x.until ? x.name + '\u2019s temp ban is over.' : x.name + ' can be used as a username again.'); banned(); find(); }, function (e) { note(box, errText(e), true); });
                     }));
