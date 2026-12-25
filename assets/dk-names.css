@@ -70,17 +70,3 @@
 }
 @keyframes lb-cg-glint { 0% { background-position: 100% 0; } 40% { background-position: 0% 0; } 100% { background-position: 0% 0; } }
 @media (prefers-reduced-motion: reduce) { .nm .cg { animation: none; background-position: 40% 0; } }
-
-/* [2026-12-25] Pickles23 (asked for it, after a long bug report): a crunchy green name with a
-   bright stripe sliding across it and a little bob */
-.nm .pkl {
-    display: inline-block; max-width: 100%; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis;
-    font-weight: 800; color: #7ed957;
-    background: linear-gradient(100deg, #4fae32 0%, #8be05a 30%, #e9ffb8 45%, #8be05a 60%, #4fae32 100%);
-    background-size: 250% 100%; background-position: 100% 0;
-    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 3px rgba(110, 220, 70, .55));
-    animation: lb-pickle 2.8s ease-in-out infinite;
-}
-@keyframes lb-pickle { 0% { background-position: 100% 0; transform: translateY(0); } 40% { background-position: 0% 0; transform: translateY(-1px); } 100% { background-position: 0% 0; transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .nm .pkl { animation: none; background-position: 50% 0; } }

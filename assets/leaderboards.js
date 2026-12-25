@@ -120,7 +120,6 @@
     // [2026-12-12] FILIPE (a helper): bold and golden, and a soft shine sweeps across it every
     // few seconds (the same as in DASH Parkour)
     var GOLD = { filipe: true };
-    var PICKLE = { pickles23: true }; // [2026-12-25]
     // [2026-12-09] Digitsofpi's and Kineto's names: glowing, in their colours (red, blue),
     // the letters swaying a little as if alive; near the mouse Digits's letters push away
     // from it and Kineto's lean in towards it, and both settle back once it's gone
@@ -134,7 +133,6 @@
             return '<span class="nm alive ' + kind + '" aria-label="' + esc(row.name) + '">' + ch + '</span>';
         }
         if (LASER[String(row.name).toLowerCase()]) return '<span class="nm"><span class="lz">' + esc(row.name) + '</span></span>';
-        if (PICKLE[String(row.name).toLowerCase()]) return '<span class="nm"><span class="pkl">' + esc(row.name) + '</span></span>';
         if (GOLD[String(row.name).toLowerCase()]) return '<span class="nm"><span class="gold">' + esc(row.name) + '</span></span>';
         return '<span class="nm">' + esc(row.name) + '</span>';
     }
