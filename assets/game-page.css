@@ -1,7 +1,7 @@
 /* ==========================================================================
    GAME SCREEN (games/<folder>/index.html)
    ========================================================================== */
-.game-page { --game-color: #fd3a40; --play-size: clamp(96px, 11vw, 148px); --bar-h: clamp(12px, 1.3vw, 20px); }
+.game-page { --game-color: #fd3a40; --play-size: 110px; --play-size: clamp(96px, 11vw, 148px); --bar-h: clamp(12px, 1.3vw, 20px); }
 
 /* Tint the page with the game's main color. */
 .game-page .gp-glow {
@@ -20,6 +20,7 @@
 /* ---- Banner ---- */
 .gp-banner {
     position: relative;
+    height: 190px;
     height: clamp(190px, 25.4vw, 440px);
     margin-bottom: calc(var(--play-size) / 2 + 12px);
 }
@@ -35,7 +36,7 @@
 .gp-banner::after {     /* soft shade so the exit button and logo read on bright art */
     content: '';
     position: absolute;
-    inset: 0;
+    top: 0; right: 0; bottom: 0; left: 0;
     background: linear-gradient(180deg, rgba(6, 7, 13, 0.35), transparent 30%, transparent 70%, rgba(6, 7, 13, 0.25));
     pointer-events: none;
 }
@@ -52,10 +53,14 @@
 
 .gp-exit {
     position: absolute;
+    top: 12px;
     top: clamp(12px, 2vw, 24px);
+    left: 12px;
     left: clamp(12px, 2vw, 24px);
     z-index: 3;
+    width: 48px;
     width: clamp(48px, 5vw, 62px);
+    height: 48px;
     height: clamp(48px, 5vw, 62px);
     display: grid;
     place-items: center;
@@ -68,16 +73,20 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     transition: transform 0.35s var(--ease-spring), background 0.2s ease, border-color 0.2s ease;
 }
-.gp-exit svg { width: 55%; height: 55%; transition: transform 0.35s var(--ease-spring); }
+.gp-exit svg { width: 30px; height: 30px; transition: transform 0.35s var(--ease-spring); }
+@media (max-width: 1000px) { .gp-exit svg { width: 26px; height: 26px; } }
 .gp-exit:hover { transform: scale(1.06); background: rgba(6, 7, 13, 0.92); border-color: #fff; }
 .gp-exit:hover svg { transform: translateX(-4px); }
 .gp-exit:active { transform: scale(0.94); }
 
 .gp-logo {
     position: absolute;
+    top: 10px;
     top: clamp(10px, 2.4vw, 34px);
+    right: 14px;
     right: clamp(14px, 4vw, 60px);
     z-index: 3;
+    width: 120px;
     width: clamp(120px, 24vw, 380px);
     height: auto;
     filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.25));
@@ -108,8 +117,10 @@
     animation: gp-play-in 700ms var(--ease-spring) 250ms backwards;
 }
 .gp-play svg {
-    width: 42%;
-    height: 42%;
+    width: 46px;
+    height: 46px;
+    width: calc(var(--play-size) * 0.36);
+    height: calc(var(--play-size) * 0.36);
     filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
     transition: transform 0.4s var(--ease-spring);
 }
@@ -147,6 +158,8 @@
 
 /* ---- Title row ---- */
 .gp-main {
+    width: 100%;
+    max-width: 1180px;
     width: min(100%, 1180px);
     margin: 0 auto;
     padding: 0 var(--gutter) 90px;
@@ -156,12 +169,14 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
     gap: 24px;
+    margin-top: 4px;
     margin-top: clamp(4px, 1vw, 12px);
 }
 .gp-title {
     margin: 0;
     font-family: var(--font-head);
     font-weight: 700;
+    font-size: 2.4rem;
     font-size: clamp(2.4rem, 7vw, 5rem);
     line-height: 0.95;
     letter-spacing: 0.06em;
@@ -170,6 +185,7 @@
 }
 .gp-short {
     margin: 14px 0 0;
+    font-size: 1.05rem;
     font-size: clamp(1.05rem, 2vw, 1.35rem);
     font-weight: 600;
     color: #d4d8ea;
@@ -299,8 +315,11 @@
 
 /* ---- Long description ---- */
 .gp-desc {
+    width: 100%;
+    max-width: 860px;
     width: min(100%, 860px);
     margin: clamp(40px, 6vw, 72px) auto 0;
+    padding: 20px;
     padding: clamp(20px, 3.5vw, 36px) clamp(20px, 4vw, 44px);
     border-radius: 18px;
     border: 1.5px solid var(--border-strong);
@@ -308,6 +327,7 @@
     background: var(--surface);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    font-size: 1rem;
     font-size: clamp(1rem, 1.6vw, 1.12rem);
     line-height: 1.75;
     color: #d4d8ea;
@@ -409,8 +429,11 @@
 
 /* Trailer, screenshots and update posts: cards like "About the game". */
 .gp-extra {
+    width: 100%;
+    max-width: 860px;
     width: min(100%, 860px);
     margin: 22px auto 0;
+    padding: 18px;
     padding: clamp(18px, 3vw, 30px) clamp(18px, 4vw, 40px);
     border-radius: 18px;
     border: 1.5px solid var(--border-strong);
@@ -484,8 +507,11 @@
 /* [2026-12-16] an event going on in the game (game.js `event`) */
 .gp-event {
     position: relative;
+    width: 100%;
+    max-width: 860px;
     width: min(100%, 860px);
     margin: clamp(32px, 5vw, 56px) auto 0;
+    padding: 20px;
     padding: clamp(20px, 3.5vw, 30px) clamp(20px, 4vw, 44px);
     border-radius: 18px;
     border: 2px solid rgba(255, 255, 255, 0.85);
@@ -511,6 +537,7 @@
 .gp-event h2 {
     margin: 0 0 6px;
     font-family: var(--font-head);
+    font-size: 1.4rem;
     font-size: clamp(1.4rem, 3vw, 1.9rem);
 }
 .gp-event p { margin: 0; line-height: 1.65; font-size: clamp(1rem, 1.6vw, 1.1rem); color: #ffe9ea; }

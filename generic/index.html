@@ -37,6 +37,7 @@ The levels are AI and pretty bad, they don't use this things full potential.
 
 Controls [
     WASD to move, space to jump. Reach the sphere, try to get the fastest time!
+    V for first person
     esc to open pause menu
     r to reset
 ]
@@ -1337,7 +1338,13 @@ function gpPos() { return [player.position.x, player.position.y, player.position
 function gpEv(e, pos, extra) {
     var tm = gpTm();
     if (!tm || tm.off) return null;
-    return tm.ev(e, pos, extra);
+    // the game's own clock for this level (pauses not counted), so a slow connection
+    // can't stretch or shrink the time
+    var x = {};
+    for (var k in extra || {}) x[k] = extra[k];
+    if (e === 'cp' || e === 'goal' || e === 'pause' || e === 'resume')
+        x.gameMs = Math.round((pauseStartTime === null ? performance.now() : pauseStartTime) - levelStartTime);
+    return tm.ev(e, pos, x);
 }
 // a level starts (the ticket from the title screen; if the server let it go, a new one)
 function gpGo(level) {
@@ -1478,6 +1485,14 @@ var beta  = 0.6;         // pitch
 var radius = 8;
 var sensitivity = 0.0025;
 var maxBeta = Math.PI/2 - 0.05;
+// [first person] V (or the button on a touch screen) switches the view, and it's remembered
+var firstPerson = false;
+try { firstPerson = localStorage.getItem('pf_firstPerson') === '1'; } catch(e){}
+function toggleView(){
+    firstPerson = !firstPerson;
+    beta = firstPerson ? 0.15 : 0.6;
+    try { localStorage.setItem('pf_firstPerson', firstPerson ? '1' : '0'); } catch(e){}
+}
 document.addEventListener('mousemove', function(e){
     if(!pointerLocked) return;
     var dx = Math.max(-100, Math.min(100, e.movementX));
@@ -1505,6 +1520,7 @@ window.addEventListener('keydown', function(e){
         togglePause();
         return;
     }
+    if(e.code === "KeyV" && !e.repeat){ toggleView(); return; }
     keys[e.code] = true;
 }, {
     passive:false
@@ -1521,7 +1537,10 @@ if(IS_TOUCH){
         var ui = document.createElement('div'); ui.id = 'touch-ui';
         var pauseB = document.createElement('div'); pauseB.className = 'touch-small'; pauseB.style.left = '12px'; pauseB.textContent = '\u23F8';
         var resetB = document.createElement('div'); resetB.className = 'touch-small'; resetB.style.left = '66px'; resetB.textContent = '\u27F2';
-        ui.appendChild(pauseB); ui.appendChild(resetB);
+        var viewB = document.createElement('div'); viewB.className = 'touch-small'; viewB.style.left = '120px'; viewB.textContent = '\\u25CE';
+        viewB.setAttribute('aria-label', 'Change view');
+        viewB.addEventListener('touchstart', function(e){ toggleView(); e.preventDefault(); }, { passive: false });
+        ui.appendChild(pauseB); ui.appendChild(resetB); ui.appendChild(viewB);
         document.body.appendChild(ui);
         pauseB.addEventListener('touchstart', function(e){ togglePause(); e.preventDefault(); }, { passive: false });
         resetB.addEventListener('touchstart', function(e){ player.position.set(0, 5, 0); velocityY = 0; levelStartTime = performance.now(); if(pauseStartTime !== null) pauseStartTime = levelStartTime; gpSpawn(); e.preventDefault(); }, { passive: false });
@@ -2101,6 +2120,13 @@ function animate(){
             desiredVz = moveDir.z * SPEED;
         }
 
+        // Physics in small steps: on a slow screen (an iPad) one big step could carry the
+        // player right through a thin floor or trampoline.
+        var steps = Math.max(1, Math.ceil(delta * 120 - 0.01));
+        var frameDelta = delta;
+        for(var step = 0; step < steps; step++){
+        var delta = frameDelta / steps;
+
         // Apply gravity & movement 
         velocityY -= GRAVITY * delta;
         player.position.x += desiredVx * delta;
@@ -2223,6 +2249,8 @@ function animate(){
             gpDied();
             gpSpawn();
         }
+        } // (end of the small physics steps)
+        delta = frameDelta;
         
         // Rotate player smoothly toward movement dir like in path of light yay
         if(moveDir.lengthSq() > 0.000001){
@@ -2236,8 +2264,15 @@ function animate(){
     var camX = target.x + radius * Math.cos(beta) * Math.sin(alpha);
     var camY = target.y + radius * Math.sin(beta);
     var camZ = target.z + radius * Math.cos(beta) * Math.cos(alpha);
-    camera.position.set(camX, camY, camZ);
-    camera.lookAt(target);
+    player.visible = !firstPerson;
+    if(firstPerson){
+        var eye = target.clone(); eye.y += 0.35;
+        camera.position.copy(eye);
+        camera.lookAt(eye.x - (camX - target.x), eye.y - (camY - target.y), eye.z - (camZ - target.z));
+    } else {
+        camera.position.set(camX, camY, camZ);
+        camera.lookAt(target);
+    }
     renderer.render(scene, camera);
     
     if(!gamePaused) updateUI();

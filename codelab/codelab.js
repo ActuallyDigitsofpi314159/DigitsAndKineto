@@ -396,6 +396,11 @@
         if (window.DKNames) setTimeout(function () { DKNames.find(n); }, 0);
         return n;
     }
+    // [2026-12-25] a picture that goes to its profile (the name beside it does too, so the
+    // picture is skipped by keyboards and screen readers)
+    function avatarLink(a, size) {
+        return el('a', { 'class': 'cl-avlink', href: profileUrl(a.name), tabindex: '-1', 'aria-hidden': 'true' }, [avatar(a, size)]);
+    }
     var AV = ['#fd3a40', '#2c8aff', '#1fb57a', '#f5a623', '#9b59ff', '#ff6fb5', '#16b3c9', '#e8703a', '#6c7cff', '#c0d72f'];
     function avatar(a, size) {
         // [2026-12-17] a profile picture (once a moderator approved it), or a coloured circle
@@ -1844,7 +1849,7 @@
             }, 0);
         });
         editor.on('change', function () { if (!own) close(); });
-        // [2026-12-23] p5: typing fill( (or stroke, background, color, tint) writes red into it and opens the
+        // [2026-12-23] p5 (and ProcessingJS, [2026-12-25]): typing fill( (or stroke, background, color, tint) writes red into it and opens the
         // picker. The numbers are selected, so typing your own takes their place.
         var auto = null;   // { row, a, b } of the numbers just written, while they're still selected
         var closing = -1;  // the line whose ")" and ";" were written that way: typing them steps over them
@@ -1876,7 +1881,7 @@
             }
         });
         editor.commands.on('afterExec', function (e) {
-            if (format !== 'p5' || e.command.name !== 'insertstring' || e.args !== '(' || fileNow() !== 'js' || !editor.selection.isEmpty()) return;
+            if ((format !== 'p5' && format !== 'pjs') || e.command.name !== 'insertstring' || e.args !== '(' || fileNow() !== 'js' || !editor.selection.isEmpty()) return;
             var pos = editor.getCursorPosition(), line = editor.getSession().getLine(pos.row);
             var head = line.slice(0, pos.column), rest = line.slice(pos.column);
             var m = /(^|[^\w$])(fill|stroke|background|color|tint)\($/.exec(head);
@@ -1892,6 +1897,19 @@
             closing = pos.row;
             close();
             colorPicker(pos.row, a, b, 'call');
+        });
+        // [2026-12-25] ProcessingJS: typing "draw=" on its own line finishes it, like Khan Academy
+        editor.commands.on('afterExec', function (e) {
+            if (format !== 'pjs' || e.command.name !== 'insertstring' || e.args !== '=' || fileNow() !== 'js' || !editor.selection.isEmpty()) return;
+            var pos = editor.getCursorPosition(), line = editor.getSession().getLine(pos.row);
+            var head = line.slice(0, pos.column);
+            if (!/^\s*(var\s+)?draw\s*=$/.test(head) || line.slice(pos.column).trim()) return;
+            var tok = editor.getSession().getTokenAt(pos.row, pos.column);
+            if (tok && /comment|string|regex/.test(tok.type)) return;
+            var sp = /\s=$/.test(head) ? ' ' : '';
+            var text = sp + 'function' + (sp ? '() {};' : '(){};');
+            replace(pos.row, pos.column, pos.column, text);
+            goTo(pos.row, pos.column + text.length - 2);
         });
         editor.on('changeSession', close);
         editor.on('blur', function () { setTimeout(function () { if (pop && !pop.contains(document.activeElement)) close(); }, 150); });
@@ -2134,7 +2152,7 @@
             }
             head.appendChild(el('h1', { 'class': 'cl-title', text: p.title }));
             head.appendChild(el('div', { 'class': 'cl-by' }, [
-                avatar(p.author, 22), nameLink(p.author), el('span', { text: '· ' + FMT[p.format] + ' · ' + (p.up !== p.at ? 'updated ' + ago(p.up) : ago(p.at)) }),
+                avatarLink(p.author, 22), nameLink(p.author), el('span', { text: '· ' + FMT[p.format] + ' · ' + (p.up !== p.at ? 'updated ' + ago(p.up) : ago(p.at)) }),
                 p.hidden ? el('span', { 'class': 'cl-tag warn', text: p.modHidden ? 'hidden by a moderator' : 'hidden' }) : null
             ]));
             // [2026-12-21] an entry's documentation: anyone can send a better one for a moderator to compare
@@ -2552,12 +2570,12 @@
                     var ed = p.editors || [], asked = p.invites || [];
                     if (!ed.length && !asked.length) listBox.appendChild(el('p', { 'class': 'cl-empty', text: 'Nobody yet.' }));
                     ed.forEach(function (x) {
-                        listBox.appendChild(el('div', { 'class': 'cl-collab' }, [avatar(x, 28), nameLink(x), btn('Remove', 'small bad', function () {
+                        listBox.appendChild(el('div', { 'class': 'cl-collab' }, [avatarLink(x, 28), nameLink(x), btn('Remove', 'small bad', function () {
                             S.call('/lab/collab/remove', { id: p.id, uid: x.id }).then(function (j) { setEditors(j.program); draw(); }, function (e) { err.textContent = errText(e); });
                         })]));
                     });
                     asked.forEach(function (x) {
-                        listBox.appendChild(el('div', { 'class': 'cl-collab' }, [avatar(x, 28), nameLink(x), el('span', { 'class': 'cl-note', text: 'hasn’t answered yet' }), btn('Cancel request', 'small', function () {
+                        listBox.appendChild(el('div', { 'class': 'cl-collab' }, [avatarLink(x, 28), nameLink(x), el('span', { 'class': 'cl-note', text: 'hasn’t answered yet' }), btn('Cancel request', 'small', function () {
                             S.call('/lab/collab/remove', { id: p.id, uid: x.id }).then(function (j) { setEditors(j.program); draw(); }, function (e) { err.textContent = errText(e); });
                         })]));
                     });
@@ -3205,7 +3223,7 @@
             }
             var node = el('div', { 'class': 'cl-cm' + (c.pin ? ' pin' : '') + (isReply ? ' reply' : ''), id: 'c-' + c.id }, [
                 el('div', { 'class': 'cl-cm-head' }, [
-                    avatar(c.author, isReply ? 26 : 32),
+                    avatarLink(c.author, isReply ? 26 : 32),
                     el('div', { 'class': 'who' }, [
                         nameLink(c.author),
                         c.owner ? el('span', { 'class': 'cl-tag', text: 'creator' }) : null,
@@ -3642,7 +3660,7 @@
                 S.call(x.hidden ? '/lab/sub/unhide' : '/lab/sub/hide', { owner: pr.id, post: x.id }).then(function (j) { setSub(j.sub); toast(j.text); }, function (e) { toast(errText(e), true); });
             }));
             box.appendChild(el('div', { 'class': 'cl-cm' + (x.hidden ? ' cl-hidden' : '') }, [
-                el('div', { 'class': 'cl-cm-head' }, [avatar(pr, 32), el('div', { 'class': 'who' }, [nameLink(pr), el('span', { 'class': 'when', text: ago(x.at) + (x.edited ? ' (edited)' : '') })]),
+                el('div', { 'class': 'cl-cm-head' }, [avatarLink(pr, 32), el('div', { 'class': 'who' }, [nameLink(pr), el('span', { 'class': 'when', text: ago(x.at) + (x.edited ? ' (edited)' : '') })]),
                     icons.length ? el('div', { 'class': 'cl-cm-icons' }, icons) : null]),
                 x.hidden ? el('p', { 'class': 'cl-note', text: s.staff ? 'Hidden by ' + (x.hiddenBy || 'a moderator') + '. Only its owner and the staff see it.' : 'A moderator hid this update. Only you see it.' }) : null,
                 body

@@ -35,10 +35,10 @@
   #fph-msg { font-size: 14px; color: #a9b1c6; text-align: center; max-width: 420px; line-height: 1.5; }
   #fph-msg b { color: #fff; }
   #fph-exit { position: fixed; z-index: 60; bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 2px solid rgba(255,255,255,.8); background: rgba(6,7,13,.6); color: #fff; text-decoration: none; transition: opacity .3s; }
-  #fph-exit svg { width: 55%; height: 55%; }
+  #fph-exit svg { width: 24px; height: 24px; }
   body.playing #fph-exit { opacity: 0; pointer-events: none; }
   /* (phones: the joystick is bottom left, the game's title top left) */
-  @media (pointer: coarse) { #fph-exit { bottom: auto; top: max(8px, env(safe-area-inset-top)); left: calc(50% - 26px); transform: translateX(-50%); width: 40px; height: 40px; } }
+  @media (pointer: coarse) { #fph-exit { bottom: auto; top: max(8px, env(safe-area-inset-top)); left: calc(50% - 20px); width: 40px; height: 40px; } }
   /* phones: the game pauses with Escape (its own pause button doesn't show), so a pause button */
   #fph-pause { display: none; position: fixed; z-index: 60; top: max(8px, env(safe-area-inset-top)); left: calc(50% + 26px); transform: translateX(-50%); width: 40px; height: 40px; place-items: center; padding: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,.8); background: rgba(6,7,13,.6); color: #fff; touch-action: none; -webkit-tap-highlight-color: transparent; }
   #fph-pause svg { width: 50%; height: 50%; }

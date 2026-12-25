@@ -600,7 +600,7 @@ const WPLAY = window.DKScores && DKScores.playtime ? DKScores.playtime("wumpus",
 function countRoom() { if (WPLAY) WPLAY.count("rooms"); }
 function srvStartRound() {
   // ([2026-12-08] the last round's steps are judged first: its win has to count before the next)
-  const w = SRV.wait = { state: "pending" }, t0 = Date.now();
+  const t0 = Date.now(), w = SRV.wait = { state: "pending", t0: t0 };
   const go = function () {
     if (SRV.wait !== w) return;
     if (SRV.on && SRV.sh && (SRV.out.length || SRV.busy)) {
@@ -2118,7 +2118,8 @@ function updateTransition() {
   tProg = Math.min(1, tProg + dt / 1.5);
   // (the screen stays covered until the server's cave is here: [2026-12-08] this held at 0.5,
   // then the >= 0.5 below started the round anyway, so on a slow connection it went offline)
-  const held = !tSwapped && tProg >= 0.5 && tScene === "game" && SRV.wait && SRV.wait.state === "pending";
+  const held = !tSwapped && tProg >= 0.5 && tScene === "game" && SRV.wait && SRV.wait.state === "pending" &&
+    Date.now() - SRV.wait.t0 < 8000; // ([2026-12-25] never for longer: the round starts offline instead)
   if (held) tProg = 0.5;
   // fast in/out, lingers a little while covering the screen
   const e = tProg + 0.1 * Math.sin(2 * Math.PI * tProg);
@@ -2272,6 +2273,7 @@ function soundWatch() {
 let lastT = performance.now();
 let lastCursor = "";
 function frame(now) {
+  requestAnimationFrame(frame); // (first, so one bad frame can't freeze the game)
   dt = (now - lastT) / 1000;
   lastT = now;
   if (!(dt > 0)) dt = 0;
@@ -2294,7 +2296,6 @@ function frame(now) {
   const cur = wantPointer ? "pointer" : "default";
   if (cur !== lastCursor) { cv.style.cursor = cur; lastCursor = cur; }
   click = null;
-  requestAnimationFrame(frame);
 }
 document.addEventListener("visibilitychange", function () { lastT = performance.now(); });
 layout();

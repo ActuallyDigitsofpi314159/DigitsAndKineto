@@ -12,6 +12,7 @@
     var ROLES = { dev: 'DEV', helper: 'HELPER' };
     var LASER = { lazerman1: true };
     var GOLD = { filipe: true };
+    var PICKLE = { pickles23: true }; // [2026-12-25]
     var CODER = { coderguy: true }; // [2026-12-19] earned by writing 130 pieces of documentation for Code Lab
     var ALIVE = { digitsofpi: 'digits', kineto: 'kineto' };
     function html(row) {
@@ -23,6 +24,7 @@
         }
         if (LASER[key]) return '<span class="nm"><span class="lz">' + esc(shown) + '</span></span>';
         if (CODER[key]) return '<span class="nm"><span class="cg">' + esc(shown) + '</span></span>';
+        if (PICKLE[key]) return '<span class="nm"><span class="pkl">' + esc(shown) + '</span></span>';
         if (GOLD[key]) return '<span class="nm"><span class="gold">' + esc(shown) + '</span></span>';
         return '<span class="nm">' + esc(shown) + '</span>';
     }

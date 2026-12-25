@@ -650,3 +650,7 @@ button.cl-votes.cl-voteup { min-width: 9.6em; justify-content: center; }
 /* [2026-12-24] an uploaded game over the whole screen */
 .cl-preview.cl-gamefull { position: fixed !important; inset: 0; z-index: 1000; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0; border: 0; border-radius: 0; background: #000; aspect-ratio: auto; }
 .cl-gameexit { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px; z-index: 2; border: 0; border-radius: 9px; padding: 7px 11px; background: rgba(21, 23, 31, .85); color: #fff; font: 600 13px system-ui, sans-serif; cursor: pointer; opacity: .7; }
+
+/* [2026-12-25] profile pictures that are links */
+.cl-avlink { display: inline-flex; flex: none; border-radius: 50%; }
+.cl-avlink:hover .cl-av { filter: brightness(1.15); }
