@@ -971,8 +971,10 @@
                 j.places.slice(0, 12).forEach(function (p) { top.appendChild(el('div', '', '<span>' + esc(place(p)) + '</span><b>' + p.n + '</b>')); });
                 mapBox.appendChild(top);
             }
-            mapBox.appendChild(el('h3', '', 'Addresses several accounts used'));
-            if (!j.shared.length) mapBox.appendChild(el('p', 'adm-empty', 'None.'));
+            // [2026-12-25] a drop-down, closed to begin with: it's long
+            var shared = el('details', 'adm-shared', '<summary>Addresses several accounts used (' + j.shared.length + ')</summary>');
+            mapBox.appendChild(shared);
+            if (!j.shared.length) shared.appendChild(el('p', 'adm-empty', 'None.'));
             j.shared.forEach(function (x) {
                 var line = el('div', 'adm-pd-ip', '<code>' + esc(x.ip) + '</code> <span>' + esc(place(x.geo)) + '</span> <b>' + x.names.length + ' accounts:</b> ');
                 x.names.forEach(function (n) {
@@ -981,7 +983,7 @@
                     b.onclick = function () { box.openPlayer(n); };
                     line.appendChild(b);
                 });
-                mapBox.appendChild(line);
+                shared.appendChild(line);
             });
         }, function (e) { mapBox.innerHTML = '<h2>Where players are</h2>'; note(box, errText(e), true); });
     }

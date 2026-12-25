@@ -205,3 +205,5 @@
 .adm-page :is(h1, h2, h3, h4, p, li, summary, label, a, span, b, i, code) { min-width: 0; }
 .adm-page code, .adm-page pre { white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 600px) { .adm-btn { white-space: normal; text-align: center; } }
+/* [2026-12-25] the shared-addresses drop-down */
+.adm-shared > summary { cursor: pointer; padding: 10px 0; font: 700 16px var(--font-head); color: var(--text); }
