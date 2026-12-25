@@ -2290,8 +2290,10 @@
             load: loadAbout
         });
         var ran = ''; // (the code the program is running)
+        // ([2026-12-24] and who is running it, to fill in a player's name: the username and the nickname (display name), nothing else)
         function aboutProgram() {
-            return p ? { id: p.id, title: p.title, author: p.author ? shownName(p.author) : '', votes: p.votes, spinoffs: p.spinoffs, comments: p.comments, commentList: aboutComments.id === p.id ? aboutComments.list : [] } : {};
+            var me = meNow(), viewer = me ? { user: me.name, nick: shownName(me) } : {};
+            return Object.assign(viewer, p ? { id: p.id, title: p.title, author: p.author ? shownName(p.author) : '', votes: p.votes, spinoffs: p.spinoffs, comments: p.comments, commentList: aboutComments.id === p.id ? aboutComments.list : [] } : {});
         }
         // Program.getComments(): the comments anyone can read, fetched only for a program that asks for them
         onComments = function (id, list) { if (p && p.id === id) { keepComments(id, list); R.info(); } };
@@ -3474,7 +3476,7 @@
             box.appendChild(el('div', { 'class': 'cl-note', text: FORMAT_HELP }));
             box.appendChild(err);
             box.appendChild(el('div', { 'class': 'cl-row' }, [btn('Cancel', '', close), btn('Save', 'go', function () {
-                S.call('/lab/profile', { display: d.value, bio: b.value }).then(function () { close(); hoverCache = {}; profilePage(pr.name); }, function (e) { err.textContent = errText(e); });
+                S.call('/lab/profile', { display: d.value, bio: b.value }).then(function () { if (config.me) config.me.display = d.value.trim(); close(); hoverCache = {}; profilePage(pr.name); }, function (e) { err.textContent = errText(e); });
             })]));
         });
     }

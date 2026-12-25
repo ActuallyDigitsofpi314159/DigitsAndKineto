@@ -149,7 +149,7 @@ body.bad #dot { background: #fd3a40; }
 
         // ---- [2026-12-24] Program (CodeLab in C#): what a program can read about itself. Written into the program as plain
         // values in its own language, only when it asks. Every byte that isn't plain text is escaped, so words can't become code. ----
-        var GET = [['getId', 'id', 's'], ['getTitle', 'title', 's'], ['getAuthor', 'author', 's'], ['getVotes', 'votes', 'n'], ['getSpinoffCount', 'spinoffs', 'n'], ['getCommentCount', 'comments', 'n']];
+        var GET = [['getUsername', 'user', 's'], ['getNickname', 'nick', 's'], ['getId', 'id', 's'], ['getTitle', 'title', 's'], ['getAuthor', 'author', 's'], ['getVotes', 'votes', 'n'], ['getSpinoffCount', 'spinoffs', 'n'], ['getCommentCount', 'comments', 'n']];
         var SAFE = /^[A-Za-z0-9 .,!_-]$/;
         function num(v) { return Math.floor(Number(v)) || 0; }
         function bytes(v) { // (Lua: \ddd and C++: \ooo, over the UTF-8 bytes)

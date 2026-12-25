@@ -257,6 +257,8 @@ body.pg #out:empty { display: none; }
         "    return tree",
         "class _DkProgram:",
         "    def _i(self): return __import__('json').loads(globals().get('_dkinfo') or '{}')",
+        "    def getUsername(self): return str(self._i().get('user') or '')",
+        "    def getNickname(self): return str(self._i().get('nick') or '')",
         "    def getId(self): return str(self._i().get('id') or '')",
         "    def getTitle(self): return str(self._i().get('title') or '')",
         "    def getAuthor(self): return str(self._i().get('author') or '')",
