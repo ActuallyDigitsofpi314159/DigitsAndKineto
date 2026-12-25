@@ -277,8 +277,7 @@
                 popMenu(meBtn, function (m, close) {
                     m.appendChild(el('div', { 'class': 'cl-mhead' }, [avatar(me, 34), el('div', {}, [el('div', { text: me.name, style: 'font-weight:800;overflow:hidden;text-overflow:ellipsis' }), el('div', { 'class': 'u', text: 'Signed in' })])]));
                     m.appendChild(el('hr'));
-                    m.appendChild(menuLink('My profile and account', profileUrl(me.name), 'user'));
-                    m.appendChild(menuLink('Friends', profileUrl(me.name) + '#friends', 'user'));
+                    m.appendChild(menuLink('Profile', profileUrl(me.name), 'user'));
                     m.appendChild(menuLink('My subpage', profileUrl(me.name) + '#sub', 'news'));
                     m.appendChild(el('button', { type: 'button', role: 'menuitem', 'class': 'cl-mi', onclick: function () { close(); var b = topBox.querySelector('.cl-icon[aria-haspopup]'); if (b) notesMenu(b); } }, [svg('bell'), 'Notifications', noteCount ? el('b', { text: n }) : null]));
                     m.appendChild(el('hr'));

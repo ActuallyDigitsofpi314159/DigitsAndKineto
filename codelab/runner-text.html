@@ -13,7 +13,8 @@
              GitHub Actions builds it onto the cs-engine-out branch, and jsDelivr serves one commit of that
      A sandboxed frame has no cache of its own, so Code Lab downloads the engine's files once (an ordinary page, so the browser's
      cache works) and sends them here; a file that is missing is fetched from jsDelivr, the only address this page may connect to.
-     Programs print text; what they read (Console.ReadLine, cin, io.read) comes from the Input box. There are no files or network. -->
+     Programs print text; what they read (Console.ReadLine, cin, io.read) comes from the Input box. Lua also asks while it runs, once the box
+     has nothing left (C++ and C# still only read the box). There are no files or network. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/gh/ActuallyDigitsofpi314159/DigitsAndKineto@16abf6ae46144e8a49bf1845cc873c5fad943765/_framework/; worker-src blob:; connect-src https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>Code Lab text runner</title>
 <style>
@@ -28,6 +29,9 @@ body.bad #dot { background: #fd3a40; }
 #inp summary { cursor: pointer; padding: 5px 12px; }
 #inp textarea { display: block; box-sizing: border-box; width: 100%; height: 5.5em; resize: vertical; margin: 0; padding: 6px 12px; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #e8ebf5; background: #14161f; border: 0; border-top: 1px solid #262a3a; outline: none; }
 #out { flex: 1; margin: 0; padding: 10px 12px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0; }
+.ask input { flex: 1 1 9em; min-width: 0; font: inherit; font-size: 16px; color: #e8ebf5; background: #0f1119; border: 1px solid #5c8dd6; border-radius: 6px; padding: 3px 8px; }
+.ask button { font: 12px system-ui, sans-serif; color: #e8ebf5; background: #262a3a; border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
 .e { color: #ff8a8f; }
 .n { color: #98a1bd; font-family: system-ui, sans-serif; font-size: 12px; }
 </style>
@@ -199,15 +203,34 @@ body.bad #dot { background: #fd3a40; }
             'io.write = function(...) for i = 1, select("#", ...) do w(tostring((select(i, ...)))) end return io.stdout end',
             'io.stdout = { write = function(self, ...) return io.write(...) end, flush = function() end, close = function() end, setvbuf = function() end }',
             'io.stderr = { write = function(self, ...) for i = 1, select("#", ...) do __dke(tostring((select(i, ...)))) end return self end, flush = function() end, close = function() end }',
-            'io.read = function(f) return r(f == nil and "l" or f) end',
-            'io.lines = function() return function() return r("l") end end',
+            // (inside the program's own coroutines the question is handed out to the main program, which waits, then hands the answer back)
+            'local ASK, mine = {}, setmetatable({}, { __mode = "k" })',
+            'local create, resume, yield, running, pack, unpack = coroutine.create, coroutine.resume, coroutine.yield, coroutine.running, table.pack, table.unpack',
+            'local function ask(f) if mine[(running())] then return yield(ASK, f) end local v = r(f) if type(v) == "userdata" then v = v:await() end return v end',
+            'local function pass(co, t) if t[1] and t[2] == ASK then return pass(co, pack(resume(co, ask(t[3])))) end return unpack(t, 1, t.n) end',
+            'coroutine.create = function(f) local co = create(f) mine[co] = true return co end',
+            'coroutine.resume = function(co, ...) return pass(co, pack(resume(co, ...))) end',
+            'coroutine.wrap = function(f) local co = coroutine.create(f) return function(...) local t = pack(coroutine.resume(co, ...)) if not t[1] then error(t[2], 0) end return unpack(t, 2, t.n) end end',
+            'io.read = function(f) return ask(f == nil and "l" or f) end',
+            'io.lines = function() return function() return ask("l") end end',
             'io.open, io.popen, io.tmpfile, os.execute, os.remove, os.rename, os.tmpname, os.getenv, loadfile, dofile = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil',
             'io.input, io.output = function() return io.stdout end, function() return io.stdout end'
         ].join('\n');
+        // [2026-12-25] Lua asks while it runs: when the Input box has nothing left, io.read() gets a promise, and the page shows a box.
+        var rest = '', ended = false, answer = null;
         function runLua(code, input, about) {
-            var rest = String(input || '').replace(/\r/g, '');
+            rest = String(input || '').replace(/\r/g, '');
+            if (rest && rest.slice(-1) !== '\n') rest += '\n';
+            ended = false;
+            answer = null;
             function read(f) {
-                f = String(f).replace(/^\*/, '');
+                f = String(f == null ? 'l' : f).replace(/^\*/, '');
+                if (!ended && f !== 'a' && (f === 'n' ? !/\S/.test(rest) : !rest)) {
+                    return new Promise(function (done) {
+                        answer = function (v) { if (v === null) ended = true; else rest += v + '\n'; done(value(f)); };
+                        postMessage({ t: 'ask' });
+                    });
+                }
                 if (/^\d+$/.test(f)) { var n = +f, s = rest.slice(0, n); rest = rest.slice(n); return n && !s ? null : s; }
                 if (f === 'a') { var all = rest; rest = ''; return all; }
                 if (f === 'n') { var m = /^\s*([-+]?(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+))/.exec(rest); if (!m) { rest = ''; return null; } rest = rest.slice(m[0].length); return Number(m[1]); }
@@ -216,10 +239,12 @@ body.bad #dot { background: #fd3a40; }
                 if (i < 0) { line = rest; rest = ''; } else { line = rest.slice(0, i + (f === 'L' ? 1 : 0)); rest = rest.slice(i + 1); }
                 return line;
             }
+            // (wasmoon breaks on a JavaScript null: undefined is nil to it)
+            function value(f) { var v = read(f); return v === null ? undefined : v; }
             return factory.createEngine().then(function (lua) {
                 lua.global.set('__dkw', function (s) { write(s, false); });
                 lua.global.set('__dke', function (s) { write(s, true); });
-                lua.global.set('__dkr', read);
+                lua.global.set('__dkr', value);
                 return lua.doString(PRELUDE).then(function () { return lua.doString(luaAbout(about)); }).then(function () { return lua.doString(code); }).then(function () { try { lua.global.close(); } catch (e) {} return { ok: 1 }; }, function (e) {
                     try { lua.global.close(); } catch (x) {}
                     throw e;
@@ -287,6 +312,7 @@ body.bad #dot { background: #fd3a40; }
 
         onmessage = function (e) {
             var d = e.data;
+            if (d.t === 'answer') { if (answer) { var a = answer; answer = null; a(d.v); } return; }
             if (d.t === 'init') {
                 lang = d.lang;
                 d.files.forEach(function (f) { map.set(f.u, f.b); });
@@ -317,6 +343,7 @@ body.bad #dot { background: #fd3a40; }
             var d = e.data;
             if (d.t === 'out') add(d.x, d.e ? 'e' : '');
             else if (d.t === 'status') status(d.x, 'run');
+            else if (d.t === 'ask') ask(w);
             else if (d.t === 'ready') { workerReady = true; clearTimeout(slow); if (pending) { var p = pending; pending = null; go(p.code, p.input); } }
             else if (d.t === 'fail') { clearTimeout(slow); busy = false; if (d.init) { workerReady = false; status(NAMES[lang] + ' could not start here.', 'bad'); add('Could not start ' + NAMES[lang] + ': ' + d.x + ' (check your internet and press Restart).', 'e'); post('error', { message: NAMES[lang] + ' could not start.', line: 0, file: 'js', runtime: true }); } else fail(d.x, d.line, d.shown); }
             else if (d.t === 'done') {
@@ -329,6 +356,38 @@ body.bad #dot { background: #fd3a40; }
         w.onerror = function (e) { if (w === worker) { busy = false; fail(String(e && e.message || 'The program stopped.'), 0); } };
         return w;
     }
+    // [2026-12-25] the question box (Lua). What was printed without a new line is the question, and the answer goes on the same line.
+    var asking = null;
+    function dropAsk() { if (asking) { asking.remove(); asking = null; } }
+    function ask(w) {
+        dropAsk();
+        var q = partial;
+        partial = '';
+        var row = document.createElement('div'), label = document.createElement('span'), box = document.createElement('input'), send = document.createElement('button'), stop = document.createElement('button');
+        row.className = 'ask';
+        label.textContent = plain(q);
+        box.type = 'text'; box.autocomplete = 'off'; box.spellcheck = false; box.setAttribute('autocapitalize', 'off'); box.setAttribute('aria-label', plain(q) || 'Input for the program');
+        send.type = stop.type = 'button';
+        send.textContent = 'Enter'; stop.textContent = 'No more input';
+        function give(v) {
+            if (w !== worker || asking !== row) return;
+            dropAsk();
+            var line = q + (v === null ? '' : v);
+            if (line) addLine(line, '');
+            status('Running\u2026', 'run');
+            w.postMessage({ t: 'answer', v: v });
+        }
+        box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); give(box.value); } });
+        send.onclick = function () { give(box.value); };
+        stop.onclick = function () { give(null); };
+        row.appendChild(label); row.appendChild(box); row.appendChild(send); row.appendChild(stop);
+        out.appendChild(row);
+        asking = row;
+        out.scrollTop = out.scrollHeight;
+        status('Waiting for your input\u2026', 'run');
+        try { box.focus(); } catch (e) {}
+    }
+
     // (a line is added as it is finished; the last one, with no newline, when the program ends)
     var partial = '';
     var addRaw = add;
@@ -408,6 +467,7 @@ body.bad #dot { background: #fd3a40; }
             e.urls.every(function (u) { return typeof u === 'string' && BASES[lang].test(u); }) && e.bufs.every(function (b) { return b instanceof ArrayBuffer; }) ? e : null;
     }
     function reset() {
+        asking = null;
         out.textContent = ''; lines = 0; capped = false; tx.length = 0; partial = '';
         sty = { fg: '', bg: '', b: 0, d: 0, i: 0, u: 0, r: 0 };
     }
@@ -433,6 +493,7 @@ body.bad #dot { background: #fd3a40; }
         eng = engineOk(d);
         about = d.info || {};
         document.getElementById('inpsum').textContent = 'Input: what the program reads (' + (lang === 'cs' ? 'Console.ReadLine' : lang === 'cpp' ? 'cin' : 'io.read') + ')';
+        if (lang === 'lua') document.getElementById('inpsum').textContent = 'Input (optional): lines here answer io.read first, then it asks';
         start(String(d.files[lang] || ''));
     });
     up.postMessage({ type: 'ready' }, '*');
