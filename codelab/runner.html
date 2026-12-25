@@ -383,7 +383,9 @@ body.full.html { display: block; background: #fff; }
     // ---- [2026-12-25] your own uploaded pictures, sounds and videos: "media/<id>.<ext>" (the server only sends checked ones) ----
     var MEDIA = 'https://party.digitsandkineto.com/scores/api/lab/media/';
     var MEDIA_NAME = /^media\/([a-z0-9]{12}\.(?:png|jpg|gif|webp|wav|ogg|mp3|m4a|mp4|webm))$/;
-    function mediaUrl(n) { var m = typeof n === 'string' && MEDIA_NAME.exec(n); return m ? MEDIA + m[1] : ''; }
+    // (an approved profile picture's address works in getImage() too: loaded so that the canvas can still be read, for thumbnails)
+    var AVATAR = /^https:\/\/party\.digitsandkineto\.com\/scores\/api\/lab\/avatar\?[a-z0-9=&]+$/i;
+    function mediaUrl(n) { if (typeof n !== 'string') return ''; if (AVATAR.test(n)) return n; var m = MEDIA_NAME.exec(n); return m ? MEDIA + m[1] : ''; }
     var pictures = Object.create(null); // url -> Image
     function picture(url) {
         if (!pictures[url]) {
@@ -396,7 +398,7 @@ body.full.html { display: block; background: #fff; }
     }
     // (ProcessingJS wants a picture at once: the ones the code names are fetched before it starts)
     function preloadPictures(code) {
-        var re = /["'](media\/[a-z0-9]{12}\.(?:png|jpg|gif|webp))["']/g, m, all = [];
+        var re = /["'](media\/[a-z0-9]{12}\.(?:png|jpg|gif|webp)|https:\/\/party\.digitsandkineto\.com\/scores\/api\/lab\/avatar\?[a-z0-9=&]+)["']/g, m, all = [];
         while ((m = re.exec(code))) all.push(picture(mediaUrl(m[1])).done);
         return all.length ? Promise.race([Promise.all(all), new Promise(function (r) { setTimeout(r, 8000); })]) : Promise.resolve();
     }
@@ -423,7 +425,7 @@ body.full.html { display: block; background: #fff; }
             window.p5.prototype[k] = function (src) {
                 var args = [].slice.call(arguments);
                 if (Array.isArray(src)) args[0] = src.map(function (x) { return mediaUrl(x) || x; });
-                var u = mediaUrl(src);
+                var u = AVATAR.test(String(src)) ? "" : mediaUrl(src); // (a p5 program says "anonymous" itself for a profile picture)
                 if (u) { args[0] = u; if (k === 'createImg') { if (args.length < 2) args[1] = ''; if (typeof args[2] !== 'string') args.splice(2, 0, 'anonymous'); } }
                 var made = was.apply(this, args);
                 if (u && (k === 'createVideo' || k === 'createAudio') && made && made.elt) { made.elt.crossOrigin = 'anonymous'; made.elt.load(); }
