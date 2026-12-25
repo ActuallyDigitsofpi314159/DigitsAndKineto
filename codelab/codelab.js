@@ -504,12 +504,13 @@
     // [2026-12-18] the word "subscribe" in a comment is a link to the subpage of whoever wrote it
     // (not in code or in a link already)
     function subLinks(node, author) {
-        if (!author) return;
+        var name = author && author.name; // (the comment's author is { id, name, … })
+        if (!name) return;
         var texts = [], w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
         while (w.nextNode()) { var par = w.currentNode.parentNode; if (par.closest && !par.closest('pre, code, a') && /\bsubscribe\b/i.test(w.currentNode.nodeValue)) texts.push(w.currentNode); }
         texts.forEach(function (t) {
             var frag = document.createDocumentFragment(), parts = t.nodeValue.split(/(\bsubscribe\b)/i);
-            parts.forEach(function (s, i) { frag.appendChild(i % 2 ? el('a', { href: CL + 'subpage/' + encodeURIComponent(author), 'class': 'cl-sublink', text: s }) : document.createTextNode(s)); });
+            parts.forEach(function (s, i) { frag.appendChild(i % 2 ? el('a', { href: CL + 'subpage/' + encodeURIComponent(name), 'class': 'cl-sublink', text: s }) : document.createTextNode(s)); });
             t.parentNode.replaceChild(frag, t);
         });
     }
