@@ -47,7 +47,7 @@
     var PARTY = 'https://party.digitsandkineto.com';
     try { PARTY = localStorage.getItem('dk.party.api') || PARTY; } catch (e) {}
     var qs = new URLSearchParams(location.search);
-    var want = { run: qs.get('run') || '', reset: qs.get('reset') || '', report: qs.get('report') || '', bug: qs.get('bug') || '', labreport: qs.get('labreport') || '', labcreport: qs.get('labcreport') || '', labsreport: qs.get('labsreport') || '', labcontest: qs.get('labcontest') || '', labavatars: qs.get('labavatars') || '' };
+    var want = { run: qs.get('run') || '', reset: qs.get('reset') || '', report: qs.get('report') || '', bug: qs.get('bug') || '', labreport: qs.get('labreport') || '', labcreport: qs.get('labcreport') || '', labsreport: qs.get('labsreport') || '', labcontest: qs.get('labcontest') || '', labavatars: qs.get('labavatars') || '', task: qs.get('task') || '' };
 
     var me = null;       // { name, role }
     var tab = '';
@@ -189,16 +189,14 @@
     });
 
     // ---------------- the dashboard ----------------
+    // [2026-12-26] Tasks holds everything waiting (runs, reports, checks, resets); History the old lists
     var TABS = [
-        ['runs', 'Runs', ''],
-        ['stats', 'Stats', ''], // ([2026-12-09] Online's parties and Kick are here now)
-        ['players', 'Players', 'dev'],
-        ['resets', 'Resets', 'dev'],
-        ['reports', 'Reports', 'dev'],
-        ['bugs', 'Bugs', 'dev'], // [2026-12-12]
-        ['codelab', 'Code Lab'], // [2026-12-16] Code Lab's reports ([2026-12-19] the helpers too: what they decide has an Undo)
-        ['chat', 'Chat', 'dev'], // [2026-12-18] Digits and Kineto's own live chat
-        ['pi', 'Pi', 'dev'] // ([2026-12-09] Scores went: a score's Remove is in a player's dropdown, Wipe on the Pi tab)
+        ['tasks', 'Tasks', ''],
+        ['players', 'Users', ''], // (helpers: to read only)
+        ['stats', 'Stats', ''],
+        ['history', 'History', ''],
+        ['chat', 'Chat', 'dev'],
+        ['pi', 'Pi', 'dev']
     ];
     var bar, pane;
     function dash() {
@@ -227,7 +225,7 @@
         host.appendChild(bar);
         pane = el('div', 'adm-pane');
         host.appendChild(pane);
-        show(want.reset && me.role === 'dev' ? 'resets' : want.report && me.role === 'dev' ? 'reports' : want.bug && me.role === 'dev' ? 'bugs' : (want.labreport || want.labcreport || want.labsreport || want.labcontest || want.labavatars) ? 'codelab' : 'runs');
+        show('tasks');
     }
     function show(name) {
         stopTimers();
@@ -239,8 +237,8 @@
         });
         pane.innerHTML = '';
         var pg = document.querySelector('.adm-page');
-        if (pg) pg.classList.toggle('is-wide', name === 'runs'); // (the runs: as big as the window allows)
-        ({ runs: runsTab, stats: statsTab, players: playersTab, resets: resetsTab, reports: reportsTab, bugs: bugsTab, codelab: codelabTab, chat: chatTab, pi: piTab })[name]();
+        if (pg) pg.classList.toggle('is-wide', false); // (the runs: as big as the window allows)
+        ({ tasks: tasksTab, stats: statsTab, players: playersTab, history: historyTab, chat: chatTab, pi: piTab })[name]();
     }
 
     // ---------------- Chat: Digits and Kineto, live ----------------
@@ -503,6 +501,7 @@
     }
     // the next run to watch: the next one of the same game (or the first of all)
     function next(doneId) {
+        if (tab === 'tasks') { setTimeout(R.done, 1400); return; }
         var all = allRuns();
         var i = -1;
         all.forEach(function (r, k) { if (r.id === doneId) i = k; });
@@ -586,9 +585,9 @@
         };
         var when2 = function (t) { return t ? when(t) : 'never'; };
         var bad = function (into) { return function (e) { into.innerHTML = ''; into.appendChild(el('p', 'adm-note bad', esc(errText(e)))); }; };
+        var acctB = sec('Accounts and leaderboards'), gamesB = sec('Playtime by game', 'A player counts with a minute or more.');
         var nowB = sec('Right now', 'The parties open, with Kick (helpers too: the only thing that can be changed on this tab).'), daysB = sec('Players by day', 'A player counts after a minute of play that day (quick visits are left out). From the party server (what <b>dash-party stats</b> shows).'),
             hoursB = sec('Busiest hours', 'Players online on average, by hour (the Pi&rsquo;s time).'),
-            acctB = sec('Accounts and leaderboards'), gamesB = sec('Playtime by game', 'A player counts with a minute or more.'),
             holB = sec('DASH holiday event: Dashing All the Way', 'Each account counts once; a device counts once only if it was never signed in. The main game only.'),
             relayB = sec('Cloudflare relay', 'For players whose networks block direct links (1,000 GB a month free; setting it up: the Pi tab).');
         var load = function () {
@@ -687,7 +686,7 @@
         };
         var mapBox = el('div', 'adm-sub');
         box.appendChild(mapBox);
-        playersMap(mapBox, box);
+        if (me.role === 'dev') playersMap(mapBox, box);
         var helpersBox = el('div', 'adm-sub');
         box.appendChild(helpersBox);
         var bannedBox = el('div', 'adm-sub');
@@ -709,15 +708,20 @@
         find();
         var banned = function () {
             adm('/banned').then(function (j) {
-                bannedBox.innerHTML = '<h2>Banned usernames</h2><p class="adm-small">A temp ban shows when it ends; Unban ends it now.</p>';
+                var inB = drop(bannedBox, 'Banned usernames (' + (j.banned || []).length + ')', 'A temp ban shows when it ends; Unban ends it now.');
                 var b = j.banned || [];
-                if (!b.length) { bannedBox.appendChild(el('p', 'adm-empty', 'None.')); return; }
+                if (!b.length) { inB.appendChild(el('p', 'adm-empty', 'None.')); return; }
                 b.forEach(function (x) {
                     var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>' + (x.until ? 'temp ban until ' + esc(when(x.until)) + ', from ' : '') + esc(day(x.at)) + (x.by ? ' by ' + esc(x.by) : '') + '</span>');
-                    row.appendChild(sureButton('Unban', '', function () {
+                    if (x.others) row.appendChild(el('div', 'adm-small', 'Same address: ' + x.others.map(esc).join(', ')));
+                    if (x.ipBanned) row.appendChild(el('div', 'adm-small', 'IP/device banned'));
+                    if (x.canBlock) row.appendChild(sureButton('IP + device ban', '', function () {
+                        adm('/block', { name: x.name }).then(function (r) { note(box, 'Blocked ' + r.addresses + ' address(es) and ' + r.devices + ' device(s) for ' + x.name + '.'); banned(); }, function (e) { note(box, errText(e), true); });
+                    }));
+                    if (me.role === 'dev') row.appendChild(sureButton('Unban', '', function () {
                         adm('/unban', { name: x.name }).then(function () { note(box, x.until ? x.name + '\u2019s temp ban is over.' : x.name + ' can be used as a username again.'); banned(); find(); }, function (e) { note(box, errText(e), true); });
                     }));
-                    bannedBox.appendChild(row);
+                    inB.appendChild(row);
                 });
             }, function () {});
         };
@@ -728,15 +732,15 @@
         box.appendChild(deletedBox);
         var deleted = function () {
             adm('/deleted').then(function (j) {
-                deletedBox.innerHTML = '<h2>Deleted accounts</h2><p class="adm-small">Players deleted these themselves (the Account page). Each is kept 30 days, then gone for good. Restore puts it back with its scores and progress, if the player asks; they sign in again with their password.</p>';
+                var inD = drop(deletedBox, 'Deleted accounts (' + (j.deleted || []).length + ')', 'Players deleted these themselves. Each is kept 30 days, then gone for good.');
                 var d = j.deleted || [];
-                if (!d.length) { deletedBox.appendChild(el('p', 'adm-empty', 'None.')); return; }
+                if (!d.length) { inD.appendChild(el('p', 'adm-empty', 'None.')); return; }
                 d.forEach(function (x) {
                     var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>deleted ' + esc(day(x.at)) + ', gone for good ' + esc(day(x.until)) + '</span>');
-                    row.appendChild(sureButton('Restore', '', function () {
+                    if (me.role === 'dev') row.appendChild(sureButton('Restore', '', function () {
                         adm('/undelete', { name: x.name }).then(function (r) { note(box, r.text || x.name + '’s account is back.'); deleted(); find(); }, function (e) { note(box, errText(e), true); });
                     }));
-                    deletedBox.appendChild(row);
+                    inD.appendChild(row);
                 });
             }, function () {});
         };
@@ -744,15 +748,15 @@
         // who the helpers are (Make helper / Remove helper are on each player above)
         var helpers = function () {
             adm('/helpers').then(function (j) {
-                helpersBox.innerHTML = '<h2>Helpers</h2><p class="adm-small">Helpers can watch runs and approve or deny them, kick players (on the Stats tab, or with /kick in DASH Parkour, where their name shows ADMIN), and /report a player to you (the Reports tab). They can&rsquo;t ban, and they don&rsquo;t get the developer tools.</p>';
+                var inH = drop(helpersBox, 'Helpers (' + (j.helpers || []).length + ')', 'Helpers do Tasks (runs and first-pass moderation) and can read Users. They can&rsquo;t ban, and they don&rsquo;t see emails or addresses.');
                 var h = j.helpers || [];
-                if (!h.length) { helpersBox.appendChild(el('p', 'adm-empty', 'No helpers yet. Find a player above and click Make helper.')); return; }
+                if (!h.length) { inH.appendChild(el('p', 'adm-empty', 'No helpers yet. Find a player above and click Make helper.')); return; }
                 h.forEach(function (x) {
                     var row = el('div', 'adm-line', '<b>' + esc(x.name) + '</b> <span>since ' + esc(day(x.since)) + '</span>');
-                    row.appendChild(sureButton('Remove helper', 'no', function () {
+                    if (me.role === 'dev') row.appendChild(sureButton('Remove helper', 'no', function () {
                         adm('/helper', { name: x.name, on: false }).then(function (r) { note(box, r.text); helpers(); find(); }, function (e) { note(box, errText(e), true); });
                     }));
-                    helpersBox.appendChild(row);
+                    inH.appendChild(row);
                 });
             }, function () {});
         };
@@ -776,16 +780,26 @@
         if (!w) { alert('Type a reason first: they\u2019re told why.'); return null; }
         return w.slice(0, 300);
     }
+    // a closed drop-down in box (still open if it was), and where its lines go
+    function drop(box, title, intro) {
+        var was = box.querySelector('details'), d = el('details', 'adm-shared', '<summary>' + title + '</summary>');
+        d.open = !!(was && was.open);
+        d.appendChild(el('p', 'adm-small', intro));
+        box.innerHTML = '';
+        box.appendChild(d);
+        return d;
+    }
     function playerRow(p, box, reload) {
         var row = el('div', 'adm-player');
         row.dataset.lc = String(p.name).toLowerCase();
         var tag = p.role === 'dev' ? ' <span class="adm-tag dev">developer</span>' : p.role === 'helper' ? ' <span class="adm-tag helper">helper</span>' : '';
-        row.appendChild(el('div', 'adm-pname', '<button type="button" class="adm-plink" title="Email, playtime, scores, addresses (click again to close)">' + esc(p.name) + ' <span class="adm-caret" aria-hidden="true">&#9662;</span></button>' + tag + (p.hide ? ' <span class="adm-tag">hidden</span>' : '') + (p.locked > Date.now() ? ' <span class="adm-tag">temp banned until ' + esc(when(p.locked)) + '</span>' : '') + '<br><span>joined ' + esc(day(p.at)) + ' · ' + p.devices + ' device' + (p.devices === 1 ? '' : 's') + (p.won ? ' · beat DASH' : '') + '</span>'));
+        row.appendChild(el('div', 'adm-pname', '<button type="button" class="adm-plink" title="Email, playtime, scores, addresses (click again to close)">' + esc(p.name) + ' <span class="adm-caret" aria-hidden="true">&#9662;</span></button>' + tag +
+            ' <span class="adm-small">' + (p.online ? 'online now' : p.last ? 'last online ' + esc(ago(p.last)) : '') + ' · ' + (p.programs || 0) + ' program' + (p.programs === 1 ? '' : 's') + '</span>' + (p.hide ? ' <span class="adm-tag">hidden</span>' : '') + (p.locked > Date.now() ? ' <span class="adm-tag">temp banned until ' + esc(when(p.locked)) + '</span>' : '') + '<br><span>joined ' + esc(day(p.at)) + ' · ' + p.devices + ' device' + (p.devices === 1 ? '' : 's') + (p.won ? ' · beat DASH' : '') + '</span>'));
         row.querySelector('.adm-plink').onclick = function () { box.openPlayer(p.name, true); };
         var act = el('div', 'adm-pact');
         var done = function (text) { return function () { note(box, text); reload(); }; };
         var bad = function (e) { note(box, errText(e), true); };
-        if (p.role !== 'dev') {
+        if (p.role !== 'dev' && me.role === 'dev') {
             act.appendChild(sureButton(p.role === 'helper' ? 'Remove helper' : 'Make helper', '', function () {
                 adm('/helper', { name: p.name, on: p.role !== 'helper' }).then(function (j) { note(box, j.text); reload(); box.reloadHelpers(); }, bad);
             }, p.role === 'helper' ? 1 : 5));
@@ -800,11 +814,6 @@
                 var why = whyAsk('Rename ' + p.name + ' to ' + to.trim());
                 if (why === null) return;
                 adm('/rename', { name: p.name, to: to.trim(), why: why }).then(done(p.name + ' is ' + to.trim() + ' now.'), bad);
-            }));
-            act.appendChild(sureButton('Erase DASH runs', '', function () {
-                var why = whyAsk('Erase the DASH times of ' + p.name);
-                if (why === null) return;
-                adm('/erase', { name: p.name, why: why }).then(function (j) { note(box, 'Erased ' + j.n + ' DASH time' + (j.n === 1 ? '' : 's') + ' of ' + p.name + '.'); reload(); }, bad);
             }));
             act.appendChild(button('Temp ban', 'no', function () {
                 tempBanAsk(p.name, function (secs, why) {
@@ -871,15 +880,37 @@
             }));
             detail.appendChild(head);
             var facts = [
-                ['Email', j.email ? esc(j.email) : '<i>none</i>'],
+                ['Last online', j.online ? 'now' : esc(ago(j.last))],
                 ['Joined', esc(day(j.at))],
                 ['Playtime', esc(durMs(j.playMs)) + (j.games.length ? '' : ' (none yet)')],
                 ['Board scores', esc(j.boards)],
                 ['Devices', esc(j.devices) + (j.won ? ' · beat DASH' : '')]
             ];
+            if (me.role === 'dev') facts.unshift(['Email', j.email ? esc(j.email) : '<i>none</i>']);
             var dl = el('div', 'adm-pd-facts');
             facts.forEach(function (f) { dl.appendChild(el('div', '', '<span>' + f[0] + '</span><b>' + f[1] + '</b>')); });
             detail.appendChild(dl);
+            var progs = j.programs || [];
+            var pl = el('details', 'adm-shared', '<summary>Programs (' + progs.length + ')</summary>');
+            progs.forEach(function (g) {
+                var line = el('div', 'adm-line', '<a href="../codelab/?p=' + encodeURIComponent(g.id) + '" target="_blank" rel="noopener">' + esc(g.title) + '</a> <span>' + g.votes + ' vote' + (g.votes === 1 ? '' : 's') + (g.hidden ? ' · hidden' : '') + '</span>');
+                pl.appendChild(line);
+            });
+            detail.appendChild(pl);
+            var voted = el('div', '');
+            detail.appendChild(button('Who voted for their programs', 'small', function () {
+                adm('/votes', { name: j.name }).then(function (v) {
+                    voted.innerHTML = '';
+                    if (!v.programs.length) { voted.appendChild(el('p', 'adm-empty', 'No votes yet.')); return; }
+                    if (me.role === 'dev') voted.appendChild(el('p', 'adm-small', 'Voters with the same group number have used the same internet address.'));
+                    v.programs.forEach(function (g) {
+                        var d = el('details', 'adm-shared', '<summary>' + esc(g.title) + ' (' + g.voters.length + ')</summary>');
+                        g.voters.forEach(function (x) { d.appendChild(el('div', 'adm-pd-ip', '<b>' + esc(x.name) + '</b> <span class="adm-small">voted ' + esc(when(x.voted)) + (x.group ? ' · group ' + x.group : '') + '</span>')); });
+                        voted.appendChild(d);
+                    });
+                }, function (e) { note(box, errText(e), true); });
+            }));
+            detail.appendChild(voted);
             if (j.games.length) {
                 detail.appendChild(el('h3', '', 'Top games'));
                 var gl = el('div', 'adm-pd-games');
@@ -896,7 +927,7 @@
                 var sl = el('div', 'adm-pd-scores');
                 sc.forEach(function (x) {
                     var line = el('div', 'adm-line', '<b>' + esc(x.game) + ' · ' + esc(x.what) + '</b> <span>' + esc(x.time ? S.time(x.s) : x.dur ? S.dur(x.s) : x.s) + ' · ' + esc(day(x.at)) + '</span>');
-                    line.appendChild(sureButton('Remove', 'no small', function (b) {
+                    if (me.role === 'dev') line.appendChild(sureButton('Remove', 'no small', function (b) {
                         b.disabled = true;
                         adm('/remove', { name: j.name, board: x.board }).then(function () {
                             note(box, 'Removed ' + j.name + ' from ' + x.what + ' (' + x.game + ').');
@@ -907,9 +938,12 @@
                 });
                 detail.appendChild(sl);
             }
+            if (me.role !== 'dev') return;
             // [2026-12-14] a DASH time back on its board (a run denied or removed by mistake):
             // it goes on if it's their best there
-            detail.appendChild(el('h3', '', 'Put a DASH time back'));
+            var dash = el('details', 'adm-shared', '<summary>DASH Parkour fixes</summary>');
+            detail.appendChild(dash);
+            dash.appendChild(el('p', 'adm-small', 'Put a time back:'));
             var rs = el('div', 'adm-line');
             var rsLv = document.createElement('select');
             for (var li = 0; li < 16; li++) {
@@ -936,7 +970,12 @@
                     note(box, 'Put ' + S.time(r.ms) + ' back on ' + r.what + ' for ' + j.name + '.');
                 }, function (e) { b.disabled = false; note(box, errText(e), true); });
             }));
-            detail.appendChild(rs);
+            dash.appendChild(rs);
+            dash.appendChild(sureButton('Erase their DASH runs', 'no small', function () {
+                var why = whyAsk('Erase the DASH times of ' + j.name);
+                if (why === null) return;
+                adm('/erase', { name: j.name, why: why }).then(function (r) { note(box, 'Erased ' + r.n + ' DASH time(s) of ' + j.name + '.'); }, function (e) { note(box, errText(e), true); });
+            }));
             detail.appendChild(el('h3', '', 'Internet addresses <span class="adm-small">(the last ' + 5 + ', 90 days)</span>'));
             if (!j.ips.length) detail.appendChild(el('p', 'adm-empty', 'None yet (addresses are kept from Dec 9, 2026 on, as the account is used).'));
             j.ips.forEach(function (x) {
@@ -974,8 +1013,9 @@
                 j.places.slice(0, 12).forEach(function (p) { top.appendChild(el('div', '', '<span>' + esc(place(p)) + '</span><b>' + p.n + '</b>')); });
                 mapBox.appendChild(top);
             }
-            mapBox.appendChild(el('h3', '', 'Addresses several accounts used'));
-            if (!j.shared.length) mapBox.appendChild(el('p', 'adm-empty', 'None.'));
+            var shared = el('details', 'adm-shared', '<summary>Addresses several accounts used (' + j.shared.length + ')</summary>');
+            mapBox.appendChild(shared);
+            if (!j.shared.length) shared.appendChild(el('p', 'adm-empty', 'None.'));
             j.shared.forEach(function (x) {
                 var line = el('div', 'adm-pd-ip', '<code>' + esc(x.ip) + '</code> <span>' + esc(place(x.geo)) + '</span> <b>' + x.names.length + ' accounts:</b> ');
                 x.names.forEach(function (n) {
@@ -984,7 +1024,7 @@
                     b.onclick = function () { box.openPlayer(n); };
                     line.appendChild(b);
                 });
-                mapBox.appendChild(line);
+                shared.appendChild(line);
             });
         }, function (e) { mapBox.innerHTML = '<h2>Where players are</h2>'; note(box, errText(e), true); });
     }
@@ -1197,7 +1237,7 @@
     function codelabTab() {
         var box = el('div', 'adm-box');
         pane.appendChild(box);
-        box.appendChild(el('p', 'adm-small', 'Reports from <b>Code Lab</b>. A program report keeps a copy of the program as it was when it was reported (Show the code). <b>Hide</b> takes it out of the lists and its owner can&rsquo;t show it again (Unhide here undoes that). <b>Delete</b> removes it for good, with its comments and votes. Nothing here bans anyone: for that, use the Players tab.'));
+        box.appendChild(el('p', 'adm-small', 'Reports from <b>Code Lab</b>. A program report keeps a copy of the program as it was when it was reported (Show the code). <b>Hide</b> takes it out of the lists and its owner can&rsquo;t show it again (Unhide here undoes that). <b>Delete</b> removes it for good, with its comments and votes. Nothing here bans anyone: for that, use the Users tab.'));
         // [2026-12-21] each queue is a dropdown saying how many wait: the ones with something
         // waiting open by themselves, the empty ones are one line, and what was already
         // decided is folded away inside
@@ -1278,7 +1318,7 @@
                 if (!j.waiting.length) assetBox.appendChild(el('p', 'adm-empty', 'Nothing waiting.'));
                 var row = function (v, into) {
                     var card = el('div', 'adm-reset');
-                    card.appendChild(el('h3', '', '<span class="adm-tag">' + esc(j.kinds[v.kind] || v.kind) + '</span> ' + esc(v.kind === 'build' ? (v.info || 'an uploaded game') : v.url) + (v.state !== 'wait' ? ' <span class="adm-tag">' + (v.state === 'ok' ? 'approved' : 'turned down') + '</span>' : '')));
+                    card.appendChild(el('h3', '', '<span class="adm-tag">' + esc(j.kinds[v.kind] || v.kind) + '</span> ' + esc(v.kind === 'build' || v.kind === 'upload' ? (v.info || 'an uploaded file') : v.url) + (v.state !== 'wait' ? ' <span class="adm-tag">' + (v.state === 'ok' ? 'approved' : 'turned down') + '</span>' : '')));
                     // [2026-12-20] a picture is shown, not just its address (no referrer sent to the other site)
                     if (v.kind === 'image' && /^https:\/\//.test(v.url)) {
                         var im = document.createElement('img');
@@ -1292,7 +1332,8 @@
                     var act = el('div', 'adm-act');
                     var decide = function (state) { return function () { adm('/lab/asset', { url: v.url, state: state }).then(function () { loadAssets(); }, function (e) { note(box, errText(e), true); }); }; };
                     if (v.pid) { var a = el('a', 'adm-btn', 'Open its program'); a.href = '../codelab/?p=' + encodeURIComponent(v.pid); a.target = '_blank'; a.rel = 'noopener'; act.appendChild(a); }
-                    var t = el('a', 'adm-btn', v.kind === 'build' ? 'Play it (only you can)' : 'Look at the address'); t.href = v.kind === 'build' ? S.api + '/api' + v.look : v.url; t.target = '_blank'; t.rel = 'noopener noreferrer'; act.appendChild(t);
+                    if (v.kind === 'upload') assetPreview(v, card);
+                    var t = el('a', 'adm-btn', v.kind === 'build' ? 'Play it (only you can)' : v.kind === 'upload' ? 'Open the file' : 'Look at the address'); t.href = v.look ? S.api + '/api' + v.look : v.url; t.target = '_blank'; t.rel = 'noopener noreferrer'; act.appendChild(t);
                     if (v.state === 'wait') { act.appendChild(sureButton('Approve', '', decide('ok'))); act.appendChild(sureButton('Turn down', 'no', decide('no'))); }
                     else act.appendChild(sureButton('Undo', '', decide('wait')));
                     card.appendChild(act);
@@ -1357,7 +1398,7 @@
                 j.programs.forEach(function (v) {
                     var card = el('div', 'adm-reset' + (v.id === want.labreport ? ' on' : ''));
                     card.appendChild(el('h3', '', esc(v.title) + ' <span class="adm-tag">' + esc(v.state) + '</span> <span class="adm-tag">' + esc(v.reasonText) + '</span>' + (v.now ? (v.now.mod ? ' <span class="adm-tag">hidden by a moderator</span>' : v.now.hidden ? ' <span class="adm-tag">hidden by its owner</span>' : '') : ' <span class="adm-tag">deleted</span>')));
-                    card.appendChild(el('p', 'adm-small', 'By <b>' + esc(v.author.name) + '</b> · reported by ' + esc(v.by) + roleText(v.byRole) + ' ' + esc(when(v.at)) + decided(v)));
+                    card.appendChild(el('p', 'adm-small', 'By <b>' + esc(v.author.name) + '</b> · ' + (v.auto ? 'flagged by Code Lab itself' : 'reported by ' + esc(v.by) + roleText(v.byRole)) + ' ' + esc(when(v.at)) + decided(v)));
                     if (v.note) card.appendChild(el('p', '', '&ldquo;' + esc(v.note) + '&rdquo;'));
                     if (v.now && v.now.raw && v.now.raw.title) card.appendChild(el('p', 'adm-small', 'Title as typed: ' + esc(v.now.raw.title)));
                     if (v.now && v.now.v !== v.v) card.appendChild(el('p', 'adm-small', 'Saved again since the report (version ' + v.v + ' then, ' + v.now.v + ' now). Show the code is the reported version.'));
@@ -1508,6 +1549,268 @@
         }
     }
 
+
+    // ---------------- [2026-12-26] Tasks: everything waiting, one card at a time ----------------
+    var T = { list: [], i: 0, skipped: {} };
+    var KIND = { run: 'Run', program: 'Program report', comment: 'Comment report', subpost: 'Update report', avatar: 'Profile picture', asset: 'File', contest: 'Contest', doc: 'Documentation', reset: 'Password reset', chat: 'Chat report', message: 'Message report', bug: 'Bug report' };
+    var BANS = [['1 hour', 3600], ['6 hours', 21600], ['1 day', 86400], ['3 days', 259200], ['1 week', 604800], ['1 month', 2592000], ['1 year', 31536000], ['Forever (deletes the account)', 0]];
+    function banPick() {
+        var s = document.createElement('select');
+        s.className = 'adm-pick-ban';
+        BANS.forEach(function (b) { var o = document.createElement('option'); o.value = b[1]; o.textContent = b[0]; s.appendChild(o); });
+        s.value = '86400';
+        s.setAttribute('aria-label', 'How long the ban lasts');
+        return s;
+    }
+    function banNow(name, secs, why) {
+        return secs ? adm('/tempban', { name: name, secs: secs, why: why }) : adm('/ban', { name: name, why: why });
+    }
+    function tasksTab() {
+        var box = el('div', 'adm-box adm-tasks');
+        var bar2 = el('div', 'adm-task-bar');
+        var card = el('div', 'adm-card');
+        var stage = el('div', 'adm-runview'); // (a run's replay: kept, so it isn't loaded again each time)
+        box.appendChild(bar2);
+        box.appendChild(card);
+        box.appendChild(stage);
+        pane.appendChild(box);
+        R.view = stage; R.frameBox = null; R.ifr = null; R.ifrId = ''; R.ifrReady = false; R.games = []; R.busy = false;
+        var shown = '', said = '';
+        var keyOf = function (t) { return t.kind + ':' + t.id; };
+        var current = function () { return T.list[T.i] || null; };
+        function draw() {
+            var t = current();
+            shown = t ? keyOf(t) : '';
+            bar2.innerHTML = '';
+            card.innerHTML = '';
+            if (R.frameBox) R.frameBox.hidden = true;
+            if (said) { card.appendChild(el('p', 'adm-note', esc(said))); said = ''; }
+            if (!t) { R.sel = ''; card.appendChild(el('p', 'adm-empty', 'All done: nothing is waiting.')); return; }
+            bar2.appendChild(el('span', 'adm-count', (T.i + 1) + ' of ' + T.list.length));
+            bar2.appendChild(button('Back', 'ghost small', function () { T.i = (T.i + T.list.length - 1) % T.list.length; draw(); }));
+            bar2.appendChild(button('Skip', 'ghost small', function () { T.i = (T.i + 1) % T.list.length; draw(); }));
+            card.appendChild(el('p', 'adm-kind', esc(KIND[t.kind] || t.kind) + ' · ' + esc(ago(t.at))));
+            CARDS[t.kind](t.data, card, t);
+        }
+        // one is dealt with: off the list, on to the next
+        function gone(t, text) {
+            said = text || '';
+            var k = keyOf(t);
+            T.list = T.list.filter(function (x) { return keyOf(x) !== k; });
+            if (T.i >= T.list.length) T.i = 0;
+            if (shown === k) draw();
+            load(false);
+        }
+        function fail(e) { note(box, errText(e), true); load(false); }
+        function load(first) {
+            adm('/tasks').then(function (j) {
+                if (tab !== 'tasks') return;
+                var at = current() ? keyOf(current()) : '';
+                T.list = j.tasks || [];
+                var want1 = first ? [want.run, want.report, want.bug, want.reset, want.labreport, want.labcreport, want.labsreport, want.labcontest, want.task].filter(Boolean)[0] : '';
+                var i = -1;
+                T.list.forEach(function (t, k) { if (want1 ? (t.id === want1 || keyOf(t) === want1) : keyOf(t) === at) i = k; });
+                if (want1) {
+                    if (i < 0) said = 'That one has been dealt with already.';
+                    want.run = want.report = want.bug = want.reset = want.labreport = want.labcreport = want.labsreport = want.labcontest = want.task = '';
+                }
+                T.i = i >= 0 ? i : Math.min(T.i, Math.max(0, T.list.length - 1));
+                // (the card in front stays as it is unless it's gone: a replay or a marked line isn't lost)
+                if (first || !current() || keyOf(current()) !== shown) draw();
+                else if (bar2.firstChild) bar2.firstChild.textContent = (T.i + 1) + ' of ' + T.list.length;
+            }, function (e) { note(box, errText(e), true); });
+        }
+        function acts(into) { var a = el('div', 'adm-act'); into.appendChild(a); return a; }
+        function head(into, title, small) {
+            into.appendChild(el('h2', '', title));
+            if (small) into.appendChild(el('p', 'adm-small', small));
+        }
+        function quote(into, lines) {
+            var s = el('div', 'adm-said');
+            lines.forEach(function (l) { s.appendChild(el('p', 'adm-them', esc(l))); });
+            into.appendChild(s);
+        }
+        function link(into, text, href) { var a = el('a', 'adm-btn', text); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; into.appendChild(a); return a; }
+        // a decision: label, colour, whether a reason is asked, what it sends
+        function decide(a, t, label, cls, why, send, text) {
+            a.appendChild(sureButton(label, cls, function () {
+                var w = why ? whyAsk(label) : '';
+                if (w === null) return;
+                send(w).then(function (k) { gone(t, (k && k.text) || text || 'Done.'); }, fail);
+            }));
+        }
+        var lab = function (path, body) { return function (w) { var b = {}; Object.keys(body).forEach(function (k) { b[k] = body[k]; }); b.why = w; return adm('/lab' + path, b); }; };
+        var CARDS = {
+            run: function (v, c, t) {
+                var h = el('div', 'adm-runhead-box', '<p class="adm-wait">Getting the run&hellip;</p>');
+                c.appendChild(h);
+                R.sel = v.id; R.head = h; R.done = function () { gone(t); };
+                adm('/run', { id: v.id, nodata: true }).then(function (run) {
+                    if (shown === keyOf(t)) drawRun(run);
+                }, function (e) { h.innerHTML = ''; h.appendChild(el('p', 'adm-note bad', esc(errText(e)))); if (e && e.data && e.data.gone) gone(t); });
+            },
+            program: function (v, c, t) {
+                head(c, esc(v.title), 'By <b>' + esc(v.author.name) + '</b> · ' + esc(v.reasonText) + (v.auto ? ' · flagged by Code Lab itself' : ' · reported by ' + esc(v.by)));
+                if (v.note) quote(c, [v.note]);
+                var code = el('div', ''), a = acts(c);
+                a.appendChild(button('Show the code', '', function () {
+                    adm('/lab/snapshot', { id: v.id }).then(function (s) {
+                        code.innerHTML = '';
+                        Object.keys(s.files).forEach(function (k) { var pre = el('pre', 'adm-code'); pre.textContent = s.files[k]; code.appendChild(pre); });
+                    }, fail);
+                }));
+                if (v.now) link(a, 'Open in Code Lab', '../codelab/?p=' + encodeURIComponent(v.pid));
+                var d = acts(c);
+                if (v.now) decide(d, t, 'Hide', 'no', true, lab('/report', { id: v.id, action: 'hide' }));
+                if (v.now && me.role === 'dev') decide(d, t, 'Delete', 'no', true, lab('/report', { id: v.id, action: 'delete' }));
+                decide(d, t, 'Dismiss', '', false, lab('/report', { id: v.id, action: 'dismiss' }));
+                c.appendChild(code);
+            },
+            comment: function (v, c, t) {
+                var dev = me.role === 'dev';
+                head(c, esc(v.author.name), 'On &ldquo;' + esc(v.title) + '&rdquo; · reported by ' + esc(v.by) + (v.esc ? ' · <b>hidden by ' + esc(v.esc.by) + ', waiting for you</b>' : ''));
+                quote(c, [v.text]);
+                if (v.note) c.appendChild(el('p', 'adm-small', 'Reporter: ' + esc(v.note)));
+                var a = acts(c);
+                link(a, 'Open in Code Lab', '../codelab/?p=' + encodeURIComponent(v.pid));
+                var d = acts(c);
+                if (!dev) {
+                    decide(d, t, 'Hide', 'no', false, lab('/creport', { id: v.id, action: 'hide' }));
+                    decide(d, t, 'Dismiss', '', false, lab('/creport', { id: v.id, action: 'dismiss' }));
+                    return;
+                }
+                decide(d, t, 'Delete comment', 'no', true, lab('/creport', { id: v.id, action: 'delete' }));
+                decide(d, t, v.esc ? 'Put it back' : 'Dismiss', '', false, lab('/creport', { id: v.id, action: 'dismiss' }));
+                var b = acts(c), pick = banPick();
+                b.appendChild(pick);
+                b.appendChild(sureButton('Delete and ban', 'no', function () {
+                    var w = whyAsk('Delete the comment and ban ' + v.author.name);
+                    if (w === null) return;
+                    var secs = Number(pick.value);
+                    adm('/lab/creport', { id: v.id, action: 'delete', why: w }).then(function () {
+                        banNow(v.author.name, secs, w).then(function () { gone(t, 'Comment deleted and ' + v.author.name + ' banned.'); }, function (e) { gone(t, 'The comment is deleted, but the ban didn\u2019t work: ' + errText(e)); });
+                    }, fail);
+                }));
+            },
+            subpost: function (v, c, t) {
+                head(c, esc(v.owner.name) + '&rsquo;s subpage', 'On &ldquo;' + esc(v.sub) + '&rdquo; · reported by ' + esc(v.by));
+                quote(c, [v.text]);
+                var d = acts(c);
+                if (v.now) decide(d, t, 'Hide', 'no', true, lab('/sreport', { id: v.id, action: 'hide' }));
+                decide(d, t, 'Dismiss', '', false, lab('/sreport', { id: v.id, action: 'dismiss' }));
+            },
+            avatar: function (v, c, t) {
+                head(c, esc(v.name), v.had ? 'Replacing their picture' : '');
+                var img = el('img', 'adm-pic'); img.src = v.image; img.alt = 'Profile picture from ' + v.name; c.appendChild(img);
+                var d = acts(c);
+                decide(d, t, 'Approve', 'ok', false, lab('/avatar', { id: v.id, action: 'approve' }));
+                decide(d, t, 'Reject', 'no', true, lab('/avatar', { id: v.id, action: 'reject' }));
+            },
+            asset: function (v, c, t) {
+                head(c, esc(v.kind === 'build' || v.kind === 'upload' ? (v.info || 'an uploaded file') : v.url), '<span class="adm-tag">' + esc(v.kindName) + '</span> from <b>' + esc(v.name) + '</b>');
+                assetPreview(v, c);
+                var a = acts(c);
+                if (v.pid) link(a, 'Open its program', '../codelab/?p=' + encodeURIComponent(v.pid));
+                link(a, v.kind === 'build' ? 'Play it (only you can)' : v.kind === 'upload' ? 'Open the file' : 'Look at the address', v.look ? S.api + '/api' + v.look : v.url);
+                var d = acts(c);
+                var set = function (state) { return function () { return adm('/lab/asset', { url: v.url, state: state }); }; };
+                decide(d, t, 'Approve', 'ok', false, set('ok'), 'Approved.');
+                decide(d, t, 'Turn down', 'no', false, set('no'), 'Turned down.');
+            },
+            contest: function (v, c, t) {
+                head(c, esc(v.title), 'By <b>' + esc(v.by) + '</b>');
+                quote(c, [v.description].concat(v.reward ? ['Rewards: ' + v.reward] : []));
+                var a = acts(c);
+                link(a, 'Open the contest', '../codelab/?contest=' + encodeURIComponent(v.id));
+                var d = acts(c);
+                decide(d, t, 'Approve', 'ok', false, lab('/contest', { id: v.id, action: 'approve' }));
+                decide(d, t, 'Reject', 'no', true, lab('/contest', { id: v.id, action: 'reject' }));
+            },
+            doc: function (v, c) {
+                head(c, esc(v.entryName), 'From <b>' + esc(v.author && v.author.name) + '</b>. It&rsquo;s approved on Code Lab&rsquo;s Docs page, and leaves this list once it is.');
+                var a = acts(c);
+                link(a, 'Review in Code Lab', '../codelab/?docs=1');
+                if (v.program) link(a, 'Open the program', '../codelab/?p=' + encodeURIComponent(v.program.id));
+            },
+            reset: function (v, c, t) {
+                head(c, esc(v.name), esc(v.line) + '<br>Account made ' + esc(day(v.created)));
+                var d = acts(c);
+                var go = function (ok) { return function () { return S.call('/reset/decide', { id: v.id, ok: ok }); }; };
+                decide(d, t, 'Approve', 'ok', false, go(true), 'Approved: that device can choose a new password now.');
+                decide(d, t, 'Deny', 'no', false, go(false), 'Denied.');
+            },
+            chat: function (v, c, t) {
+                head(c, esc(v.name), 'Reported by ' + esc(v.by) + '. Tap their lines that break the rules to mark them.');
+                var said2 = el('div', 'adm-said'), flag = [], lc = String(v.name).toLowerCase();
+                v.lines.forEach(function (x, i) {
+                    var l = typeof x === 'string' ? { n: v.name, x: x } : x, mine = String(l.n).toLowerCase() === lc;
+                    var p = el('p', mine ? 'adm-them adm-pick' : '', '<b>' + esc(l.n) + ':</b> ' + esc(l.x));
+                    if (mine) p.onclick = function () { var k = flag.indexOf(i); if (k >= 0) flag.splice(k, 1); else flag.push(i); p.classList.toggle('on', k < 0); };
+                    said2.appendChild(p);
+                });
+                if (!v.lines.length) said2.appendChild(el('p', 'adm-empty', 'No chat came with this report.'));
+                c.appendChild(said2);
+                var d = acts(c);
+                decide(d, t, 'Dismiss', '', false, function () { return adm('/report', { id: v.id }); });
+                if (!v.account) return;
+                var pick = banPick();
+                d.appendChild(pick);
+                decide(d, t, 'Ban', 'no', true, function (w) {
+                    var secs = Number(pick.value), b = { id: v.id, flag: flag, why: w };
+                    if (secs) b.tempban = secs; else b.ban = true;
+                    return adm('/report', b);
+                });
+            },
+            message: function (v, c, t) {
+                head(c, esc(v.of), esc(v.reason) + ' · reported by ' + esc(v.by));
+                quote(c, v.profile ? ['Name shown: ' + ((v.snap && v.snap.display) || '(none)'), 'Bio: ' + ((v.snap && v.snap.bio) || '(none)')] : v.msgs.map(function (m) { return m.from + ': ' + m.x; }));
+                var d = acts(c);
+                var go = function (action) { return function () { return adm('/social/report', { id: v.id, action: action }); }; };
+                if (v.profile) link(d, 'Open their profile', '../profile/' + encodeURIComponent(v.of));
+                else decide(d, t, 'Remove messages', 'no', false, go('delete'), 'Removed.');
+                decide(d, t, 'Dismiss', '', false, go('dismiss'), 'Dismissed.');
+            },
+            bug: function (v, c, t) {
+                head(c, esc(v.by), v.where ? esc(v.where) : '');
+                quote(c, String(v.text).split('\n'));
+                if (v.ua) c.appendChild(el('p', 'adm-small', esc(v.ua)));
+                var set = function (state) { return function () { return adm('/bug', { id: v.id, state: state }); }; };
+                var d = acts(c);
+                decide(d, t, 'Fixed', 'ok', false, set('fixed'), 'Marked fixed.');
+                decide(d, t, 'Not a bug', '', false, set('notbug'), 'Marked not a bug.');
+                if (!v.account) return;
+                var pick = banPick();
+                d.appendChild(pick);
+                decide(d, t, 'Ban', 'no', true, function (w) { return banNow(v.by, Number(pick.value), w).then(set('notbug')); }, 'Banned ' + v.by + '.');
+            }
+        };
+        load(true);
+        timers.push(setInterval(function () { if (tab === 'tasks' && !document.hidden) load(false); }, 30000));
+    }
+    // a file waiting for a check, shown where it can be
+    function assetPreview(v, card) {
+        var m = null;
+        if (v.kind === 'upload') m = document.createElement(v.media === 'image' ? 'img' : v.media);
+        else if (v.kind === 'image' && /^https:\/\//.test(v.url)) { m = document.createElement('img'); m.referrerPolicy = 'no-referrer'; }
+        if (!m) return;
+        m.className = 'adm-media';
+        if (m.tagName !== 'IMG') { m.controls = true; m.preload = 'metadata'; } else m.alt = 'The picture to check';
+        m.src = v.kind === 'upload' ? S.api + '/api' + v.look : v.url;
+        card.appendChild(m);
+    }
+    // the old lists, with what was decided and its Undo (and Code Lab's limits)
+    var histPick = 'codelab';
+    function historyTab() {
+        var row = el('div', 'adm-act');
+        var views = [['codelab', 'Code Lab', codelabTab]].concat(me.role === 'dev' ? [['reports', 'Reports', reportsTab], ['bugs', 'Bugs', bugsTab], ['resets', 'Resets', resetsTab]] : []);
+        views.forEach(function (v) { row.appendChild(button(v[1], histPick === v[0] ? '' : 'ghost', function () { histPick = v[0]; show('history'); })); });
+        pane.appendChild(row);
+        var sub = tab;
+        // (those lists keep themselves fresh by their old tab's name)
+        tab = histPick;
+        (views.filter(function (v) { return v[0] === histPick; })[0] || views[0])[2]();
+        tab = sub === 'history' ? histPick : sub;
+    }
 
     // ---------------- Pi: dash-party commands ----------------
     var QUICK = [['Status', 'status'], ['Update', 'update'], ['Restart', 'restart'], ['Fix', 'fix'], ['Errors', 'errors'], ['Log', 'log'], ['Stats', 'stats'], ['History', 'history'], ['Bans', 'bans'], ['Relay', 'turn'], ['Test notice', 'notify test']];

@@ -269,9 +269,9 @@
         right.appendChild(iconBtn(light ? 'moon' : 'sun', light ? 'Switch to dark mode' : 'Switch to light mode', function () { setTheme(light ? 'dark' : 'light'); drawTop(); }));
         var me = signedIn() ? meNow() : null;
         if (me) {
-            var n = noteCount > 99 ? '99+' : String(noteCount);
+            var count = noteCount + todos.length, n = count > 99 ? '99+' : String(count);
             // ([2026-12-17] a dropdown, not a page of its own)
-            var bell = el('button', { type: 'button', 'class': 'cl-icon', title: 'Notifications', 'aria-haspopup': 'true', 'aria-label': noteCount ? n + ' new notifications' : 'Notifications', onclick: function () { notesMenu(bell); } }, [svg('bell'), noteCount ? el('span', { 'class': 'cl-badge', text: n }) : null]);
+            var bell = el('button', { type: 'button', 'class': 'cl-icon', title: 'Notifications', 'aria-haspopup': 'true', 'aria-label': count ? n + ' new notifications' : 'Notifications', onclick: function () { notesMenu(bell); } }, [svg('bell'), count ? el('span', { 'class': 'cl-badge', text: n }) : null]);
             right.appendChild(bell);
             var meBtn = el('button', { type: 'button', 'class': 'cl-me', 'aria-haspopup': 'true', title: me.name, onclick: function () {
                 popMenu(meBtn, function (m, close) {
@@ -322,9 +322,29 @@
             el('a', { href: 'https://opensource.org/licenses/MIT', target: '_blank', rel: 'noopener', text: 'Programs are under the MIT license' })
         ]));
     }
+    // [2026-12-26] staff: the tasks waiting on the admin page show in the notifications, each until
+    // someone deals with it (asked for fresh, so one done by anyone is just gone)
+    var todos = [];
+    function loadTodos() {
+        var role = signedIn() && ((S.player && S.player.role) || (config.me && config.me.role));
+        if (role !== 'dev' && role !== 'helper') { todos = []; return Promise.resolve(); }
+        return S.call('/admin/tasks', { brief: true }).then(function (j) {
+            var n = todos.length;
+            todos = j.tasks || [];
+            if (todos.length !== n) drawTop();
+        }, function () {});
+    }
+    function todoItem(t, picked) {
+        return el('a', { 'class': 'cl-noteitem unread', href: CL + '../admin/?task=' + encodeURIComponent(t.kind + ':' + t.id), target: '_blank', rel: 'noopener', onclick: function () { if (picked) picked(); } }, [
+            el('div', { 'class': 'nb' }, [el('div', { 'class': 'h' }, [el('b', { text: 'To do: ' }), t.title]), el('div', { 'class': 'when', text: ago(t.at) })]),
+            el('span', { 'class': 'dot', 'aria-label': 'Waiting' })
+        ]);
+    }
+    setTimeout(loadTodos, 1500);
     // the number of new notifications, now and then
     function pollNotes() {
         if (!signedIn() || document.hidden) return;
+        loadTodos();
         S.call('/lab/notes/count').then(function (j) { var n = Number(j && j.unseen) || 0; if (n !== noteCount) { noteCount = n; drawTop(); } }, function () {});
     }
     window.addEventListener('dk-notes', function (e) { noteCount = Number(e.detail) || 0; drawTop(); });
@@ -3210,6 +3230,10 @@
     function noteList(box, scroller, picked) {
         var foot = el('div', { 'class': 'cl-more-wait' }), last = '', busy = false, more = true, first = true, io = null;
         box.appendChild(foot);
+        // (staff: what's waiting comes first)
+        var todoBox = el('div', {});
+        box.insertBefore(todoBox, foot);
+        loadTodos().then(function () { todos.forEach(function (t) { todoBox.appendChild(todoItem(t, picked)); }); });
         function item(n) {
             var href = noteHref(n);
             // ([2026-12-18] a new tab, so the page you were on stays as it was)

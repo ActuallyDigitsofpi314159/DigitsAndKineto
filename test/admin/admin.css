@@ -205,3 +205,18 @@
 .adm-page :is(h1, h2, h3, h4, p, li, summary, label, a, span, b, i, code) { min-width: 0; }
 .adm-page code, .adm-page pre { white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 600px) { .adm-btn { white-space: normal; text-align: center; } }
+
+/* [2026-12-26] Tasks: one card at a time; drop-downs on Users */
+.adm-shared > summary { cursor: pointer; padding: 10px 0; font: 700 16px var(--font-head); color: var(--text); }
+.adm-task-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.adm-task-bar .adm-count { flex: 1; color: var(--text-2); }
+.adm-card { max-width: 640px; margin: 0 auto; background: rgba(255, 255, 255, .05); border: 1px solid var(--border-strong); border-radius: 18px; padding: 18px; overflow-wrap: anywhere; }
+.adm-card:empty { display: none; }
+.adm-card h2 { font: 700 20px var(--font-head); margin: 0 0 6px; color: var(--text); }
+.adm-kind { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--btn-purple-light); }
+.adm-card .adm-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.adm-card .adm-act .adm-btn { padding: 11px 18px; }
+.adm-pick-ban { border-radius: 9px; border: 1px solid #3a3f55; background: #0a0b12; color: #fff; padding: 9px; font: 15px var(--font-body); }
+.adm-pic { display: block; width: 180px; height: 180px; border-radius: 50%; object-fit: cover; }
+.adm-media { display: block; max-width: 100%; max-height: 260px; margin: 8px 0; border-radius: 10px; background: #fff; }
+.adm-code { max-height: 320px; overflow: auto; background: #0b0d16; border-radius: 10px; padding: 10px; font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
