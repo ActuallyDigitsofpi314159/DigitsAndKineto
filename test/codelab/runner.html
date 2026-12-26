@@ -745,6 +745,25 @@ body.full.html { display: block; background: #fff; }
     var store0 = {}; // (what the program had: from Code Lab with "run")
     var inner = null; // (an HTML program's frame)
 
+    // ---- [2026-12-26] pictures pasted in from DK Converter or Imagenator don't run here. The data
+    // itself is looked for too, so renaming the functions doesn't get round it. ----
+    var PASTED = [
+        /\bdraw(Image|GIF|SVG)\d{3}\.createData\b/, /\b(drawJPEGImage|drawReadablePixelArt|drawHugePixelArt|dkDrawSVG)\b/,
+        /DK CONVERTER UTILITY|\bDKC5\b|\bDKP2\b/, /["'`](!yn0\u0132|\$\u012d\u0113Z\u0145)/,
+        /\bimg180\b|\bKAImage4U\b|1689796942|\(\)\*\+,-\.\/0123456789:;<=>\?@ABCDEFGHIJ/,
+        /\bvexIMG\b|\bbase185\b| !#\$%&'\(\)\*\+-\.\/0123456789/,
+        /\bbase64ToPImage\b|["'`](data:[^"'`,]{0,40},)?cW9pZ/, /5733417664643072/
+    ];
+    function pasted(files) {
+        var s = Object.keys(files || {}).map(function (k) { return String(files[k]); }).join('\n').replace(/["'`]\s*\+\s*["'`]/g, '');
+        return PASTED.some(function (r) { return r.test(s); });
+    }
+    function refuse() {
+        var m = 'Error: image decoder failed (0x1A4).';
+        if (document.body.className.indexOf('full') === 0) document.body.textContent = m;
+        post('error', { message: m, line: 0, file: 'js', runtime: true });
+    }
+
     // ---- messages from Code Lab's page (and only from it): one "run" per frame, then
     // "update" with each edit (live editing) ----
     window.addEventListener('message', function (e) {
@@ -758,7 +777,7 @@ body.full.html { display: block; background: #fff; }
         }
         if (d.type === 'update') {
             if (!started || d.nonce !== nonce || !d.files) return;
-            if (!LIVE || format === 'html') return post('live', { result: 'rerun' });
+            if (!LIVE || format === 'html' || pasted(d.files)) return post('live', { result: 'rerun' });
             var r;
             try { r = update(String(d.files.js || '')); } catch (err) { r = 'rerun'; }
             return post('live', { result: r });
@@ -771,6 +790,7 @@ body.full.html { display: block; background: #fff; }
         if (d.canvas && d.canvas.w >= 100 && d.canvas.w <= 1000 && d.canvas.h >= 100 && d.canvas.h <= 1000 && d.canvas.w % 1 === 0 && d.canvas.h % 1 === 0) size = { w: d.canvas.w, h: d.canvas.h }; // ([2026-12-19] any whole number from 100 to 1000)
         if (d.full) document.body.className = 'full ' + format;
         store0 = d.store && typeof d.store === 'object' ? d.store : {};
+        if (pasted(d.files)) return refuse();
         if (format !== 'html') keep(store0, function (o) { post('store', { data: o }); });
         // ([2026-12-18] Code Lab's pictures of the owner's own art decoded first, so a program's
         // getImage in setup gets the picture and not a blank)
