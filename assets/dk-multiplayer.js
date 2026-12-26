@@ -3199,14 +3199,14 @@
   };
   // [2026-12-19] "he'll" is "hell" with the apostrophe taken out: it is put aside as plain letters while the rest is checked
   // (the same as scores-filter.js on the server: change both together)
-  var txtBuiltin = function txtBuiltin(s) {
+  var txtBuiltinPlain = function txtBuiltinPlain(s) {
     var mask = [];
     var t = s.replace(/\bhe['\u2019]ll\b/gi, function (m, at) {
       mask.push([at, m.length]);
       return "zzzzz".slice(0, m.length);
     });
     if (mask.length) {
-      var r = txtBuiltin(t).split("");
+      var r = txtBuiltinPlain(t).split("");
       for (var q = 0; q < mask.length; q++) for (var j = mask[q][0]; j < mask[q][0] + mask[q][1]; j++) r[j] = s.charAt(j);
       return r.join("");
     }
@@ -3286,6 +3286,128 @@
       }
     }
     return out.join("");
+  };
+  // [2026-12-25] look-alike "fonts" (bold or script math letters, full-width letters, circled ones, small capitals,
+  // upside-down, letters with lines through them, invisible spaces...) are read as plain letters
+  // first, and a hit hides the characters as typed (the same as scores-filter.js on the
+  // server: change both together)
+  var TXT_SMALL = { "\u1d00": "a", "\u0299": "b", "\u1d04": "c", "\u1d05": "d", "\u1d07": "e", "\ua730": "f", "\u0262": "g", "\u029c": "h", "\u026a": "i", "\u1d0a": "j", "\u1d0b": "k", "\u029f": "l", "\u1d0d": "m", "\u0274": "n", "\u1d0f": "o", "\u1d18": "p", "\u01eb": "q", "\u0280": "r", "\ua731": "s", "\u1d1b": "t", "\u1d1c": "u", "\u1d20": "v", "\u1d21": "w", "\u028f": "y", "\u1d22": "z" };
+  // upside-down letters, and (read turned round) the plain letters that are another one upside down
+  var TXT_FLIP = { "\u0250": "a", "\u0254": "c", "\u01dd": "e", "\u025f": "f", "\u0183": "g", "\u1d77": "g", "\u0265": "h", "\u0131": "i", "\u1d09": "i", "\u027e": "j", "\u029e": "k", "\u05df": "l", "\u026f": "m", "\u0279": "r", "\u0287": "t", "\u028c": "v", "\u028d": "w", "\u028e": "y" };
+  var TXT_FLIP_PLAIN = { b: "q", q: "b", d: "p", p: "d", n: "u", u: "n" };
+  var TXT_INVISIBLE = /^[\u00ad\u034f\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\uffa0]$/;
+  var TXT_MARKS;
+  try {
+    TXT_MARKS = new RegExp("\\p{M}+", "gu"); // (written this way for browsers that can't read it)
+  } catch (e) {
+    TXT_MARKS = /[\u0300-\u036f\u0483-\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]+/g;
+  }
+  // the text's whole characters (a math letter is two UTF-16 units)
+  var txtChars = function txtChars(s) {
+    var out = [];
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+        var d = s.charCodeAt(i + 1);
+        if (d >= 0xdc00 && d <= 0xdfff) {
+          out.push(s.charAt(i) + s.charAt(i + 1));
+          i++;
+          continue;
+        }
+      }
+      out.push(s.charAt(i));
+    }
+    return out;
+  };
+  var txtFoldChar = function txtFoldChar(ch) {
+    if (ch < "\u0080") {
+      return ch;
+    }
+    if (ch.length === 2) {
+      var cp = (ch.charCodeAt(0) - 0xd800) * 0x400 + (ch.charCodeAt(1) - 0xdc00) + 0x10000;
+      if (cp >= 0x1f1e6 && cp <= 0x1f1ff) {
+        return String.fromCharCode(97 + cp - 0x1f1e6); // (flag letters)
+      }
+      if (cp >= 0x1f150 && cp <= 0x1f169) {
+        return String.fromCharCode(97 + cp - 0x1f150); // (black circled letters)
+      }
+      if (cp >= 0x1f170 && cp <= 0x1f189) {
+        return String.fromCharCode(97 + cp - 0x1f170); // (black squared letters)
+      }
+    }
+    if (TXT_INVISIBLE.test(ch)) {
+      return "";
+    }
+    var low = ch.toLowerCase();
+    if (TXT_SMALL[low]) {
+      return TXT_SMALL[low];
+    }
+    // NFKD: a bold b -> b, a full-width w -> w, a circled c -> c, e with an accent -> e + the accent; then the accents and other marks go
+    return low.normalize ? low.normalize("NFKD").replace(TXT_MARKS, "") : low;
+  };
+  // the text as plain letters: text, and owner[j] = which character (of chars) text[j] came from
+  var txtFoldRun = function txtFoldRun(chars, order, turn) {
+    var text = "",
+      owner = [];
+    for (var n = 0; n < order.length; n++) {
+      var k = order[n],
+        ch = chars[k];
+      if (turn) {
+        var low = ch.toLowerCase();
+        ch = TXT_FLIP[low] || TXT_FLIP_PLAIN[low] || ch;
+      }
+      var f = txtFoldChar(ch);
+      for (var q = 0; q < f.length; q++) {
+        text += f.charAt(q);
+        owner.push(k);
+      }
+    }
+    return { text: text, owner: owner };
+  };
+  // the characters marked in hit[] as # (one # per UTF-16 unit, so the text keeps its length)
+  var txtHash = function txtHash(chars, hit) {
+    var out = "";
+    for (var k = 0; k < chars.length; k++) {
+      if (hit[k] && /\S/.test(chars[k])) {
+        out += chars[k].length === 2 ? "##" : "#";
+      } else {
+        out += chars[k];
+      }
+    }
+    return out;
+  };
+  var txtHits = function txtHits(R, r, hit) {
+    var any = false;
+    for (var j = 0; j < r.length; j++) {
+      if (r.charAt(j) === "#" && R.text.charAt(j) !== "#") {
+        hit[R.owner[j]] = true;
+        any = true;
+      }
+    }
+    return any;
+  };
+  var txtBuiltin = function txtBuiltin(s) {
+    s = String(s == null ? "" : s);
+    if (!s || /^[\x00-\x7f]*$/.test(s)) {
+      return txtBuiltinPlain(s);
+    }
+    var chars = txtChars(s),
+      order = [],
+      hit = [],
+      flip = false;
+    for (var k = 0; k < chars.length; k++) {
+      order.push(k);
+      if (TXT_FLIP[chars[k].toLowerCase()]) {
+        flip = true;
+      }
+    }
+    var R = txtFoldRun(chars, order, false);
+    var any = txtHits(R, txtBuiltinPlain(R.text), hit);
+    if (flip) {
+      var T = txtFoldRun(chars, order.slice().reverse(), true);
+      any = txtHits(T, txtBuiltinPlain(T.text), hit) || any;
+    }
+    return any ? txtHash(chars, hit) : s;
   };
   // [v1.1] Chat: a word split over several messages ("fu" then "ck") is caught by
   // checking each player's last few messages together; the earlier pieces are
@@ -3375,7 +3497,7 @@
     /\b\d{1,6}\s+(?:[a-z]+\s+){1,2}(?:street|avenue|ave|road|rd|drive|lane|ln|court|boulevard|blvd|circle|parkway|pkwy|highway|hwy|terrace)\b\.?/gi,
     /\b(?:discord|snapchat|snap chat|instagram|tiktok|tik tok|whatsapp|whats app|telegram|kik|facebook|messenger)\b/gi
   ];
-  var hidePrivate = function hidePrivate(text) {
+  var hidePrivatePlain = function hidePrivatePlain(text) {
     var out = String(text);
     for (var i = 0; i < CHAT_PRIVATE.length; i++) {
       out = out.replace(CHAT_PRIVATE[i], function (m, lead) {
@@ -3384,6 +3506,21 @@
       });
     }
     return out;
+  };
+  // [2026-12-25] and typed in those "fonts" (as on the server)
+  var hidePrivate = function hidePrivate(text) {
+    var out = hidePrivatePlain(text);
+    if (/^[\x00-\x7f]*$/.test(out)) {
+      return out;
+    }
+    var chars = txtChars(out),
+      order = [],
+      hit = [];
+    for (var k = 0; k < chars.length; k++) {
+      order.push(k);
+    }
+    var R = txtFoldRun(chars, order, false);
+    return txtHits(R, hidePrivatePlain(R.text), hit) ? txtHash(chars, hit) : out;
   };
 
   // ===================================================================
