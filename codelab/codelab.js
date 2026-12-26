@@ -573,7 +573,7 @@
             el('a', { 'class': 'pic', href: href, onclick: open, tabindex: '-1', 'aria-hidden': 'true' }, [art, el('div', { 'class': 'tags' }, [
                 p.thumb ? el('span', { 'class': 'cl-tag', text: FMT[p.format] }) : null,
                 p.spinoff ? el('span', { 'class': 'cl-tag', text: 'spin-off' }) : null,
-                p.hidden ? el('span', { 'class': 'cl-tag warn', text: p.waiting ? 'waiting for a check' : 'hidden' }) : null
+                p.hidden ? el('span', { 'class': 'cl-tag warn', text: 'hidden' }) : null
             ])]),
             el('div', { 'class': 'body' }, [
                 el('a', { 'class': 't', href: href, onclick: open, text: p.title }),
@@ -2154,7 +2154,7 @@
             head.appendChild(el('h1', { 'class': 'cl-title', text: p.title }));
             head.appendChild(el('div', { 'class': 'cl-by' }, [
                 avatarLink(p.author, 22), nameLink(p.author), el('span', { text: '· ' + FMT[p.format] + ' · ' + (p.up !== p.at ? 'updated ' + ago(p.up) : ago(p.at)) }),
-                p.hidden ? el('span', { 'class': 'cl-tag warn', text: p.modHidden ? 'hidden by a moderator' : p.waiting ? 'waiting for a check' : 'hidden', title: p.waiting && !p.modHidden ? 'A moderator checks it before others can see it. You can still open, run and change it.' : null }) : null
+                p.hidden ? el('span', { 'class': 'cl-tag warn', text: p.modHidden ? 'hidden by a moderator' : 'hidden' }) : null
             ]));
             // [2026-12-21] an entry's documentation: anyone can send a better one for a moderator to compare
             if (p.docFor) head.appendChild(el('div', { 'class': 'cl-credit cl-docfor' }, [
@@ -2828,7 +2828,7 @@
                 if (p && p.mine) {
                     m.appendChild(el('hr'));
                     m.appendChild(menuItem('Edit title & description', function () { close(); editDetails(); }, '', 'pencil'));
-                    if (!p.modHidden && !p.waiting) m.appendChild(menuItem(p.hidden ? 'Show in lists' : 'Hide from lists', function () { close(); doHide(); }, '', p.hidden ? 'eye' : 'hide'));
+                    if (!p.modHidden) m.appendChild(menuItem(p.hidden ? 'Show in lists' : 'Hide from lists', function () { close(); doHide(); }, '', p.hidden ? 'eye' : 'hide'));
                     var mePr = { id: p.author.id, name: p.author.name, sub: subInfo ? subInfo.s : null };
                     if (isSubpage()) m.appendChild(menuItem('Stop being my subpage', function () { close(); endSub(subInfo.s, function () { subInfo = null; drawHead(); drawBelow(); }); }, '', 'news'));
                     else m.appendChild(menuItem('Make this my subpage', function () {
@@ -2925,7 +2925,7 @@
                 saved = sent;
                 useProgram(j.program, true);
                 checkFolds();
-                toast(j.same ? 'No changes to save.' : j.program.waiting ? 'Saved. A moderator checks it before others can see it.' : had ? 'Saved.' : 'Saved a new thumbnail.');
+                toast(j.same ? 'No changes to save.' : had ? 'Saved.' : 'Saved a new thumbnail.');
                 assetNote(j);
             }, function (e) {
                 if (e.data && e.data.stale) toast('This program was saved from another tab or device meanwhile. Copy your changes, then reload the page to get that version.', true);
@@ -3010,7 +3010,7 @@
                         if (tpl && !of) {
                             return S.call('/lab/docs/submit', { entry: tpl.doc, pid: j.program.id }).then(function (r) { toast(r.state === 'approved' ? 'Published, and it\u2019s the documentation now!' : 'Published, and sent to the moderators to check.'); go('?doc=' + encodeURIComponent(tpl.doc)); }, function (e) { toast('Published, but it couldn\u2019t be sent for the docs: ' + errText(e), true); go('?p=' + j.program.id); });
                         }
-                        toast((of ? 'Your spin-off is saved.' : 'Published!') + (j.program.waiting ? ' A moderator checks it before others can see it.' : ''));
+                        toast(of ? 'Your spin-off is saved.' : 'Published!');
                         assetNote(j);
                         if (EMBED[format]) wantUpload = j.program.id;
                         go('?p=' + j.program.id);

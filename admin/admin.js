@@ -47,7 +47,7 @@
     var PARTY = 'https://party.digitsandkineto.com';
     try { PARTY = localStorage.getItem('dk.party.api') || PARTY; } catch (e) {}
     var qs = new URLSearchParams(location.search);
-    var want = { run: qs.get('run') || '', reset: qs.get('reset') || '', report: qs.get('report') || '', bug: qs.get('bug') || '', labreport: qs.get('labreport') || '', labcreport: qs.get('labcreport') || '', labsreport: qs.get('labsreport') || '', labcontest: qs.get('labcontest') || '', labavatars: qs.get('labavatars') || '', labwaiting: qs.get('labwaiting') || '' };
+    var want = { run: qs.get('run') || '', reset: qs.get('reset') || '', report: qs.get('report') || '', bug: qs.get('bug') || '', labreport: qs.get('labreport') || '', labcreport: qs.get('labcreport') || '', labsreport: qs.get('labsreport') || '', labcontest: qs.get('labcontest') || '', labavatars: qs.get('labavatars') || '' };
 
     var me = null;       // { name, role }
     var tab = '';
@@ -227,7 +227,7 @@
         host.appendChild(bar);
         pane = el('div', 'adm-pane');
         host.appendChild(pane);
-        show(want.reset && me.role === 'dev' ? 'resets' : want.report && me.role === 'dev' ? 'reports' : want.bug && me.role === 'dev' ? 'bugs' : (want.labreport || want.labcreport || want.labsreport || want.labcontest || want.labavatars || want.labwaiting) ? 'codelab' : 'runs');
+        show(want.reset && me.role === 'dev' ? 'resets' : want.report && me.role === 'dev' ? 'reports' : want.bug && me.role === 'dev' ? 'bugs' : (want.labreport || want.labcreport || want.labsreport || want.labcontest || want.labavatars) ? 'codelab' : 'runs');
     }
     function show(name) {
         stopTimers();
@@ -1224,7 +1224,6 @@
         var assetQ = queue('Outside addresses', 'Uploaded pictures, sounds and videos wait here too. HTML programs name pictures, sounds, videos, scripts, stylesheets and links from other sites. They load or open only after you say yes here (links to Digits and Kineto, Khan Academy and GitHub need no check). Look at the address itself: for a script, only approve one you trust, since it runs inside the program. Approving covers the address without its ?part.');
         var picQ = queue('Profile pictures');
         var contQ = queue('Contests');
-        var waitQ = queue('Programs waiting for a check', 'When moderators have hidden or deleted 3 of someone&rsquo;s programs within 90 days, for the next 14 days their new programs and changes wait here before others can see them (they still see their own). <b>Approve</b> lets everyone see it. <b>Hide</b> is a moderator&rsquo;s hide, and another strike. Undoing a hide on a report, or Unhide, takes its strike back.');
         var progQ = queue('Program reports');
         var comQ = queue('Comment reports');
         var subQ = queue('Subpage update reports');
@@ -1384,7 +1383,7 @@
                         }, function (e) { note(box, errText(e), true); });
                     }));
                     if (v.now) act.appendChild(open(v.pid));
-                    var decide = function (action) { return function () { adm('/lab/report', { id: v.id, action: action }).then(function (k) { note(box, k.text); load(); loadWait(); }, function (e) { note(box, errText(e), true); }); }; };
+                    var decide = function (action) { return function () { adm('/lab/report', { id: v.id, action: action }).then(function (k) { note(box, k.text); load(); }, function (e) { note(box, errText(e), true); }); }; };
                     if (v.state === 'open') {
                         if (v.now) act.appendChild(sureButton('Hide', 'no', decide('hide')));
                         if (v.now && me.role === 'dev') act.appendChild(sureButton('Delete', 'no', decide('delete'), 2));
@@ -1443,41 +1442,6 @@
         };
         load();
         timers.push(setInterval(function () { if (tab === 'codelab' && !document.hidden) load(); }, 30000));
-        // [2026-12-25] programs waiting for a check (from someone with 3 strikes)
-        var loadWait = function () {
-            adm('/lab/waiting').then(function (j) {
-                var into = waitQ.body;
-                into.innerHTML = '';
-                waitQ.count(j.waiting.length);
-                if (!j.waiting.length) into.appendChild(el('p', 'adm-empty', 'Nothing waiting.'));
-                var row = function (v, where) {
-                    var done = !!v.checked;
-                    var card = el('div', 'adm-reset' + (v.id === want.labwaiting ? ' on' : ''));
-                    card.appendChild(el('h3', '', esc(v.title) + (done ? ' <span class="adm-tag">' + (v.checked.ok ? 'approved' : 'hidden') + '</span>' : '')));
-                    card.appendChild(el('p', 'adm-small', 'By <b>' + esc(v.author.name) + '</b> \u00B7 ' + (done ? (v.checked.ok ? 'approved' : 'hidden') + ' by ' + esc(v.checked.by) + ' ' + esc(when(v.checked.at)) : 'waiting since ' + esc(when(v.at))) + (v.heldUntil ? ' \u00B7 on hold until ' + esc(day(v.heldUntil)) : '')));
-                    if (v.raw && v.raw.title) card.appendChild(el('p', 'adm-small', 'Title as typed: ' + esc(v.raw.title)));
-                    if (v.description) card.appendChild(el('p', 'adm-small', 'Description: ' + esc(v.description)));
-                    if (v.strikes.length) card.appendChild(el('p', 'adm-small', 'Hidden before: ' + v.strikes.map(function (x) { return '&ldquo;' + esc(x.title) + '&rdquo; (by ' + esc(x.by) + ', ' + esc(day(x.at)) + ')'; }).join(', ')));
-                    var act = el('div', 'adm-act');
-                    act.appendChild(open(v.id));
-                    var decide = function (action) { return function () { adm('/lab/wait', { id: v.id, action: action }).then(function (k) { note(box, k.text); loadWait(); load(); }, function (e) { note(box, errText(e), true); }); }; };
-                    if (!done) { act.appendChild(sureButton('Approve', '', decide('approve'))); act.appendChild(sureButton('Hide', 'no', decide('hide'))); }
-                    else act.appendChild(sureButton('Undo', '', decide('undo')));
-                    if (me.role === 'dev' && v.strikes.length) act.appendChild(sureButton('Clear ' + esc(v.author.name) + '\u2019s strikes', '', function () { adm('/lab/strikes', { id: v.author.id, clear: true }).then(function (k) { note(box, k.text); loadWait(); }, function (e) { note(box, errText(e), true); }); }));
-                    card.appendChild(act);
-                    where.appendChild(card);
-                };
-                j.waiting.forEach(function (v) { row(v, into); });
-                if ((j.decided || []).length) {
-                    var was = folded(into, 'waits', 'Decided this week (Undo puts it back to waiting)', j.decided.length);
-                    j.decided.forEach(function (v) { row(v, was); });
-                }
-                var on = into.querySelector('.adm-reset.on');
-                if (on) { openUp(on); on.scrollIntoView({ block: 'center' }); want.labwaiting = ''; }
-            }, function (e) { note(box, errText(e), true); });
-        };
-        loadWait();
-        timers.push(setInterval(function () { if (tab === 'codelab' && !document.hidden) loadWait(); }, 30000));
             // [2026-12-21] documentation waiting for a check (it's approved on Code Lab's Docs page)
         var loadDocs = function () {
             S.call('/lab/docs/pending').then(function (j) {
