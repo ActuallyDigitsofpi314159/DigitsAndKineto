@@ -399,8 +399,24 @@
         function link(text, fn) { return el('button', { 'class': 'dkn-link', type: 'button', text: text, onclick: function () { if (!busy) fn(); } }); }
         name.value = player ? player.name : String(opts.name || old).replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
 
+        // [2026-12-26] the picture code for a new account
+        var capId = '';
+        var capHead = el('label', { text: 'Type the numbers in the picture' });
+        var capPic = el('img', { alt: 'Picture of five numbers', width: '200', height: '70', style: 'display:block;margin:0 auto 8px' });
+        var capIn = el('input', { maxlength: '5', inputmode: 'numeric', autocomplete: 'off', placeholder: '5 numbers' });
+        var capNew = el('button', { 'class': 'dkn-link', type: 'button', text: 'New picture', onclick: function () { loadCap(); } });
+        var capBox = el('div', {}, [capHead, capPic, capIn, capNew]);
+        function loadCap() {
+            capId = ''; capIn.value = ''; capPic.removeAttribute('src');
+            call('/captcha').then(function (j) {
+                if (!j || !j.id) return;
+                capId = j.id;
+                capPic.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(j.svg);
+            }, function () {});
+        }
+
         var form = el('form', { onsubmit: submit, novalidate: '' }, [
-            nameL, name, emailHead, email, priv, noMail, passL, pass, forgotRow, pass2L, pass2, updL, ageL, ipNote,
+            nameL, name, emailHead, email, priv, noMail, passL, pass, forgotRow, pass2L, pass2, updL, ageL, capBox, ipNote,
             el('div', { 'class': 'dkn-row' }, [bPass, bOut]),
             err,
             el('div', { 'class': 'dkn-row' }, [closeBtn, go]),
@@ -511,6 +527,8 @@
             show(forgotRow, f.forgot);
             show(ipNote, v === 'create' || v === 'login');
             show(agreeNote, v === 'create');
+            show(capBox, v === 'create');
+            if (v === 'create' && !keepMsg) loadCap();
             resetBtn();
             show(bPass.parentNode, f.acts);
             show(go, f.go);
@@ -630,7 +648,7 @@
                 var em = skipMail ? '' : email.value.trim();
                 if (!skipMail && !EMAIL_OK.test(em)) { fail({ error: em ? 'That email address doesn\'t look right.' : 'Type your email address (for resetting your password), or press SKIP.' }); email.focus(); return; }
                 if (!skipMail && !age.checked) { fail({ error: 'To add an email, tick "I\'m 13 or older". Or press SKIP: no email.' }); age.focus(); return; }
-                body = { name: n, pass: np, mode: 'create', email: em };
+                body = { name: n, pass: np, mode: 'create', email: em, cap: { id: capId, text: capIn.value } };
                 if (!skipMail) body.age = true;
                 if (skipMail) { try { sessionStorage.setItem(SKIP_KEY, '1'); } catch (e) {} } // (not asked again this visit)
                 var wantsNews = upd.checked && !skipMail;
@@ -667,6 +685,7 @@
                         setTimeout(function () { (pass.value ? pass2 : pass).focus(); }, 30);
                         return;
                     }
+                    if (making) loadCap(); // (each picture is good for one try)
                     fail(e);
                 });
             } else if (view === 'pass') {
