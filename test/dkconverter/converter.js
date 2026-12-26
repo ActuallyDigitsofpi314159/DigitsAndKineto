@@ -1820,7 +1820,6 @@ async function readImage(file, maxDimension) {
         const context = canvas.getContext('2d', { willReadFrequently: true });
         if (!context) throw new Error('Could not create an image canvas.');
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        // image output is switched off: pictures come out fully transparent
         return { width: canvas.width, height: canvas.height, rgba: new Uint8ClampedArray(canvas.width * canvas.height * 4) };
     } finally {
         URL.revokeObjectURL(url);
