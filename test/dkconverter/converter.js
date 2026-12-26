@@ -1820,7 +1820,7 @@ async function readImage(file, maxDimension) {
         const context = canvas.getContext('2d', { willReadFrequently: true });
         if (!context) throw new Error('Could not create an image canvas.');
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        return { width: canvas.width, height: canvas.height, rgba: new Uint8ClampedArray(canvas.width * canvas.height * 4) };
+        return { width: canvas.width, height: canvas.height, rgba: context.getImageData(0, 0, canvas.width, canvas.height).data };
     } finally {
         URL.revokeObjectURL(url);
     }
@@ -2644,7 +2644,7 @@ async function processGIF(file, maxDimension, settings) {
             sourceContext.putImageData(sourceImage, 0, 0);
             outputContext.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
             outputContext.drawImage(sourceCanvas, 0, 0, outputCanvas.width, outputCanvas.height);
-            rawFrames.push(new Uint8Array(outputCanvas.width * outputCanvas.height * 4));
+            rawFrames.push(new Uint8Array(outputContext.getImageData(0, 0, outputCanvas.width, outputCanvas.height).data));
             outputFrameDelays.push(frameSelection.delays[encodedFrameCount + rawFrames.length - 1]);
         }
 
@@ -2817,8 +2817,7 @@ async function processSVG(file, maxDimension, settings) {
     await yieldToBrowser();
     const drawing = readSVGDrawing(text, maxDimension);
     const precision = svgPrecisionForQuality(settings.imageQuality);
-    const offCanvas = drawing.shapes.map(shape => ({ ...shape, steps: shape.steps.map(step => ({ ...step, pts: (step.pts || []).map(v => v - 100000) })) }));
-    const packedShapes = packSVGShapes(offCanvas, drawing.width, drawing.height, precision);
+    const packedShapes = packSVGShapes(drawing.shapes, drawing.width, drawing.height, precision);
     unpackSVGShapes(packedShapes.bytes); // self-check
     updateProgress(30, `Compressing ${packedShapes.shapeCount.toLocaleString()} shapes...`);
     const packed = await packForKhanAcademy(packedShapes.bytes, fraction =>
