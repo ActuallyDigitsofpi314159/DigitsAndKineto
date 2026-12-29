@@ -3752,7 +3752,7 @@
     // Profile History: five numbers anyone can see (the server counts only what's in the lists);
     // on your own, the last three open your chat activity
     function profileHistory(box, pr) {
-        var st = pr.stats || {}, chat = profileUrl(pr.name) + '/chat';
+        var st = pr.stats || {}, chat = profileUrl(pr.name) + '/chat', sees = pr.mine || staffNow();
         var part = clPart('history', 'Profile History');
         box.appendChild(part.sec);
         function stat(n, label, url) {
@@ -3761,12 +3761,12 @@
         }
         part.body.appendChild(el('div', { 'class': 'ph-stats' }, [
             stat(pr.programs, 'Programs', profileUrl(pr.name) + '/programs'),
-            stat(st.comments, 'Comments', pr.mine ? chat : null),
-            stat(st.replies, 'Replies', pr.mine ? chat + '?tab=replies' : null),
-            stat(st.questions, 'Questions', pr.mine ? chat + '?tab=questions' : null),
+            stat(st.comments, 'Comments', sees ? chat : null),
+            stat(st.replies, 'Replies', sees ? chat + '?tab=replies' : null),
+            stat(st.questions, 'Questions', sees ? chat + '?tab=questions' : null),
             stat(st.votes, 'Votes received')
         ]));
-        if (pr.mine) part.body.appendChild(profileLink(chat, 'ph-link', ['See all chat activity', svg('arrow')]));
+        if (sees) part.body.appendChild(profileLink(chat, 'ph-link', ['See all chat activity', svg('arrow')]));
     }
     // /profile/NAME/programs: every one of their programs, newest or most votes first
     function allPrograms(box, pr) {
@@ -3782,11 +3782,11 @@
         }
         fill();
     }
-    // /profile/NAME/chat: only on your own. Comments, replies and questions, newest or most votes first
+    // /profile/NAME/chat: on your own, and for devs and helpers on anyone's. Comments, replies and questions, newest or most votes first
     var CHAT_TABS = [['comments', 'Comments'], ['replies', 'Replies'], ['questions', 'Questions']];
     function chatActivity(box, pr) {
         var st = pr.stats || {};
-        if (!pr.mine) {
+        if (!pr.mine && !staffNow()) {
             var shut = clPart('chat', 'Chat activity');
             box.appendChild(shut.sec);
             shut.body.appendChild(el('p', { 'class': 'ac-note', text: 'Only ' + shownName(pr) + ' can see their chat activity.' }));
@@ -3817,7 +3817,7 @@
             function more(pg) {
                 var wait = el('p', { 'class': 'cl-wait', text: 'Loading…' });
                 list.appendChild(wait);
-                S.call('/lab/mycomments?kind=' + tab + '&page=' + pg + (sort === 'votes' ? '&sort=votes' : '')).then(function (j) {
+                S.call('/lab/mycomments?kind=' + tab + (pr.mine ? '' : '&id=' + pr.id) + '&page=' + pg + (sort === 'votes' ? '&sort=votes' : '')).then(function (j) {
                     if (my !== seq) return;
                     wait.remove();
                     if (!j.total) { list.appendChild(el('p', { 'class': 'cl-empty', text: 'No ' + tab + ' yet.' })); return; }
