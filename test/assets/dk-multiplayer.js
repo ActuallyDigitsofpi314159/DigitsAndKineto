@@ -2187,7 +2187,8 @@
     var fetchJ = function (method, path, body) {
       var opts = {
         method: method,
-        headers: {}
+        headers: {},
+        credentials: "include"
       };
       if (body) {
         opts.headers["Content-Type"] = "application/json";
@@ -3963,23 +3964,17 @@
     var player = function () {
       return S() && S().player || null;
     };
-    var stored = function () {
-      try {
-        return window.localStorage.getItem("dk.scores.key") || "";
-      } catch (e) {
-        return "";
-      }
-    };
+ 
     // this browser's account key (signed in), sent when making or joining a party
     var key = function () {
-      return player() ? stored() : "";
+      return !!player();
     };
     var staff = function () {
       var p = player();
       return p && (p.role === "dev" || p.role === "helper") ? p : null;
     };
     var staffKey = function () {
-      return staff() ? stored() : "";
+      return !!staff();
     };
     var txt = function (s) {
       return String(s || "").replace(/'/g, "’");
@@ -4017,7 +4012,7 @@
       },
       // staff: the party server's /kick, /ban, /unban for a party. A promise of { text }.
       party: function (action, name, party) {
-        return cfg.server.fetch("POST", "/api/admin", { key: staffKey(), action: action, party: party || "", name: txt(name) });
+        return cfg.server.fetch("POST", "/api/admin", { action: action, party: party || "", name: txt(name) });
       }
     };
     return api;
@@ -5344,7 +5339,7 @@
           toast("Sign in to your D&K account to play online.");
           return;
         }
-        srv.createParty({ name: String(o.name || myName() + "'s party").slice(0, 24), priv: !!(o.priv || o.friends), friends: !!o.friends, pass: o.friends ? "" : o.pass || "", max: o.max || 4, key: ACC.staffKey() || undefined });
+        srv.createParty({ name: String(o.name || myName() + "'s party").slice(0, 24), priv: !!(o.priv || o.friends), friends: !!o.friends, pass: o.friends ? "" : o.pass || "", max: o.max || 4 });
         var wait = setInterval(function () {
           if (srv.state.party && S.isHost) {
             clearInterval(wait);
@@ -5380,7 +5375,7 @@
           }
           srv.linkDone();
           S.join = { status: "idle", code: "" };
-          srv.askJoin(p, pass || "", ACC.staffKey() || "", inviteToken || "");
+          srv.askJoin(p, pass || "", "", inviteToken || "");
         };
         if (typeof party === "string") {
           srv.findParty(party).then(go, function (e) {

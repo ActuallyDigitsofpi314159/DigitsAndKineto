@@ -45,7 +45,7 @@
         return;
     }
     var PARTY = 'https://party.digitsandkineto.com';
-    try { PARTY = localStorage.getItem('dk.party.api') || PARTY; } catch (e) {}
+    function devApi(key, fallback) { if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return fallback; try { var raw = localStorage.getItem(key); if (!raw) return fallback; var u = new URL(raw); if (u.protocol !== 'http:' || (u.hostname !== 'localhost' && u.hostname !== '127.0.0.1')) return fallback; return u.origin + u.pathname.replace(/\/+$/, ''); } catch (e) { return fallback; } } PARTY = devApi('dk.party.api', PARTY);
     var qs = new URLSearchParams(location.search);
     var want = { run: qs.get('run') || '', reset: qs.get('reset') || '', report: qs.get('report') || '', bug: qs.get('bug') || '', labreport: qs.get('labreport') || '', labcreport: qs.get('labcreport') || '', labsreport: qs.get('labsreport') || '', labcontest: qs.get('labcontest') || '', labavatars: qs.get('labavatars') || '', task: qs.get('task') || '' };
 
@@ -83,9 +83,6 @@
         var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
         return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm';
     }
-    function key() {
-        try { return localStorage.getItem('dk.scores.key') || ''; } catch (e) { return ''; }
-    }
     // the scores server's admin commands (as the signed-in account)
     function adm(path, body) {
         return S.call('/admin' + path, body || {});
@@ -97,7 +94,7 @@
         return fetch(PARTY + path, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(Object.assign({ key: key() }, body || {})),
+    credentials: 'include', body: JSON.stringify(body || {}),
             cache: 'no-store',
             signal: ctl ? ctl.signal : undefined
         }).then(function (r) {

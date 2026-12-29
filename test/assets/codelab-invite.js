@@ -26,12 +26,12 @@
 
     if (/[?&]invite=1(&|$)/.test(window.location.search)) { show(); return; }
 
-    var key = saved('dk.scores.key'), me = null;
+    var me = null;
     try { me = JSON.parse(saved('dk.scores.me') || 'null'); } catch (e) {}
-    if (!key || !me || !me.name || saved(SEEN)) return;
+    if (!me || !me.name || saved(SEEN)) return;
 
-    var api = saved('dk.scores.api') || API0;
-    fetch(api + '/api/profile?name=' + encodeURIComponent(me.name), { headers: { 'X-DK-Key': key }, cache: 'no-store' })
+    var api = API0; if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') { try { var _u = new URL(saved('dk.scores.api') || ''); if (_u.protocol === 'http:' && (_u.hostname === 'localhost' || _u.hostname === '127.0.0.1')) api = _u.origin + _u.pathname.replace(/\/+$/, ''); } catch (e) {} }
+    fetch(api + '/api/profile?name=' + encodeURIComponent(me.name), { credentials: 'include', cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (j) {
             var p = j && j.profile;

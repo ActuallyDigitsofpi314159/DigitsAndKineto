@@ -68,7 +68,7 @@
     // are new notifications. Signed out: Sign in (the Account page).
     // (Pages with dk-scores.js use DKScores; the others read the same saved sign-in.)
     var API0 = 'https://party.digitsandkineto.com/scores';
-    function saved(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function saved(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } function apiBase() { if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return API0; try { var raw = saved('dk.scores.api'); if (!raw) return API0; var u = new URL(raw); if (u.protocol !== 'http:' || (u.hostname !== 'localhost' && u.hostname !== '127.0.0.1')) return API0; return u.origin + u.pathname.replace(/\/+$/, ''); } catch (e) { return API0; } }
     function userMenu(header, root) {
         var box = document.createElement('div');
         box.className = 'site-user';
@@ -106,21 +106,14 @@
                 var img = new Image();
                 img.alt = '';
                 img.onerror = function () { noPic = p.name; img.remove(); };
-                img.src = (saved('dk.scores.api') || API0) + '/api/lab/avatar?name=' + encodeURIComponent(p.name);
+         img.src = apiBase() + '/api/lab/avatar?name=' + encodeURIComponent(p.name);
                 box.querySelector('.site-user-av').appendChild(img);
             }
         }
         document.addEventListener('mousedown', function (e) { if (open && !box.contains(e.target)) { open = false; draw(); } });
         document.addEventListener('keydown', function (e) { if (open && e.key === 'Escape') { open = false; draw(); } });
         function poll() {
-            var key = saved('dk.scores.key');
-            if (!me() || !key || document.hidden) return;
-            var get = window.DKScores ? window.DKScores.call('/lab/notes/count') : fetch((saved('dk.scores.api') || API0) + '/api/lab/notes/count', { headers: { 'X-DK-Key': key }, cache: 'no-store' }).then(function (r) { return r.json(); });
-            get.then(function (j) { var n = Number(j && j.unseen) || 0; if (n !== count) { count = n; draw(); } }, function () {});
-            var ask = function (path, body) {
-                if (window.DKScores) return window.DKScores.call(path, body);
-                return fetch((saved('dk.scores.api') || API0) + '/api' + path, { method: body ? 'POST' : 'GET', headers: body ? { 'X-DK-Key': key, 'Content-Type': 'application/json' } : { 'X-DK-Key': key }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) { return r.json(); });
-            };
+     if (!me() || document.hidden) return; var get = window.DKScores ? window.DKScores.call('/lab/notes/count') : fetch(apiBase() + '/api/lab/notes/count', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.json(); }); get.then(function (j) { var n = Number(j && j.unseen) || 0; if (n !== count) { count = n; draw(); } }, function () {}); var ask = function (path, body) { if (window.DKScores) return window.DKScores.call(path, body); return fetch(apiBase() + '/api' + path, { method: body ? 'POST' : 'GET', credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) { return r.json(); }); };
             ask('/social/unread').then(function (j) { waitingNow(j && j.waiting); }, function () {});
             var role = me().role;
             if (role === 'dev' || role === 'helper') ask('/admin/tasks', { brief: true }).then(function (j) { var n = ((j && j.tasks) || []).length; if (n !== staffWork) { staffWork = n; draw(); } }, function () {});

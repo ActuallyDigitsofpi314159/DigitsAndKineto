@@ -40,12 +40,23 @@
     'use strict';
     if (window.DKScores) return;
     var API = 'https://party.digitsandkineto.com/scores';
-    try { API = localStorage.getItem('dk.scores.api') || API; } catch (e) {}
-    var KEY = 'dk.scores.key', ME = 'dk.scores.me', DEV = 'dk.scores.dev', BAN = 'dk.scores.ban';
+    function devApi(key, fallback) {
+        if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return fallback;
+        try {
+            var raw = localStorage.getItem(key);
+            if (!raw) return fallback;
+            var u = new URL(raw);
+            if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')) return u.origin + u.pathname.replace(/\/+$/, '');
+        } catch (e) {}
+        return fallback;
+    }
+    API = devApi('dk.scores.api', API);
+    var LEGACY_KEY = 'dk.scores.key', ME = 'dk.scores.me', DEV = 'dk.scores.dev', BAN = 'dk.scores.ban';
     var store = {
         get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
         set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
     };
+    store.set(LEGACY_KEY, null);
     var listeners = [];
     var player = null;
     // { name, pass, role }: role is "dev" (Digitsofpi, Kineto), "helper" or absent
@@ -58,9 +69,9 @@
     }
     try { player = JSON.parse(store.get(ME) || 'null'); } catch (e) {}
 
-    function setPlayer(p, key) {
-        if (key !== undefined) store.set(KEY, key);
-        if (p && key) store.set(BAN, null); // (signed in again: an old ban's box is over)
+    function setPlayer(p) {
+        store.set(LEGACY_KEY, null);
+        if (p) store.set(BAN, null); // (signed in again: an old ban's box is over)
         player = p ? norm(p) : null;
         store.set(ME, player ? JSON.stringify(player) : null);
         DK.player = player;
@@ -93,14 +104,12 @@
     }
 
     function call(path, body, timeout) {
-        var key = store.get(KEY);
         var headers = { 'Content-Type': 'application/json' };
-        if (key) headers['X-DK-Key'] = key;
         var dev = device();
         if (dev) headers['X-DK-Dev'] = dev;
         var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var timer = ctl && setTimeout(function () { ctl.abort(); }, timeout || 8000);
-        var opts = { method: body === undefined ? 'GET' : 'POST', headers: headers, signal: ctl ? ctl.signal : undefined, cache: 'no-store' };
+        var opts = { method: body === undefined ? 'GET' : 'POST', headers: headers, credentials: 'include', signal: ctl ? ctl.signal : undefined, cache: 'no-store' };
         if (body !== undefined) opts.body = JSON.stringify(body);
         return fetch(API + '/api' + path, opts).then(function (r) {
             if (timer) clearTimeout(timer);
@@ -119,21 +128,17 @@
     // browser needs no CORS check first; the server reads it as JSON all the same)
     function beacon(path, body) {
         var data = JSON.stringify(body || {});
-        try {
-            if (navigator.sendBeacon && navigator.sendBeacon(API + '/api' + path, new Blob([data], { type: 'text/plain' }))) return;
-        } catch (e) {}
-        try { fetch(API + '/api' + path, { method: 'POST', body: data, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(function () {}); } catch (e) {}
+        try { fetch(API + '/api' + path, { method: 'POST', body: data, keepalive: true, credentials: 'include', headers: { 'Content-Type': 'text/plain' } }).catch(function () {}); } catch (e) {}
     }
 
     // the name on the server is the truth (another device may have changed it)
     function refresh() {
-        if (!store.get(KEY)) return Promise.resolve(player);
         return call('/me').then(function (j) {
             if (j.player && !j.ban) store.set(BAN, null); // (a temp ban that's over)
             // ([2026-12-15] banned: signing out restarts a game (its own progress again), so
             // the ban box is shown once more after that)
             if (!j.player && j.ban && player) { try { sessionStorage.setItem(BAN, '1'); } catch (e) {} }
-            if (!j.player) setPlayer(null, null); // (the key was signed out, or the name removed)
+            if (!j.player) setPlayer(null); // (the key was signed out, or the name removed)
             else if (!player || player.name !== j.player.name || player.pass !== j.player.pass || player.role !== j.player.role || (player.dev || '') !== (j.player.dev || '') || (player.email || '') !== (j.player.email || '')) setPlayer(j.player);
             return player;
         }, function () { return player; });
@@ -329,11 +334,11 @@
     }
     function signOut() {
         call('/signout', {}).catch(function () {});
-        setPlayer(null, null);
+        setPlayer(null);
     }
     // [2026-12-27] every device, this one too (only once the server says so)
     function signOutAll() {
-        return call('/signout', { all: true }).then(function () { setPlayer(null, null); });
+        return call('/signout', { all: true }).then(function () { setPlayer(null); });
     }
 
     // the form itself: opts { inline (in a page, no CLOSE), color, note, name, onClose }
@@ -740,7 +745,7 @@
             if (view === 'login' || view === 'create') {
                 var making = view === 'create';
                 call('/name', body).then(function (j) {
-                    setPlayer(j.player, j.key !== undefined ? j.key : undefined);
+                    setPlayer(j.player);
                     if (player && !player.pass) { setView('pass'); focus(); return; }
                     done((making ? 'Account created. You\'re ' : 'Logged in. You\'re ') + player.name + '.');
                     if (making && wantsNews) subscribe(body.email);
@@ -759,7 +764,7 @@
             } else if (view === 'short') {
                 call('/name', body).then(function (j) {
                     shortPass = null;
-                    setPlayer(j.player, j.key);
+                    setPlayer(j.player);
                     done('Password saved. You\'re logged in as ' + player.name + '.');
                 }, fail);
             } else if (view === 'pass') {
@@ -768,7 +773,7 @@
                 var r = reset;
                 call('/forgot/finish', { id: r.id, token: r.token, pass: body.pass }).then(function (j) {
                     dropReset();
-                    setPlayer(j.player, j.key);
+                    setPlayer(j.player);
                     done('Password saved. You\'re logged in as ' + player.name + '.');
                 }, function (e) {
                     if (e && e.data && e.data.gone) { dropReset(); setView(player ? 'me' : 'login'); }
@@ -825,7 +830,7 @@
                 call('/delete', { name: dName.value.trim(), pass: dPass.value, confirm: 'DELETE' }).then(function () {
                     dBusy = false;
                     shut();
-                    setPlayer(null, null); // (signed out here; the server signed out every other device)
+                    setPlayer(null); // (signed out here; the server signed out every other device)
                     setView('login');
                     ok('Your account (' + who + ') is deleted, and you\'re signed out on every device. To get it back within 30 days, write to ' + CONTACT + '.');
                 }, function (e) {
@@ -1185,10 +1190,10 @@
         // [2026-12-21] a file sent as it is (Code Lab's game builds), with progress: upload('/lab/build?id=..', blob, function (0..1) {})
         upload: function (path, blob, onProgress, type) {
             return new Promise(function (ok, no) {
-                var x = new XMLHttpRequest(), key = store.get(KEY), dev = device();
+                var x = new XMLHttpRequest(), dev = device();
                 x.open('POST', API + '/api' + path);
+                x.withCredentials = true;
                 x.setRequestHeader('Content-Type', type || 'application/octet-stream');
-                if (key) x.setRequestHeader('X-DK-Key', key);
                 if (dev) x.setRequestHeader('X-DK-Dev', dev);
                 x.responseType = 'text';
                 x.timeout = 10 * 60 * 1000;
