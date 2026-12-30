@@ -9,7 +9,7 @@
     var OFF = '345678';                 // letters that only exist while playing
     var LIMITS = { levels: 30, rows: 200, cols: 300, cells: 12000, total: 40000, moving: 200, signs: 60, signText: 160, save: 64000, games: 12, chat: 120 };
     var MODES = [
-        { id: 'together', name: 'Together', blurb: 'One team: shared deaths, and everyone waits at the finish of each level.', min: 1 },
+        { id: 'together', name: 'Together', blurb: 'One team in one level: shared deaths, coins, keys and checkpoints, and everyone waits at each finish.', min: 1 },
         { id: 'race', name: 'Race', blurb: 'Everyone for themselves. First to finish the game wins.', min: 2 },
         { id: 'relay', name: 'Relay', blurb: 'Teams of two, one runner each. At a checkpoint or a death, your teammate takes over.', min: 3 },
         { id: 'freeze', name: 'Freeze', blurb: 'A race with red light, green light. Move on red and you go back.', min: 2 },
@@ -338,7 +338,8 @@
     function quiet() {                 // back to a normal game: no admin tools, no party tricks
         var o = pe.online;
         trial = null;
-        o.visiting = o.live = o.paused = o.still = o.worldStop = o.quick = false;
+        o.visiting = o.live = o.paused = o.still = o.worldStop = o.quick = o.passThrough = false;
+        pe.share(null);
         o.follow = null;
         o.coop = null;
         coop = null;
@@ -999,6 +1000,9 @@
         }
         load(game, true);
         pe.begin();
+        // Together is one level for the team; in the rest, each has their own
+        pe.online.passThrough = m !== 'together';
+        if (m === 'together') pe.share(mp.isHost() ? 'host' : 'guest');
         close();
         pe.online.still = true;
     }
@@ -1055,6 +1059,7 @@
     function heard(from, m) {
         if (!round || !m || m.r !== gameNo) return;
         if (m.k === 'edit') { if (round.mode === 'build') heardEdit(from, m); return; }
+        if (m.k === 'world') { if (round.mode === 'together' && round.ids.indexOf(from) >= 0 && m.w && typeof m.w === 'object') pe.worldIn(m.w, from === 0); return; }
         var now = Date.now(), k = m.k;
         if (KINDS.indexOf(k) < 0 || now - (round.heard[from + k] || 0) < 250) return;           // no flooding
         round.heard[from + k] = now;
@@ -1157,7 +1162,7 @@
     }
 
     // every frame
-    var framedAt = 0;
+    var framedAt = 0, sharedAt = 0;
     function frame() {
         framedAt = Date.now();
         checkTrial();
@@ -1179,6 +1184,11 @@
         pe.setOthers(list);
         if (!round) return;
         if (round.mode === 'build' && coop) flushEdits();
+        if (round.mode === 'together' && now - sharedAt > 100 && round.ids.indexOf(mp.myId()) >= 0) {
+            sharedAt = now;
+            var world = pe.worldOut();
+            if (world) say({ r: gameNo, k: 'world', w: world });
+        }
         var st = pe.state();
         var counting = now < round.go;
         if (!view) pe.online.still = counting;

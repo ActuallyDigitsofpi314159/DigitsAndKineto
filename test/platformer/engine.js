@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.13
+Current Version - 1.1.14
 
 Patch Notes
 [
@@ -358,6 +358,11 @@ v1.1.13
   - Signs in the demo level stand on the ground
   - The shell enemy is gone. Old levels get a walker instead
   - A test bot in the developer tools: stand, copy, follow or wander
+
+v1.1.14
+  - Race, Freeze and Relay: you pass through other players, who look faded
+  - Together: one level for everyone. Coins, keys, doors, switches, broken blocks,
+    enemies, crates, lifts and checkpoints are shared
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -2481,6 +2486,9 @@ var startLevel = function() {
     loadExtras();
     c = checkpoint || (editingMode ? null : testSpot) || {c: spawnC, r: spawnR};
     placePlayer(c.c, c.r);
+    if (team) {
+        teamReset();
+    }
 };
 var centerCamera = function() {
     cam.x = cam.tx = p.x + p.w / 2;
@@ -2536,9 +2544,13 @@ var tell = function(what) {
 var visiting = function() {
     return online !== null && online.visiting === true;
 };
+// (in a race you pass through each other; the bot's own stepping still sees you)
+var solidOthers = function() {
+    return online && online.passThrough && !botStepping ? [] : others;
+};
 // Where their head is, if b is landing on it
 var headUnder = function(b, ny, feet) {
-    var i, o, best = null, heads = bot && b !== bot.body ? others.concat([bot.body]) : others;
+    var i, o, best = null, heads = bot && b !== bot.body ? solidOthers().concat([bot.body]) : solidOthers();
     for (i = 0; i < heads.length; i++) {
         o = heads[i];
         if (b.x < o.x + o.w - 2 && b.x + b.w > o.x + 2 && ny + b.h >= o.y && feet <= o.y + 8 + Math.max(0, -o.vy) &&
@@ -3248,7 +3260,7 @@ var stepColorBlocks = function() {
 };
 // Is something standing on a pressure plate?
 var platePressed = function(plate) {
-    var all = bodies.concat(enemies), i, o, c, r;
+    var all = bodies.concat(enemies, mates()), i, o, c, r;
     for (i = 0; i < all.length; i++) {
         o = all[i];
         r = fl((o.y + o.h - 1) / T);
@@ -3381,22 +3393,7 @@ var touchBlock = function(t, c, r) {
     } else if (t === "C") {
         if (!checkpoint || checkpoint.c !== c || checkpoint.r !== r) {
             tell("checkpoint");
-            checkpoint = {c: c, r: r, coins: coinsFound, keys: keysHeld, glow: 0, ring: 0, saved: copyGrid(live),
-                jumps: superJumpCount, speed: speedPowerUpCount, shield: shieldCount, switched: switched,
-                gun: p.gun, ammo: p.ammo, endless: p.endless, extra: saveExtras()};
-            // Broken blocks come back when you respawn
-            for (var i = 0; i < rows; i++) {
-                for (var j = 0; j < cols; j++) {
-                    if (grid[i][j] === "B" || grid[i][j] === "d" || grid[i][j] === "u") {
-                        checkpoint.saved[i][j] = grid[i][j];
-                    }
-                }
-            }
-            for (i = 0; i < things.length; i++) {
-                if (things[i].kind === "bomb") {
-                    checkpoint.saved[things[i].r][things[i].c] = "0";
-                }
-            }
+            makeCheckpoint(c, r);
             popup(midX, y - 24, "Checkpoint!");
             spray(midX, y, 14, 2, 1.5, 30, [[0, 200, 0], [255, 255, 0], [255, 255, 255]]);
         }
@@ -3910,6 +3907,9 @@ var stepGame = function() {
         return;
     }
     playTime += 1 / GAME_SPEED;     // (real seconds)
+    if (team && team.quiet > 0) {
+        team.quiet--;
+    }
     bubble();
     var frozen = online && online.worldStop;    // red light
     if (!frozen) {
@@ -4623,7 +4623,7 @@ var zapBox = function(box) {
 };
 // Is something that can be crushed under this column?
 var underneath = function(x, y, reach) {
-    var all = [p].concat(enemies, others, bot ? [bot.body] : []), i, o, r;
+    var all = [p].concat(enemies, solidOthers(), bot ? [bot.body] : []), i, o, r;
     for (i = 0; i < all.length; i++) {
         o = all[i];
         if (o.x < x + T - 3 && o.x + o.w > x + 3 && o.y > y + T - 2 && o.y - y < reach * T) {
@@ -4674,6 +4674,13 @@ var sinkClouds = function() {
         // (they were made left to right, so a row is found as we go)
         a = platforms[i - 1];
         m.row = a && a.kind === "m" && a.x + a.w === m.x && a.home === m.home ? a.row : i;
+        var friends = mates();
+        for (j = 0; j < friends.length; j++) {
+            var f = friends[j];
+            if (f.x < m.x + m.w && f.x + f.w > m.x && Math.abs(f.y + f.h - m.y) < 6) {
+                loaded[m.row] = true;       // (positions sent over are only close)
+            }
+        }
         for (j = 0; j < bodies.length; j++) {
             if (standsOn(bodies[j], m)) {
                 loaded[m.row] = true;
@@ -4880,6 +4887,296 @@ var lineReaches = function(o) {
         }
     }
     return true;
+};
+
+// ---- one level for the whole team ----
+// In a Together party everyone runs the level themselves and tells the others what
+// they changed. The host also says where the enemies, crates and lifts are. The
+// website carries the messages
+var team = null;
+// Blocks that each game works out for itself (gates, blink and switch blocks)
+var workedOut = function(t) {
+    return "QYTU12".indexOf(t) >= 0;
+};
+var makeCheckpoint = function(c, r) {
+    var i, j;
+    checkpoint = {c: c, r: r, coins: coinsFound, keys: keysHeld, glow: 0, ring: 0, saved: copyGrid(live),
+        jumps: superJumpCount, speed: speedPowerUpCount, shield: shieldCount, switched: switched,
+        gun: p.gun, ammo: p.ammo, endless: p.endless, extra: saveExtras()};
+    // Broken blocks come back when you respawn
+    for (i = 0; i < rows; i++) {
+        for (var j = 0; j < cols; j++) {
+            if (grid[i][j] === "B" || grid[i][j] === "d" || grid[i][j] === "u") {
+                checkpoint.saved[i][j] = grid[i][j];
+            }
+        }
+    }
+    for (i = 0; i < things.length; i++) {
+        if (things[i].kind === "bomb") {
+            checkpoint.saved[things[i].r][things[i].c] = "0";
+        }
+    }
+};
+var pointName = function() {
+    return checkpoint ? checkpoint.c + "," + checkpoint.r : "";
+};
+// after every start of a level: the same things get the same numbers for everyone
+var teamReset = function() {
+    var i;
+    team.level = level;
+    team.shadow = copyGrid(live);
+    team.alive = {};
+    team.boss = {};
+    for (i = 0; i < enemies.length; i++) {
+        enemies[i].id = i;
+        team.alive[i] = true;
+        if (enemies[i].kind === "9") {
+            team.boss[i] = enemies[i].hp;
+        }
+    }
+    for (i = 0; i < crates.length; i++) {
+        crates[i].id = i;
+    }
+    team.switched = switched;
+    team.point = pointName();
+    team.quiet = 30;            // (what's still on its way from before is ignored)
+};
+var teamOn = function(host) {
+    team = {host: host};
+    teamReset();
+};
+var enemyById = function(id) {
+    for (var i = 0; i < enemies.length; i++) {
+        if (enemies[i].id === id) {
+            return i;
+        }
+    }
+    return -1;
+};
+var tenth = function(v) {
+    return Math.round(v * 10) / 10;
+};
+// What we changed since last time (and, from the host, where things are)
+var teamOut = function() {
+    var r, c, i, id, e, o, now, out, any = false, cells = [], gone = [], hits = [];
+    if (!team || team.level !== level || deathTimer > 0 || dead) {
+        return null;
+    }
+    out = {lv: level};
+    for (r = 0; r < rows && cells.length < 60; r++) {
+        for (c = 0; c < cols && cells.length < 60; c++) {
+            now = live[r][c];
+            if (now !== team.shadow[r][c]) {
+                team.shadow[r][c] = now;
+                if (!workedOut(grid[r][c])) {
+                    cells.push([c, r, now]);
+                }
+            }
+        }
+    }
+    for (id in team.alive) {
+        i = enemyById(+id);
+        if (i < 0) {
+            gone.push(+id);
+            delete team.alive[id];
+        } else if (enemies[i].kind === "9" && enemies[i].hp < team.boss[id]) {
+            team.boss[id] = enemies[i].hp;
+            hits.push([+id, enemies[i].hp]);
+        }
+    }
+    if (cells.length) {
+        out.c = cells;
+        any = true;
+    }
+    if (gone.length) {
+        out.d = gone;
+        any = true;
+    }
+    if (hits.length) {
+        out.h = hits;
+        any = true;
+    }
+    if (switched !== team.switched) {
+        team.switched = out.sw = switched;
+        any = true;
+    }
+    if (pointName() !== team.point) {
+        team.point = pointName();
+        if (checkpoint) {
+            out.cp = [checkpoint.c, checkpoint.r];
+            any = true;
+        }
+    }
+    if (team.host) {
+        out.t = logicTime;
+        out.e = [];
+        for (i = 0; i < enemies.length && i < 60; i++) {
+            e = enemies[i];
+            out.e.push([e.id, tenth(e.x), tenth(e.y), tenth(e.xSpeed || 0), tenth(e.ySpeed || 0)]);
+        }
+        out.k = [];
+        for (i = 0; i < crates.length && i < 40; i++) {
+            out.k.push([crates[i].id, tenth(crates[i].x), tenth(crates[i].y)]);
+        }
+        out.m = [];
+        for (i = 0; i < platforms.length && out.m.length < 30; i++) {
+            o = platforms[i];
+            if (!o.kind) {
+                out.m.push([i, tenth(o.x), tenth(o.y), o.vx, o.vy]);
+            }
+        }
+        any = true;
+    } else if (p.pushing || p.dragging) {
+        // the crate in our hands is ours to move
+        out.k = [];
+        for (i = 0; i < crates.length; i++) {
+            if (Math.abs(crates[i].x - p.x) < T * 1.6 && Math.abs(crates[i].y - p.y) < T) {
+                out.k.push([crates[i].id, tenth(crates[i].x), tenth(crates[i].y)]);
+                any = true;
+            }
+        }
+    }
+    return any ? out : null;
+};
+// What a teammate sent. Nothing in it is trusted further than it has to be: squares
+// can only empty or go back to how the level has them, and positions stay inside it
+var teamIn = function(m, fromHost) {
+    var i, k, c, r, t, old, o, x, y, door, doors = {};
+    var list = function(v, most) {
+        return v && v.length ? v.slice(0, most) : [];
+    };
+    var within = function(v, most) {
+        return typeof v === "number" && v >= -2 * T && v <= most + 2 * T;
+    };
+    var whole = function(v, most) {
+        return typeof v === "number" && v % 1 === 0 && v >= 0 && v < most;
+    };
+    if (!team || !m || m.lv !== level || team.level !== level || team.quiet > 0 || deathTimer > 0 || dead) {
+        return;
+    }
+    var cells = list(m.c, 60);
+    for (i = 0; i < cells.length; i++) {
+        c = cells[i][0];
+        r = cells[i][1];
+        t = cells[i][2];
+        if (!whole(c, cols) || !whole(r, rows) || workedOut(grid[r][c]) || (t !== "-" && t !== grid[r][c])) {
+            continue;
+        }
+        old = live[r][c];
+        if (old === t) {
+            continue;
+        }
+        setLive(c, r, t);
+        team.shadow[r][c] = t;
+        if (t !== "-") {
+            continue;
+        }
+        if (old === "$") {
+            coinsFound++;
+        } else if (old === "k") {
+            keysHeld++;
+        } else if (old === ".") {
+            p.blueKeys++;
+        } else if (old === "/") {
+            p.greenKeys++;
+        } else if (DOOR_KEYS[old]) {
+            doors[old] = true;
+        }
+        splitTile(c, r, old);
+    }
+    for (door in doors) {
+        if (keyFor(door) > 0) {
+            useKey(door);
+        }
+    }
+    var gone = list(m.d, 60);
+    for (i = 0; i < gone.length; i++) {
+        k = enemyById(gone[i]);
+        if (k >= 0) {
+            popEnemy(k);
+        }
+        delete team.alive[gone[i]];
+    }
+    var hits = list(m.h, 8);
+    for (i = 0; i < hits.length; i++) {
+        k = enemyById(hits[i][0]);
+        if (k >= 0 && enemies[k].kind === "9" && whole(hits[i][1], 9) && hits[i][1] > 0 && hits[i][1] < enemies[k].hp) {
+            team.boss[hits[i][0]] = enemies[k].hp = hits[i][1];
+            enemies[k].hurt = 60;
+        }
+    }
+    if (typeof m.sw === "boolean" && m.sw !== switched) {
+        switched = team.switched = m.sw;
+        switchBusy = true;
+    }
+    if (m.cp && whole(m.cp[0], cols) && whole(m.cp[1], rows) && grid[m.cp[1]][m.cp[0]] === "C" &&
+            (!checkpoint || checkpoint.c !== m.cp[0] || checkpoint.r !== m.cp[1])) {
+        makeCheckpoint(m.cp[0], m.cp[1]);
+        team.point = pointName();
+        popup(m.cp[0] * T + T / 2, m.cp[1] * T - 24, "Checkpoint!");
+    }
+    if (team.host) {
+        // from a guest: only a crate they're pushing, and only a little way
+        var held = list(m.k, 4);
+        for (i = 0; i < held.length; i++) {
+            for (k = 0; k < crates.length; k++) {
+                o = crates[k];
+                x = held[i][1];
+                y = held[i][2];
+                if (o.id === held[i][0] && within(x, cols * T) && within(y, rows * T) &&
+                        Math.abs(x - o.x) < 2 * T && Math.abs(y - o.y) < 2 * T) {
+                    o.x = x;
+                    o.y = y;
+                }
+            }
+        }
+        return;
+    }
+    if (!fromHost) {
+        return;
+    }
+    if (whole(m.t, 1e9) && Math.abs(m.t - logicTime) > 3) {
+        logicTime = m.t;
+    }
+    // part of the way there each time, so nothing jumps
+    var toward = function(thing, tx, ty) {
+        var far = Math.abs(tx - thing.x) + Math.abs(ty - thing.y) > 2 * T;
+        thing.x += (tx - thing.x) * (far ? 1 : 0.5);
+        thing.y += (ty - thing.y) * (far ? 1 : 0.5);
+    };
+    var foes = list(m.e, 60);
+    for (i = 0; i < foes.length; i++) {
+        k = enemyById(foes[i][0]);
+        if (k >= 0 && within(foes[i][1], cols * T) && within(foes[i][2], rows * T)) {
+            toward(enemies[k], foes[i][1], foes[i][2]);
+            enemies[k].xSpeed = limit(+foes[i][3] || 0, -8, 8);
+            enemies[k].ySpeed = limit(+foes[i][4] || 0, -12, 12);
+        }
+    }
+    var boxes = list(m.k, 40);
+    for (i = 0; i < boxes.length; i++) {
+        for (k = 0; k < crates.length; k++) {
+            o = crates[k];
+            var mine = (p.pushing || p.dragging) && Math.abs(o.x - p.x) < T * 1.6 && Math.abs(o.y - p.y) < T;
+            if (o.id === boxes[i][0] && !mine && within(boxes[i][1], cols * T) && within(boxes[i][2], rows * T)) {
+                toward(o, boxes[i][1], boxes[i][2]);
+                o.restX = o.x;
+            }
+        }
+    }
+    var lifts = list(m.m, 30);
+    for (i = 0; i < lifts.length; i++) {
+        o = platforms[lifts[i][0]];
+        if (o && !o.kind && within(lifts[i][1], cols * T) && within(lifts[i][2], rows * T)) {
+            toward(o, lifts[i][1], lifts[i][2]);
+            o.vx = limit(+lifts[i][3] || 0, -4, 4);
+            o.vy = limit(+lifts[i][4] || 0, -4, 4);
+        }
+    }
+};
+// a teammate standing on a cloud or a plate counts
+var mates = function() {
+    return team ? others : [];
 };
 
 // ---- a test bot (dev admin tool) ----
@@ -5868,7 +6165,11 @@ var unglide = function() {
     glided = [];
 };
 var drawOthers = function() {
-    var i, o, col;
+    var i, o, col, see = online && online.passThrough ? context() : null;
+    if (see) {
+        see.save();
+        see.globalAlpha = 0.45;
+    }
     textAlign(CENTER, CENTER);
     for (i = 0; i < others.length; i++) {
         o = others[i];
@@ -5890,6 +6191,9 @@ var drawOthers = function() {
             }
         }
         write(o.name, o.x + o.w / 2, top - 9 - above * 13, 11, UI.cream, true);
+    }
+    if (see) {
+        see.restore();
     }
 };
 var drawHitboxes = function(only) {
@@ -9420,6 +9724,20 @@ dkSketch.pe = {
             bot = null;
         }
         return bot ? BOT_MODES[bot.mode] : null;
+    },
+    // one level for a Together party: "host" or "guest" turns it on, null off
+    share: function(as) {
+        if (as) {
+            teamOn(as === "host");
+        } else {
+            team = null;
+        }
+    },
+    worldOut: function() {
+        return teamOut();
+    },
+    worldIn: function(m, fromHost) {
+        teamIn(m, fromHost);
     },
     openSettings: function() {
         openPanel("settings");
