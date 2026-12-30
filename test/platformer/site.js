@@ -251,10 +251,16 @@
     // ------------------------------------------------ menus
     var view = '', doomed = '', flashText = '', shared = null, sharedNote = '', tab = 'mine';
     function flash(t) { flashText = t || ''; if (view) show(view); else if (t) pe.say(t.slice(0, 60)); }
+    var leavingSide = 0;
     function close() {
+        var wasSide = view === 'pause';
         view = '';
         flashText = '';
-        menu.hidden = true;
+        clearTimeout(leavingSide);
+        if (wasSide) {                 // the pause menu slides back out
+            menu.classList.add('out');
+            leavingSide = setTimeout(function () { if (!view) menu.hidden = true; }, 180);
+        } else menu.hidden = true;
         pe.online.paused = false;
         if (!(mp && mp.active() && round && Date.now() < round.go)) pe.online.still = false;
         canvas.focus();
@@ -278,6 +284,9 @@
         if (typing && name === view && name !== 'pause') return;     // don't pull a box away mid-word
         if (name !== view) { flashText = ''; doomed = ''; }
         view = name;
+        clearTimeout(leavingSide);
+        menu.classList.remove('out');
+        menu.classList.toggle('side', name === 'pause');
         menu.hidden = false;
         if (!(mp && mp.active())) pe.online.paused = true;
         else pe.online.still = true;
@@ -372,11 +381,16 @@
             var admin = null;
             if (isAdmin()) {
                 admin = el('div', { 'class': 'admin' }, [el('h3', { text: 'Admin tools' })].concat(ADMIN.map(function (a) {
-                    return button(a[2] + '  ' + a[1] + (pe.cheats[a[0]] ? ': ON' : ''), function () { toggleAdmin(a[0]); }, pe.cheats[a[0]] ? 'picked' : 'quiet');
+                    var on = !!pe.cheats[a[0]];
+                    var row = button('', function () { toggleAdmin(a[0]); }, on ? 'picked' : 'quiet');
+                    row.appendChild(el('span', { text: a[2] + '  ' + a[1] }));
+                    row.appendChild(el('span', { text: on ? 'ON' : '' }));
+                    return row;
                 })));
             }
             card('Paused', null, [
                 button('Resume', close, 'go big'),
+                editing || inParty ? null : el('p', { text: 'Hold R to go back to your checkpoint.' }),
                 !inParty && !editing ? button('Restart level', function () { close(); pe.restart(); }, 'big') : null,
                 button('Settings', function () { close(); pe.openSettings(); }, 'big'),
                 editing && !inParty ? button('My games', function () { capture(); show('build'); }, 'big') : null,

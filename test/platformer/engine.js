@@ -51,17 +51,12 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.8.0
+Current Version - 1.1.6
 
 Patch Notes
 [
 
 
-1.7.0
-  - See-through water, and you can hop out of it
-  - Speed from ice carries through your jumps
-  - You can stand and jump on other players' heads (on the website)
-  - Win screen and checkpoint message no longer overlap anything
 10/23/24 - released beta version
 
 10/24/24
@@ -259,24 +254,22 @@ v1.1.0
  - Undo, zoom, editable signs, and a tour
  - Levels made in older versions still work
 
-v1.2.0
+v1.1.1
  - Delta time: the game runs at the same speed at any frame rate
  - Widescreen: the game fills whatever canvas size you pick
 
-v1.3.0
+v1.1.2
  - Settings page (press O, or the gear button)
  - All art and UI redrawn in the engine's original style. The hands are back in the thumbnail!
  - Lots of new animations
  - New background: Arcade
-
-v1.4.0
  - New title screen and thumbnail
 
-v1.5.0
+v1.1.3
  - Simple, flat art. Everything is made of squares and right triangles, even the letters
  - New backgrounds and menus
 
-v1.6.0
+v1.1.4
  - Conveyor belts are smooth, and their arrows move exactly as fast as they carry you
  - The mouth opens and closes smoothly, and he gets ready to eat coins
  - Frame rate slider, from 30 to 240 or unlimited
@@ -292,14 +285,22 @@ v1.6.0
  - Fixed losing power-ups you got before a checkpoint
  - Fixed keys working behind open menus
 
-1.8.0
-  - A better mouth: it looks like a smile at every stage, half open included
+v1.1.5
+  - See-through water, and you can hop out of it
+  - Speed from ice carries through your jumps
+  - You can stand and jump on other players' heads (on the website)
+  - Win screen and checkpoint message no longer overlap anything
+
+v1.1.6
+  - The smile is back, and opens into a grin
   - Q pauses. The block picker in the editor moved from Q to C
   - H shows hitboxes, X shows only hitboxes, G changes the graphics quality
   - Graphics and particles are one Quality setting
   - No more camera settings, so everyone sees the same amount of the level
   - On the website: Build and Play menus, shared games, touch controls, a party with
     modes (building levels together too) and chat, and the frame rate follows your screen
+  - Hold R to go back to your checkpoint
+  - On the website: the menus match the game, and the pause menu slides in from the left
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -1179,28 +1180,32 @@ var paintHero = function(x, y, w, h, vx, vy, col, blink, mouth) {
             ellipse(ex + (i * 7 + limit(vx * 0.7, -2.4, 2.4)) * a, ey + limit(vy * 0.4, -2.4, 2.4) * b * lid, 5 * a, 5 * b * lid);
         }
     }
-    // The mouth is 2 curves between the same corners. When they are on top of each
-    // other it's a smile, and the top one moves up to open it.
-    lip = y + h * (0.645 + 0.02 * m) + vy * b / 3;
-    wide = (5.3 + 0.2 * m) * a;
-    var low = lip + (5.6 + 3.6 * m) * b, top = lip + (5.6 - 6.4 * m) * b;
-    if (m > 0.02) {
-        fill(0);
-        beginShape();
-        vertex(ex - wide, lip);
-        bezierVertex(ex - wide * 0.8, top, ex + wide * 0.8, top, ex + wide, lip);
-        bezierVertex(ex + wide * 0.8, low, ex - wide * 0.8, low, ex - wide, lip);
-        endShape();
-    }
-    if (m > 0.45) {
-        fill(240, 110, 120);
-        ellipse(ex, lip + (low - lip) * 0.75 - 1.5 * b, 5.5 * a * m, 2.4 * b * m);
-    }
-    noFill();
+    // A half circle smile. Opening it fills the smile up from the bottom lip until
+    // it's a big D shaped grin, so it never turns into any other shape
+    m = limit(m, 0, 1);
+    lip = y + h * 0.61 + vy * b / 3;
+    wide = 7 * a;
+    var deep = (6 + 1.5 * m) * b, step;
+    fill(0);
     stroke(0);
     strokeWeight(2 * a);
-    bezier(ex - wide, lip, ex - wide * 0.8, top, ex + wide * 0.8, top, ex + wide, lip);
-    bezier(ex - wide, lip, ex - wide * 0.8, low, ex + wide * 0.8, low, ex + wide, lip);
+    strokeJoin(ROUND);      // or the corners grow spikes
+    beginShape();
+    for (i = 0; i <= 12; i++) {
+        step = i / 12 * Math.PI;
+        vertex(ex - wide * Math.cos(step), lip + Math.sin(step) * deep);
+    }
+    if (m > 0.04) {
+        for (i = 11; i >= 0; i--) {
+            step = i / 12 * Math.PI;
+            vertex(ex - wide * Math.cos(step), lip + Math.sin(step) * deep * (1 - m));
+        }
+        endShape(CLOSE);
+    } else {
+        noFill();
+        endShape();
+    }
+    strokeJoin(MITER);
     noStroke();
 };
 // A green square that is not happy to see you
@@ -1946,6 +1951,9 @@ var startLevel = function() {
     switchBusy = false;
     leaving = null;
     p.age = 0;
+    beam = null;
+    doom = resetHold = 0;
+    trailCut = true;
     coinsTotal = 0;
     // Power-ups from before the checkpoint are gone from the level, so give them back
     superJumpCount = checkpoint ? checkpoint.jumps : 0;
@@ -2006,6 +2014,8 @@ var centerCamera = function() {
 };
 var goToLevel = function(n) {
     checkpoint = testSpot = null;
+    strikes = [];
+    trail = [];
     particles = [];
     popups = [];
     readLevel(n);
@@ -2031,6 +2041,15 @@ var RUN_SPEED = 2.4, ICE_SPEED = 4.2;
 var others = [];
 var online = null;          // set by the website: {frame: function, visiting: false}
 var cheats = {};            // admin tools (only the website can switch these on)
+var beam = null;            // click to teleport, while it's happening
+var doom = 0;               // caught by an orbital strike: a skull for a moment
+var strikes = [];
+var trail = [], trailHue = 0, trailCut = true;
+var resetHold = 0;          // how long R has been held, from 0 to 360
+// Noclip without fly: walk and jump as usual, but walls don't stop you
+var ghost = function(b) {
+    return cheats.noclip === true && !cheats.fly && b === p;
+};
 var hitboxes = 0;           // H: outlines. X: only hitboxes
 var mouseScale = 1;         // canvas pixels per screen pixel (sharp screens)
 var tell = function(what) {
@@ -2097,6 +2116,10 @@ var moveX = function(b, dx, gentle) {
     if (dx === 0) {
         return 0;
     }
+    if (ghost(b)) {
+        b.x = nx;
+        return 0;
+    }
     var c = dir > 0 ? fl((nx + b.w - 0.01) / T) : fl(nx / T);
     var r1 = fl((b.y + b.h - 0.01) / T);
     for (r = fl((b.y + 0.01) / T); r <= r1; r++) {
@@ -2161,6 +2184,11 @@ var moveY = function(b, dy) {
     var c0 = fl((b.x + 0.01) / T), c1 = fl((b.x + b.w - 0.01) / T), feet = b.y + b.h;
     b.floorA = b.floorB = "";
     b.standing = null;
+    // noclip goes up through ceilings, and down through floors while you hold down
+    if (ghost(b) && (cheats.invert ? dy > 0 : dy < 0 || b.dropping)) {
+        b.y = ny;
+        return 0;
+    }
     if (dy >= 0) {
         r = fl((ny + b.h - 0.01) / T);
         top = r * T;
@@ -2462,7 +2490,7 @@ var popEnemy = function(i) {
     enemies.splice(i, 1);
 };
 var die = function() {
-    if (deathTimer > 0 || dead) {
+    if (deathTimer > 0 || dead || beam !== null) {
         return;
     }
     if (cheats.invincible && p.y <= rows * T + 35) {
@@ -2473,6 +2501,7 @@ var die = function() {
     shakeScreen(8);
     spray(p.x + p.w / 2, Math.min(p.y + p.h / 2, rows * T), 26, 3, 2.5, 40, [col, shade(col, -0.2), [0, 0, 0]]);
     cannonballs = [];
+    doom = resetHold = 0;
     deaths++;
     deathTimer = 32;        // a short pause, so you can see what happened
     tell("died");
@@ -2670,11 +2699,7 @@ var stepPlayer = function() {
     if (cheats.freecam || (online && online.still)) {
         up = down = left = right = false;
     }
-    if (cheats.rainbow && particles.length < 150 && time % 2 < 1) {
-        var hue = HERO_COLORS["mp" + (fl(time / 6) % 12)] || UI.yellow;
-        particles.push({x: p.x + p.w / 2, y: p.y + p.h / 2, vx: 0, vy: 0, life: 20, full: 40, size: 24, g: 0, col: hue, box: true});
-    }
-    if (cheats.fly || cheats.noclip) {
+    if (cheats.fly) {
         p.xSpeed = (right ? 5 : 0) - (left ? 5 : 0);
         p.yVel = (down ? 5 : 0) - (up ? 5 : 0);
         if (cheats.noclip) {
@@ -2853,7 +2878,7 @@ var stepPlayer = function() {
     }
 
     // Clipping a corner with your head nudges you around it
-    if (p.yVel < 0 && !p.climbing && !tilesFree(p, p.x, p.y + p.yVel)) {
+    if (p.yVel < 0 && !p.climbing && !ghost(p) && !tilesFree(p, p.x, p.y + p.yVel)) {
         for (c = 1; c < 15; c++) {
             r = p.x + Math.ceil(c / 2) * (c % 2 ? 1 : -1);
             if (roomFor(p, r, p.y + p.yVel, null)) {
@@ -3130,8 +3155,35 @@ var stepGame = function() {
         stepCrates();
         stepEnemies();
     }
-    if (!(online && online.follow)) {
+    // Hold R to go back to the checkpoint
+    if (keys[82] && !panel && !(online && (online.still || online.follow))) {
+        resetHold += 8;
+        if (resetHold >= 360) {
+            resetHold = 0;
+            die();
+        }
+    } else {
+        resetHold = Math.max(0, resetHold - 16);
+    }
+    if (deathTimer > 0) {
+        return;
+    }
+    if (beam !== null) {
+        stepBeam();
+    } else if (doom > 0) {
+        p.xSpeed = p.yVel = 0;
+        doom++;
+        if (doom > 180) {
+            doom = 0;
+            die();
+        }
+    } else if (!(online && online.follow)) {
         stepPlayer();
+    }
+    if (cheats.rainbow && beam === null && doom === 0 && deathTimer === 0) {
+        addTrail(p.x + p.w / 2, p.y + p.h / 2);
+    } else {
+        trailCut = true;
     }
     if (deathTimer > 0 || won) {
         return;
@@ -3668,6 +3720,404 @@ var drawHitboxes = function(only) {
     box(p.x, p.y, p.w, p.h, color(0, 180, 80));
     noStroke();
 };
+// ---- admin effects, the way DASH draws them (only the website switches these on) ----
+var context = function() {
+    return online && online.context ? online.context() : null;
+};
+var blend = function(how) {
+    var c = context();
+    if (c) {
+        c.globalCompositeOperation = how;
+    }
+};
+var addTrail = function(x, y) {
+    var last = trail.length ? trail[trail.length - 1] : null, i, d, n;
+    if (!last || trailCut) {
+        trailCut = false;
+        trail.push({x: x, y: y, h: trailHue, life: 1});
+        return;
+    }
+    d = dist(last.x, last.y, x, y);
+    if (d > 300) {
+        trailCut = true;        // a teleport or respawn starts a new ribbon
+        return;
+    }
+    n = fl(d / 5);
+    for (i = 1; i <= n; i++) {
+        trailHue = (trailHue + 1.2) % 360;
+        trail.push({x: last.x + (x - last.x) * i / n, y: last.y + (y - last.y) * i / n, h: trailHue, life: 1});
+    }
+};
+var rainbowAt = function(h) {
+    var c = (h % 360) / 60, x = 1 - Math.abs(c % 2 - 1);
+    var r = c < 1 ? [1, x, 0] : c < 2 ? [x, 1, 0] : c < 3 ? [0, 1, x] : c < 4 ? [0, x, 1] : c < 5 ? [x, 0, 1] : [1, 0, x];
+    return [r[0] * 255, r[1] * 255, r[2] * 255];
+};
+var drawTrail = function() {
+    var i, t, size;
+    noStroke();
+    for (i = trail.length - 1; i >= 0; i--) {
+        t = trail[i];
+        t.life -= dt / 40;
+        if (t.life <= 0) {
+            trail.splice(0, i + 1);
+            break;
+        }
+        ink(rainbowAt(t.h), 160 * t.life);
+        size = p.w * t.life;
+        rect(t.x - size / 2, t.y - size / 2, size, size, size / 4);
+    }
+};
+
+// The transporter: you dissolve into a column of sparkles and shimmer back in
+var BEAM_OUT = 42, BEAM_GAP = 10, BEAM_IN = 44;
+var stepBeam = function() {
+    beam.t++;
+    var moved = beam.t >= BEAM_OUT + BEAM_GAP / 2;
+    p.x = p.lastX = moved ? beam.tx : beam.fx;
+    p.y = p.lastY = moved ? beam.ty : beam.fy;
+    p.xSpeed = p.yVel = p.drift = 0;
+    p.jump = false;
+    if (beam.t >= BEAM_OUT + BEAM_GAP + BEAM_IN) {
+        beam = null;
+    }
+};
+var smoothly = function(v) {
+    v = limit(v, 0, 1);
+    return v * v * (3 - 2 * v);
+};
+var beamLook = function(t) {
+    var mid = BEAM_OUT + BEAM_GAP / 2, u = t - mid;
+    if (u < 0) {
+        return {a: 1 - smoothly((t - 8) / 28), k: Math.sin(limit(t / mid, 0, 1) * Math.PI), dir: -1};
+    }
+    return {a: smoothly((u - 12) / 26), k: Math.sin(limit(u / (BEAM_IN + BEAM_GAP / 2), 0, 1) * Math.PI), dir: 1};
+};
+var drawBeam = function(look, t, under) {
+    var x = p.x + p.w / 2, y = p.y + p.h / 2, w = p.w, h = p.h, k = look.k, i, pass, c, sx, tw, hx, hy, px, py, size;
+    if (k <= 0.01) {
+        return;
+    }
+    noStroke();
+    if (under) {
+        // a soft column of golden light with drifting streaks
+        for (c = 0; c < 3; c++) {
+            fill(255, 196, 70, 34 * k);
+            rect(x - w * (0.7 + c * 0.2), y - h * (1.15 + c * 0.15), w * (1.4 + c * 0.4), h * (2.3 + c * 0.3), w * 0.45);
+        }
+        for (i = 0; i < 5; i++) {
+            sx = x + (i - 2) * w * 0.26 + Math.sin(t * 0.05 + i * 1.2) * 3;
+            fill(255, 170, 40, 70 * k * (0.5 + 0.5 * Math.sin(t * 0.12 + i * 1.6)));
+            rect(sx - 1.2, y - h * 1.2, 2.4, h * 2.4);
+        }
+        return;
+    }
+    // twinkling motes drifting through the body
+    for (pass = 0; pass < 2; pass++) {
+        if (pass === 1) {
+            blend("lighter");
+        }
+        for (i = 0; i < 46; i++) {
+            tw = Math.sin(t * 0.16 + i);
+            if (tw <= 0) {
+                continue;
+            }
+            tw = tw * tw * tw;
+            hx = fixedRandom(i);
+            hy = fixedRandom(i + 60);
+            px = x + (hx - 0.5) * w * 1.25 + Math.sin(t * 0.07 + i * 0.6) * 2;
+            py = y - h * 0.95 + wrapTo((hy + look.dir * t * 0.006 * (0.5 + hx)) * 1000, 1000) / 1000 * h * 1.9;
+            size = (1.8 + 3.4 * tw) * (0.6 + 0.4 * k);
+            if (pass === 0) {
+                fill(255, 150, 0, 235 * k * tw);
+                rect(px - size * 1.5, py - 0.8, size * 3, 1.6);
+                rect(px - 0.8, py - size * 1.5, 1.6, size * 3);
+                fill(255, 215, 90, 245 * k * tw);
+                ellipse(px, py, size, size);
+            } else {
+                fill(255, 240, 200, 160 * k * tw);
+                ellipse(px, py, size * 0.6, size * 0.6);
+            }
+        }
+    }
+    blend("source-over");
+};
+var paintSkull = function(x, y, s) {
+    noStroke();
+    fill(238, 236, 224);
+    ellipse(x, y - s * 0.08, s, s * 0.86);
+    rect(x - s * 0.27, y + s * 0.16, s * 0.54, s * 0.3, s * 0.08);
+    fill(20);
+    ellipse(x - s * 0.2, y - s * 0.04, s * 0.26, s * 0.28);
+    ellipse(x + s * 0.2, y - s * 0.04, s * 0.26, s * 0.28);
+    triangle(x, y + s * 0.11, x - s * 0.07, y + s * 0.23, x + s * 0.07, y + s * 0.23);
+    for (var i = -1; i < 2; i++) {
+        rect(x + i * s * 0.13 - 1, y + s * 0.31, 2, s * 0.15);
+    }
+};
+var drawMe = function() {
+    var look, c = context();
+    if (doom > 0) {
+        paintSkull(p.x + p.w / 2, p.y + p.h / 2, p.w * 1.4);
+    } else if (beam !== null) {
+        look = beamLook(beam.t);
+        drawBeam(look, beam.t, true);
+        if (c) {
+            c.globalAlpha = look.a;
+        }
+        if (look.a > 0.01) {
+            drawPlayer();
+        }
+        if (c) {
+            c.globalAlpha = 1;
+        }
+        drawBeam(look, beam.t, false);
+    } else {
+        drawPlayer();
+    }
+    // the ring that fills while you hold R
+    if (resetHold > 0) {
+        noFill();
+        stroke(255 - resetHold / 1.1, 0, 0);
+        strokeWeight(4);
+        arc(p.x + p.w / 2, p.y + p.h / 2, p.w * 1.6, p.h * 1.6, 0, resetHold);
+        noStroke();
+    }
+};
+
+// The orbital strike: a target locks on while the world darkens, then three
+// lasers slam into it, and whatever was caught is left as smoke (or a skull)
+var STRIKE_AIM = 75, STRIKE_FIRE = 60, STRIKE_AFTER = 230, STRIKE_SIZE = 0.55;
+var washOver = function(s, r, g, b, a) {
+    if (a > 0.5) {
+        noStroke();
+        fill(r, g, b, a);
+        rect(s.x - 5000, s.y - 5000, 10000, 10000);
+    }
+};
+var drawStrike = function(s, every) {
+    var R = 95, fireT = s.t - STRIKE_AIM, i, j, k, f, cr, spin, blink, hue, angles, ang, dx, dy, wob, along, across, size, pts, a, bx, by, len, lx, ly, after, fade, o;
+    if (fireT < 0) {
+        k = s.t / STRIKE_AIM;
+        washOver(s, 10, 0, 25, 120 * smoothly(k * 1.4));
+        blend("lighter");
+        noStroke();
+        for (i = 0; i < 4; i++) {
+            fill(255, 30, 20, (18 + 22 * k) * (1 - i * 0.2));
+            ellipse(s.x, s.y, R * (1.4 + i * 0.9), R * (1.4 + i * 0.9));
+        }
+        if (random(1) < 0.55 + 0.45 * k) {
+            stroke(255, 40, 40, 90 + 150 * k);
+            strokeWeight(1.5 + 3 * k);
+            line(s.x + random(-2, 2) * (1 - k), s.y - 1600, s.x, s.y);
+        }
+        blend("source-over");
+        blink = Math.sin(s.t * (0.14 + 0.5 * k)) > 0;
+        noFill();
+        stroke(255, 30, 30, 120 + 135 * k);
+        strokeWeight(5);
+        cr = R * 2 * (1.7 - k * 0.7);
+        ellipse(s.x, s.y, cr, cr);
+        strokeWeight(4);
+        spin = s.t * 4 + k * k * 160;
+        for (i = 0; i < 4; i++) {
+            arc(s.x, s.y, R * 1.25, R * 1.25, spin % 360 + i * 90 + 10, spin % 360 + i * 90 + 60);
+        }
+        strokeWeight(3);
+        line(s.x - R * 1.35, s.y, s.x - R * 0.35, s.y);
+        line(s.x + R * 0.35, s.y, s.x + R * 1.35, s.y);
+        line(s.x, s.y - R * 1.35, s.x, s.y - R * 0.35);
+        line(s.x, s.y + R * 0.35, s.x, s.y + R * 1.35);
+        noStroke();
+        fill(255, blink ? 255 : 40, blink ? 255 : 40, 90 + 140 * k);
+        ellipse(s.x, s.y, 14 + 10 * k, 14 + 10 * k);
+        return;
+    }
+    if (fireT < STRIKE_FIRE) {
+        f = fireT / STRIKE_FIRE;
+        shakeScreen(14 * (1 - f));
+        if (every(3)) {
+            s.hue = (s.hue + random(40, 150)) % 360;
+        }
+        hue = rainbowAt(s.hue);
+        blend("color");
+        noStroke();
+        fill(hue[0], hue[1], hue[2], 200 * (1 - f * 0.5));
+        size = 1500 + random(-60, 60);
+        ellipse(s.x, s.y, size, size);
+        fill(hue[0], hue[1], hue[2], 110 * (1 - f * 0.5));
+        ellipse(s.x, s.y, 3400, 3400);
+        blend("lighter");
+        washOver(s, 255, 255, 255, 255 * Math.max(0, 1 - fireT / 14));
+        blend("source-over");
+        angles = [0, 12.5, -12.5];
+        for (i = 0; i < 3; i++) {
+            ang = (angles[i] + random(-0.8, 0.8)) * Math.PI / 180;
+            dx = Math.sin(ang);
+            dy = Math.cos(ang);
+            wob = 1 + random(-0.25, 0.25);
+            stroke(255, 0, 20, 95);
+            strokeWeight(74 * wob);
+            line(s.x - dx * 1600, s.y - dy * 1600, s.x, s.y);
+            stroke(255, 40, 30, 215);
+            strokeWeight(42 * wob);
+            line(s.x - dx * 1600, s.y - dy * 1600, s.x, s.y);
+            stroke(255, 170, 60);
+            strokeWeight(24 * wob);
+            line(s.x - dx * 1600, s.y - dy * 1600, s.x, s.y);
+            stroke(255);
+            strokeWeight(11 * wob);
+            line(s.x - dx * 1600, s.y - dy * 1600, s.x, s.y);
+            // anything inside a beam is caught
+            for (j = enemies.length - 1; j >= -1; j--) {
+                o = j < 0 ? p : enemies[j];
+                lx = o.x + o.w / 2 - s.x;
+                ly = o.y + o.h / 2 - s.y;
+                along = -(lx * dx + ly * dy);
+                across = Math.abs(lx * dy - ly * dx);
+                if (along > -30 * STRIKE_SIZE - o.w / 2 && across < 30 * STRIKE_SIZE + o.w / 2) {
+                    if (j < 0) {
+                        s.hit = true;
+                    } else {
+                        popEnemy(j);
+                    }
+                }
+            }
+        }
+        // fireball
+        blend("lighter");
+        noStroke();
+        for (i = 4; i >= 0; i--) {
+            fill(255, 120 + i * 25, 40 + i * 40, 70 + i * 30);
+            size = (60 + i * 34) * (1 + 0.25 * Math.sin(s.t * 0.7 + i)) + random(-12, 12);
+            ellipse(s.x, s.y, size, size);
+        }
+        fill(255, 255, 255, 240);
+        size = 70 + random(-12, 12);
+        ellipse(s.x, s.y, size, size);
+        blend("source-over");
+        if (every(9)) {
+            s.rings.push({r: 40, a: 255});
+        }
+        // lightning crawling out of the blast
+        if (!s.bolts || every(2)) {
+            s.bolts = [];
+            for (i = 0; i < 5; i++) {
+                pts = [];
+                a = random(Math.PI * 2);
+                bx = s.x;
+                by = s.y;
+                len = random(110, 260);
+                for (j = 0; j < 7; j++) {
+                    bx += Math.cos(a) * len / 7 + random(-14, 14);
+                    by += Math.sin(a) * len / 7 + random(-14, 14);
+                    pts.push(bx, by);
+                }
+                s.bolts.push(pts);
+            }
+        }
+        for (i = 0; i < s.bolts.length; i++) {
+            pts = s.bolts[i];
+            lx = s.x;
+            ly = s.y;
+            for (j = 0; j < pts.length; j += 2) {
+                stroke(120, 90, 255, 230);
+                strokeWeight(6);
+                line(lx, ly, pts[j], pts[j + 1]);
+                stroke(255);
+                strokeWeight(2);
+                line(lx, ly, pts[j], pts[j + 1]);
+                lx = pts[j];
+                ly = pts[j + 1];
+            }
+        }
+        if (every(4)) {
+            s.smoke.push({x: s.x + random(-50, 50), y: s.y + random(-20, 20), vx: random(-1.2, 1.2), s: random(30, 60), a: 120});
+        }
+    }
+    // the scorch mark and smoke
+    after = fireT - STRIKE_FIRE;
+    if (after >= 0) {
+        fade = Math.max(0, 1 - after / STRIKE_AFTER);
+        noStroke();
+        fill(20, 10, 10, 170 * fade);
+        ellipse(s.x, s.y + 8, 190, 46);
+        fill(255, 90, 20, 120 * fade * (0.6 + 0.4 * Math.sin(s.t * 0.2)));
+        ellipse(s.x, s.y + 8, 90, 18);
+        if (every(6) && fade > 0.3) {
+            s.smoke.push({x: s.x + random(-60, 60), y: s.y, vx: random(-0.8, 0.8), s: random(26, 50), a: 95 * fade});
+        }
+    }
+    for (i = s.rings.length - 1; i >= 0; i--) {
+        o = s.rings[i];
+        o.r += 22 * dt;
+        o.a -= 9 * dt;
+        if (o.a <= 0) {
+            s.rings.splice(i, 1);
+            continue;
+        }
+        noFill();
+        stroke(255, 255, 255, o.a);
+        strokeWeight(10);
+        ellipse(s.x, s.y, o.r * 2, o.r * 0.9);
+        stroke(255, 140, 40, o.a * 0.7);
+        strokeWeight(4);
+        ellipse(s.x, s.y, o.r * 2.3, o.r * 1.05);
+    }
+    for (i = s.smoke.length - 1; i >= 0; i--) {
+        o = s.smoke[i];
+        o.x += o.vx * dt;
+        o.y -= 1.6 * dt;
+        o.s += 0.9 * dt;
+        o.a -= 1.4 * dt;
+        if (o.a <= 0) {
+            s.smoke.splice(i, 1);
+            continue;
+        }
+        noStroke();
+        fill(70, 64, 64, o.a * 0.55);
+        ellipse(o.x, o.y, o.s * 1.25, o.s * 1.25);
+        fill(55, 50, 50, o.a * 0.7);
+        ellipse(o.x, o.y, o.s * 0.8, o.s * 0.8);
+    }
+};
+var drawStrikes = function() {
+    var i, s, was, after, u, near;
+    var every = function(n) {
+        return fl(s.t / n) !== fl(was / n);
+    };
+    for (i = strikes.length - 1; i >= 0; i--) {
+        s = strikes[i];
+        was = s.t;
+        s.t += dt;
+        pushMatrix();
+        translate(s.x, s.y);
+        scale(STRIKE_SIZE);
+        translate(-s.x, -s.y);
+        drawStrike(s, every);
+        popMatrix();
+        // afterwards the colour drains out of the world and comes back
+        after = s.t - STRIKE_AIM - STRIKE_FIRE;
+        near = limit(1.5 - dist(cam.x, cam.y, s.x, s.y) / 700, 0, 1);
+        if (after >= 0 && after <= STRIKE_AFTER && near > 0) {
+            u = after / STRIKE_AFTER;
+            blend("saturation");
+            washOver(s, 128, 128, 128, 255 * near * Math.pow(1 - u, 1.4));
+            blend("source-over");
+            washOver(s, 255, 255, 255, 190 * near * Math.pow(Math.max(0, 1 - after / 55), 2));
+        }
+        if (after >= 0 && !s.done) {
+            s.done = true;
+            if (s.hit && !cheats.invincible && deathTimer === 0 && !dead && beam === null) {
+                doom = 1;
+            }
+        }
+        if (after >= STRIKE_AFTER && !s.rings.length && !s.smoke.length) {
+            strikes.splice(i, 1);
+        }
+    }
+    noStroke();
+};
 var drawWorld = function() {
     var i, o, sx = 0, sy = 0;
     if (shake > 0.2) {
@@ -3724,13 +4174,17 @@ var drawWorld = function() {
     }
     drawCannons();
     if (!editingMode) {
+        drawTrail();
         drawOthers();
     }
     if (!editingMode && deathTimer === 0 && !dead && !(online && online.follow)) {
-        drawPlayer();
+        drawMe();
     }
     drawBlocks(true);
     drawEffects();
+    if (!editingMode) {
+        drawStrikes();
+    }
     drawPopups();
     if (hitboxes) {
         drawHitboxes(hitboxes === 2);
@@ -4580,7 +5034,7 @@ var EDIT_HELP = [
 var PLAY_HELP = [
     ["A/Left", "Move left"], ["D/Right", "Move right"], ["W/Up", "Jump, swim, climb"],
     ["S/Down", "Climb down, drop through planks"], ["Space", "Use a super jump"], ["Shift", "Use speed"],
-    ["R", "Restart the level"], ["Q", "Pause"], ["O", "Settings"], ["G", "Quality"], ["H  X", "Hitboxes"], ["Y", "Debug info"]
+    ["Hold R", "Back to checkpoint"], ["Q", "Pause"], ["O", "Settings"], ["G", "Quality"], ["H  X", "Hitboxes"], ["Y", "Debug info"]
 ];
 var drawHelpPanel = function() {
     var list = editingMode ? EDIT_HELP : PLAY_HELP, i, k, gap = Math.min(27, 470 / list.length), h = 84 + list.length * gap, y = 300 - h / 2;
@@ -6017,23 +6471,11 @@ mousePressed = function() {
         if (screenName === "game" && !editingMode && !panel && !dead && !won && (cheats.teleport || cheats.strike) && my > 70) {
             var wx = cam.x + (mx - MIDX) / cam.zoom, wy = cam.y + (my - MIDY) / cam.zoom;
             if (cheats.teleport) {
-                puff(p.x + p.w / 2, p.y + p.h / 2, 40);
-                p.x = p.lastX = wx - p.w / 2;
-                p.y = p.lastY = wy - p.h / 2;
-                p.yVel = p.xSpeed = 0;
-                puff(wx, wy, 40);
-            } else {
-                for (var i = enemies.length - 1; i >= 0; i--) {
-                    if (dist(enemies[i].x + 15, enemies[i].y + 15, wx, wy) < 110) {
-                        popEnemy(i);
-                    }
+                if (beam === null && doom === 0 && deathTimer === 0) {
+                    beam = {t: 0, fx: p.x, fy: p.y, tx: wx - p.w / 2, ty: wy - p.h / 2};
                 }
-                spray(wx, wy, 40, 5, 4, 40, [UI.yellow, [255, 120, 0], [255, 255, 255]]);
-                puff(wx, wy, 130);
-                shakeScreen(12);
-                if (dist(p.x + p.w / 2, p.y + p.h / 2, wx, wy) < 80) {
-                    die();
-                }
+            } else if (strikes.length < 4) {
+                strikes.push({x: wx, y: wy, t: 0, hit: false, done: false, rings: [], smoke: [], hue: random(360), bolts: null});
             }
             clicked = false;
         }
@@ -6135,9 +6577,6 @@ keyPressed = function() {
         say(delag ? "Simple backgrounds on" : "Simple backgrounds off");
     } else if ((k === ENTER || k === RETURN) && !gameComplete) {
         setEditing(!editingMode);
-    } else if (k === 82 && !editingMode) {      // R
-        checkpoint = null;
-        startLevel();
     }
     if (!editingMode) {
         return;
@@ -6186,6 +6625,9 @@ keyPressed = function() {
 // ----- the website's side door (not part of the Khan Academy program) -----
 var siteOthers = {};
 online = {visiting: false, frame: null};
+online.context = function() {
+    return dkSketch.externals.context;
+};
 // DASH's 12 player colours, one for each place in a party
 var MP_COLORS = [[255, 0, 0], [0, 120, 255], [255, 205, 0], [0, 185, 70], [255, 130, 0], [165, 70, 255],
     [255, 80, 180], [0, 205, 205], [150, 230, 40], [150, 95, 45], [235, 235, 235], [90, 90, 255]];
