@@ -341,7 +341,7 @@
             var d = new Date(m.at), dk = d.toDateString();
             if (dk !== day) { day = dk; logEl.appendChild(el('div', 'adm-chatday', esc(d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })))); }
             var row = el('div', 'adm-chatmsg' + (m.name === me.name ? ' mine' : ''));
-            row.dataset.by = m.name; row.dataset.at = m.at; row.dataset.day = dk;
+            row.dataset.by = m.name; row.dataset.day = dk;
             row.title = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             row.appendChild(el('div', 'adm-chatmeta', '<b>' + esc(m.name) + '</b> ' + esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))));
             if (m.text) {
@@ -363,10 +363,8 @@
             }
             logEl.appendChild(row);
         }
-        // takes a day-old message off the screen, and shows a name only above the first of a run of them
+        // shows a name only above the first of a run of messages
         function tidy() {
-            [].slice.call(logEl.querySelectorAll('.adm-chatmsg')).forEach(function (r) { if (Date.now() - r.dataset.at > 86400000) r.remove(); });
-            [].slice.call(logEl.querySelectorAll('.adm-chatday')).forEach(function (h) { if (!h.nextElementSibling || !h.nextElementSibling.classList.contains('adm-chatmsg')) h.remove(); });
             [].forEach.call(logEl.querySelectorAll('.adm-chatmsg'), function (r) {
                 var p = r.previousElementSibling;
                 r.classList.toggle('same', !!p && p.dataset.by === r.dataset.by && p.dataset.day === r.dataset.day);
