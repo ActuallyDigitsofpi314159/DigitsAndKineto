@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.12
+Current Version - 1.1.13
 
 Patch Notes
 [
@@ -352,6 +352,12 @@ v1.1.12
   - Pressure plate B is gone. Gate B is the reverse of the gate
   - Fixed ziplines flinging you out of the level after a grapple
   - A lava line stops at solid blocks
+
+v1.1.13
+  - The ghost is now a wisp: it goes dim and shuts its eyes while you look
+  - Signs in the demo level stand on the ground
+  - The shell enemy is gone. Old levels get a walker instead
+  - A test bot in the developer tools: stand, copy, follow or wander
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -1434,8 +1440,44 @@ var paintBlink = function(col, on) {
     }
 };
 // A square that is not happy to see you. F flies, H hops, N is spiky
-var ENEMY_COLORS = {F: [146, 100, 230], H: [244, 148, 36], N: [52, 118, 98], Z: [235, 70, 70], "&": [225, 232, 250], e: [70, 190, 170], "%": [90, 110, 200], "9": [120, 60, 150]};
+var ENEMY_COLORS = {F: [146, 100, 230], H: [244, 148, 36], N: [52, 118, 98], Z: [235, 70, 70], "&": [110, 232, 214], "%": [90, 110, 200], "9": [120, 60, 150]};
+// A wisp: a little flame that goes dim and shuts its eyes while you're looking
+var wispHides = false;
+var paintWisp = function(x, y, w, h, vx) {
+    var a = w / 30, cx = x + w / 2, i, lick = wispHides ? 0 : Math.sin(time * 0.17) * 3 * a;
+    var col = ENEMY_COLORS["&"], glow = wispHides ? 0.35 : 1;
+    noStroke();
+    ink(col, 45 * glow);
+    ellipse(cx, y + h * 0.6, w * 1.35, h * 1.15);
+    ink(col, 235 * glow);
+    beginShape();
+    vertex(cx - vx * 8 * a + lick, y - 7 * a);
+    bezierVertex(cx + 3 * a, y + 4 * a, cx + 15 * a, y + 9 * a, cx + 14 * a, y + h - 11 * a);
+    bezierVertex(cx + 13 * a, y + h + a, cx - 13 * a, y + h + a, cx - 14 * a, y + h - 11 * a);
+    bezierVertex(cx - 15 * a, y + 10 * a, cx - 6 * a, y + 9 * a, cx - vx * 8 * a + lick, y - 7 * a);
+    endShape();
+    fill(232, 255, 250, 200 * glow);
+    ellipse(cx + vx * 2 * a, y + h - 10 * a, 19 * a, 15 * a);
+    // sparks drifting off it
+    for (i = 0; i < 2 && !wispHides; i++) {
+        var up = (time * 0.6 + i * 17) % 34;
+        ink(col, 220 - up * 6);
+        ellipse(cx + (i ? 13 : -13) * a + Math.sin(up * 0.3) * 2 * a, y + 14 * a - up * a, 3.4 * a, 3.4 * a);
+    }
+    for (i = -1; i < 2; i += 2) {
+        fill(20, 40, 62, wispHides ? 150 : 255);
+        if (wispHides) {
+            rect(cx + i * 6 * a - 3.5 * a, y + h - 12 * a, 7 * a, 2 * a, a);
+        } else {
+            ellipse(cx + (i * 5 + vx * 2.5) * a, y + h - 12 * a, 4.6 * a, 8 * a);
+        }
+    }
+};
 var paintEnemy = function(x, y, w, h, vx, kind) {
+    if (kind === "&") {
+        paintWisp(x, y, w, h, vx);
+        return;
+    }
     var a = w / 30, ex = x + w / 2 + vx * 3 * a, i;
     var body = ENEMY_COLORS[kind] || TONES.E[0];
     noStroke();
@@ -1479,20 +1521,6 @@ var paintEnemy = function(x, y, w, h, vx, kind) {
     }
     fill(0);
     rect(ex - 9 * a, y + 21 * a, 18 * a, 2.6 * a);
-};
-// a kicked or stomped shell, standing on (0, 0)
-var paintShell = function(turn) {
-    pushMatrix();
-    translate(0, -15);
-    rotate(turn);
-    noStroke();
-    ink(ENEMY_COLORS.e);
-    ellipse(0, 0, 30, 24);
-    fill(240, 250, 248);
-    rect(-15, -2, 30, 4);
-    ink(shade(ENEMY_COLORS.e, -0.2));
-    ellipse(0, -7, 12, 7);
-    popMatrix();
 };
 var paintPlatform = function(x, y, w, h, vx, vy) {
     var px = x + w / 2, py = y + h / 2 + 2;
@@ -1837,7 +1865,7 @@ var inventoryRows = [
     ["Ground", ["r", "b", "g", "i", "z", "n", "B", "}", "o", "m"]],
     ["Motion", ["x", "(", ")", "L", "P", "v", "X", "O", "d", "f", "J", "+", "=", "u", ">", "<", "{", ","]],
     ["Danger", ["l", "s", "_", "V", "a", "*", "c", "w", "M", "W", "]", "[", ";", "~"]],
-    ["Enemies", ["E", "F", "H", "N", "Z", "&", "e", "%", "9"]],
+    ["Enemies", ["E", "F", "H", "N", "Z", "&", "%", "9"]],
     ["Items", ["$", "k", ".", "/", "j", "S", "h", "C"]],
     ["Gear", ["G", "A", "I", "0", "R", "`"]],
     ["Puzzle", ["K", ":", "#", "D", "!", "1", "2", "t", "^"]],
@@ -2046,8 +2074,8 @@ var DEMO = {name: "Everything", map: [
     "r--------------------------z------rrr------Lrr----------------------------------------------------------------+--------------r",
     "r--------------------------z---------------L--------------v-------------------------O----------------------------------------r",
     "r--------------ooo---------z---------------L-----b-P----b-------------------------------------------------------=------=-----r",
-    "r----?-------?----------------?------------L----?----------------?---------Q--Y---?----d-b------------?----------------------r",
-    "r--@----bbg-C----------------C--x----------L---C----------------C--X---q---Q--Y--C-------b--f--------C--J--------------------r",
+    "r------------------------------------------L-------------------------------Q--Y--------d-b-----------------------------------r",
+    "r--@-?--bbg-C?---------------C?-x----------L---C?---------------C?-X---q---Q--Y--C?------b--f--------C?-J--------------------r",
     "rrrrrrrrrrrrrriiiizzznnnBBBrrrrrrrrrr((()))rrrrrrr------rrrrr^rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr----r",
     "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr----r",
     "r--------------------------------------------------------;------------M------------------------------------------------------r",
@@ -2057,8 +2085,8 @@ var DEMO = {name: "Everything", map: [
     "r------------------------$-t-------------------------------b---[--------------------b---a--b---------------------------------r",
     "r------D-----------------rrrr------------------------------------------------------------------------------------------------r",
     "r------D------------------------------------------------------------------------------------------------------mmmmm----------r",
-    "r------D--------------?----------#--:--K-----2-1-?----------------------?----------------------?---------{--<---------?------r",
-    "r----$-D--A-AAG-h-S-j--C-------t-#-/:-.K-k-!-2-1--C---------!------------C---------V--_------s--C-,---X--X--<-------u--C-----r",
+    "r------D-------------------------#--:--K-----2-1---------------------------------------------------------{--<----------------r",
+    "r----$-D--A-AAG-h-S-j-?C-------t-#-/:-.K-k-!-2-1-?C---------!-----------?C---------V--_------s-?C-,---X--X--<-------u-?C-----r",
     "r----rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwwwrlrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
     "r----rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
     "r----------------------------------------------------------------------------------------------------~-----------------------r",
@@ -2068,28 +2096,28 @@ var DEMO = {name: "Everything", map: [
     "r-------------------------------------------------------------}--------!--`--------------------------~--------------p--------r",
     "r-------------------------------------------------------------}--------------------------------------~------------rrr--------r",
     "r-------------------------------------------------------------}--TT-UU-------------------------------~---------rrrrrr--------r",
-    "r------?------------------------?-------------------------?---}----------------?-b--------------b--?-~------rrrrrrrrr--------r",
-    "r-----C-IG-b--E--b----H--b-N-b-C-h-----Z-b-----e-b---%-b-C--0-}-----------R---C--b------9-------b-C--~---rrrrrrrrrrrr--------r",
+    "r-------------------------------------------------------------}------------------b--------------b----~------rrrrrrrrr--------r",
+    "r-----C?IG-b--E--b----H--b-N-b-C?h-----Z-b-------b---%-b-C?-0-}-----------R---C?-b------9-------b-C?-~---rrrrrrrrrrrr--------r",
     "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
     "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
 ], signs: [
-    {"level": 0, "sx": 175, "sy": 280, "sText": "Every block is in this level! Flags save your place."},
-    {"level": 0, "sx": 455, "sy": 280, "sText": "Ice, slime, honey, crumbly blocks and a plank"},
-    {"level": 0, "sx": 1050, "sy": 280, "sText": "Trampoline, belts and a ladder"},
-    {"level": 0, "sx": 1680, "sy": 280, "sText": "Moving lifts and a fan"},
-    {"level": 0, "sx": 2275, "sy": 280, "sText": "Push the crate onto the plate. Gate B does the opposite of the gate"},
-    {"level": 0, "sx": 2870, "sy": 280, "sText": "Jump ring, dash crystal (press C in the air) and gravity flippers"},
-    {"level": 0, "sx": 3570, "sy": 280, "sText": "Cannon barrel, grapple point (hold jump) and zipline"},
-    {"level": 0, "sx": 4130, "sy": 665, "sText": "Bubble, clouds, one-way walls, a balloon and a magnet"},
-    {"level": 0, "sx": 3325, "sy": 665, "sText": "Spikes, a saw, timed spikes, lava, water and a cannon"},
-    {"level": 0, "sx": 2520, "sy": 665, "sText": "Icicle, crusher, lasers (the switch turns them off) and a fire bar"},
-    {"level": 0, "sx": 1715, "sy": 665, "sText": "Red and blue blocks, three kinds of keys and doors, teleporters"},
-    {"level": 0, "sx": 770, "sy": 665, "sText": "Items: super jump, speed, shield, gun and ammo. F shoots"},
-    {"level": 0, "sx": 245, "sy": 1050, "sText": "Endless ammo here. Walker, flyer, hopper and a spiky one"},
-    {"level": 0, "sx": 1120, "sy": 1050, "sText": "Chaser, ghost (look at it!), shell and shield enemy"},
-    {"level": 0, "sx": 2030, "sy": 1050, "sText": "Bomb and cracked wall, blink blocks and mirrors"},
-    {"level": 0, "sx": 2765, "sy": 1050, "sText": "THE BOSS. Stomp or shoot it three times"},
-    {"level": 0, "sx": 3465, "sy": 1050, "sText": "Pass the line and the lava rises. Climb to the portal!"}
+    {"level": 0, "sx": 175, "sy": 315, "sText": "Every block is in this level! Flags save your place."},
+    {"level": 0, "sx": 455, "sy": 315, "sText": "Ice, slime, honey, crumbly blocks and a plank"},
+    {"level": 0, "sx": 1050, "sy": 315, "sText": "Trampoline, belts and a ladder"},
+    {"level": 0, "sx": 1680, "sy": 315, "sText": "Moving lifts and a fan"},
+    {"level": 0, "sx": 2275, "sy": 315, "sText": "Push the crate onto the plate. Gate B does the opposite of the gate"},
+    {"level": 0, "sx": 2870, "sy": 315, "sText": "Jump ring, dash crystal (press C in the air) and gravity flippers"},
+    {"level": 0, "sx": 3570, "sy": 315, "sText": "Cannon barrel, grapple point (hold jump) and zipline"},
+    {"level": 0, "sx": 4130, "sy": 700, "sText": "Bubble, clouds, one-way walls, a balloon and a magnet"},
+    {"level": 0, "sx": 3325, "sy": 700, "sText": "Spikes, a saw, timed spikes, lava, water and a cannon"},
+    {"level": 0, "sx": 2520, "sy": 700, "sText": "Icicle, crusher, lasers (the switch turns them off) and a fire bar"},
+    {"level": 0, "sx": 1715, "sy": 700, "sText": "Red and blue blocks, three kinds of keys and doors, teleporters"},
+    {"level": 0, "sx": 770, "sy": 700, "sText": "Items: super jump, speed, shield, gun and ammo. F shoots"},
+    {"level": 0, "sx": 245, "sy": 1085, "sText": "Endless ammo here. Walker, flyer, hopper and a spiky one"},
+    {"level": 0, "sx": 1120, "sy": 1085, "sText": "Chaser, wisp (look at it!) and shield enemy"},
+    {"level": 0, "sx": 2030, "sy": 1085, "sText": "Bomb and cracked wall, blink blocks and mirrors"},
+    {"level": 0, "sx": 2765, "sy": 1085, "sText": "THE BOSS. Stomp or shoot it three times"},
+    {"level": 0, "sx": 3465, "sy": 1085, "sText": "Pass the line and the lava rises. Climb to the portal!"}
 ]};
 templates.push(DEMO);
 
@@ -2307,7 +2335,7 @@ var readLevel = function(n) {
         grid[r] = [];
         for (c = 0; c < cols; c++) {
             t = map[r].charAt(c);
-            t = t === "y" ? "q" : t;
+            t = t === "y" ? "q" : t === "e" ? "E" : t;
             grid[r][c] = BLOCKS[t] && t !== "?" && !OFF_LETTERS[t] ? t : "-";
         }
     }
@@ -2445,6 +2473,9 @@ var startLevel = function() {
         }
     }
     bodies = [p].concat(crates);
+    if (bot) {
+        botReset();                 // back where it was spawned
+    }
     coinsFound = checkpoint ? checkpoint.coins : 0;
     keysHeld = checkpoint ? checkpoint.keys : 0;
     loadExtras();
@@ -2457,6 +2488,7 @@ var centerCamera = function() {
 };
 var goToLevel = function(n) {
     checkpoint = testSpot = null;
+    bot = null;
     strikes = [];
     trail = [];
     particles = [];
@@ -2506,9 +2538,9 @@ var visiting = function() {
 };
 // Where their head is, if b is landing on it
 var headUnder = function(b, ny, feet) {
-    var i, o, best = null;
-    for (i = 0; i < others.length; i++) {
-        o = others[i];
+    var i, o, best = null, heads = bot && b !== bot.body ? others.concat([bot.body]) : others;
+    for (i = 0; i < heads.length; i++) {
+        o = heads[i];
         if (b.x < o.x + o.w - 2 && b.x + b.w > o.x + 2 && ny + b.h >= o.y && feet <= o.y + 8 + Math.max(0, -o.vy) &&
                 !b.dropping && (!best || o.y < best.y)) {
             best = o;
@@ -2993,7 +3025,7 @@ var stepEnemies = function() {
             enemies.splice(i, 1);
             continue;
         }
-        if (e.kind === "Z" || e.kind === "e" || e.kind === "%" || e.kind === "9") {
+        if (e.kind === "Z" || e.kind === "%" || e.kind === "9") {
             stepSpecialEnemy(e);
             continue;
         }
@@ -3085,6 +3117,10 @@ var popEnemy = function(i) {
     enemies.splice(i, 1);
 };
 var die = function() {
+    if (botStepping) {
+        bot.died = true;
+        return;
+    }
     if (deathTimer > 0 || dead || beam !== null) {
         return;
     }
@@ -3589,7 +3625,7 @@ var stepPlayer = function() {
     p.pushing = p.dragging = false;
     p.dropping = down;
     // Riding on someone's head takes you where they go
-    if (p.ride && p.ride.head && others.indexOf(p.ride) !== -1) {
+    if (p.ride && p.ride.head && (others.indexOf(p.ride) !== -1 || (bot && p.ride === bot.body))) {
         if (p.rideX !== null) {
             moveX(p, limit(p.ride.x - p.rideX, -8, 8), true);
         }
@@ -3910,6 +3946,9 @@ var stepGame = function() {
     } else if (!(online && online.follow)) {
         stepPlayer();
     }
+    if (bot && !frozen) {
+        stepBot();
+    }
     if (cheats.rainbow && beam === null && doom === 0 && deathTimer === 0) {
         addTrail(p.x + p.w / 2, p.y + p.h / 2);
     } else {
@@ -3962,8 +4001,7 @@ var NEW_BLOCKS = {
     "~": {name: "Lava line", tip: "Pass it and lava starts rising"},
     "*": {name: "Fire bar", tip: "Spinning fireballs", solid: true},
     Z: {name: "Chaser", tip: "An enemy that comes after you"},
-    "&": {name: "Ghost", tip: "Only moves while you look away"},
-    e: {name: "Shell", tip: "Stomp it, then kick it"},
+    "&": {name: "Wisp", tip: "Only moves while you look away"},
     "%": {name: "Shield", tip: "Can only be hit from behind"},
     9: {name: "Boss", tip: "Big. Takes three hits"},
     ".": {name: "Blue key", tip: "Opens one blue door"},
@@ -4215,7 +4253,6 @@ var enemyIcon = function(kind) {
 };
 paint.Z = enemyIcon("Z");
 paint["&"] = enemyIcon("&");
-paint.e = enemyIcon("e");
 paint["%"] = enemyIcon("%");
 paint[9] = enemyIcon("9");
 paint["."] = function() {
@@ -4329,7 +4366,7 @@ var setupThing = function(t, c, r) {
         things.push({kind: t, x: x, y: y, homeY: y, state: 0, wait: 0, fallSpeed: 0});
     } else if (t === "{") {
         things.push({kind: t, x: x, y: y, homeX: x, homeY: y, crate: null});
-    } else if (t === "Z" || t === "e" || t === "%") {
+    } else if (t === "Z" || t === "%") {
         enemies.push({kind: t, x: x + 2.5, y: y + T - 30, w: 30, h: 30, xSpeed: -1, ySpeed: 0, shell: 0, grace: 0, pusher: true});
     } else if (t === "&") {
         enemies.push({kind: t, x: x + 2.5, y: y + 2.5, w: 30, h: 30, xSpeed: 0, ySpeed: 0});
@@ -4443,19 +4480,6 @@ var stepSpecialEnemy = function(e) {
         e.ySpeed = -5;
         e.wait = 0;
     }
-    if (e.kind === "e" && e.shell === 2) {
-        for (var i = enemies.length - 1; i >= 0; i--) {
-            if (enemies[i] !== e && overlaps(e, enemies[i])) {
-                hurtEnemy(i, want > 0 ? 1 : -1);
-            }
-        }
-    }
-};
-var kick = function(e, dir) {
-    e.shell = 2;
-    e.xSpeed = dir * 6;
-    e.grace = 16;
-    puff(e.x + e.w / 2, e.y + e.h, 26);
 };
 var bounceOff = function(up) {
     p.yVel = (p.flip ? -1 : 1) * (up ? -7.5 : -5);
@@ -4468,22 +4492,6 @@ var touchEnemy = function(i, up) {
     var e = enemies[i];
     var stomp = p.flip ? p.y > e.y + e.h / 2 : p.y + p.h < e.y + e.h / 2;
     var side = p.x + p.w / 2 > e.x + e.w / 2 ? 1 : -1;
-    if (e.kind === "e") {
-        if (e.shell === 1) {
-            kick(e, -side);
-            if (stomp) {
-                bounceOff(up);
-            }
-        } else if (stomp) {
-            e.shell = 1;
-            e.xSpeed = 0;
-            e.grace = 16;
-            bounceOff(up);
-        } else if (e.grace === 0 && shieldCount <= 0) {
-            die();
-        }
-        return;
-    }
     if (stomp && e.kind !== "N" && e.kind !== "&") {
         bounceOff(up);
         if (e.kind !== "%") {
@@ -4615,7 +4623,7 @@ var zapBox = function(box) {
 };
 // Is something that can be crushed under this column?
 var underneath = function(x, y, reach) {
-    var all = [p].concat(enemies, others), i, o, r;
+    var all = [p].concat(enemies, others, bot ? [bot.body] : []), i, o, r;
     for (i = 0; i < all.length; i++) {
         o = all[i];
         if (o.x < x + T - 3 && o.x + o.w > x + 3 && o.y > y + T - 2 && o.y - y < reach * T) {
@@ -4872,6 +4880,118 @@ var lineReaches = function(o) {
         }
     }
     return true;
+};
+
+// ---- a test bot (dev admin tool) ----
+// A second player on this screen only, run by the same code you are, so it touches
+// everything the way you would. You can stand on it, and it can stand on you.
+var bot = null, botStepping = false;
+var BOT_MODES = ["stands still", "copies you", "follows you", "wanders"];
+var botReset = function() {
+    var k;
+    for (k in p) {
+        bot.body[k] = p[k];
+    }
+    var b = bot.body;
+    b.x = bot.x;
+    b.y = bot.y;
+    b.lastX = b.x;
+    b.lastY = b.y;
+    b.xSpeed = b.yVel = b.drift = b.squash = b.bounce = b.lastSquash = 0;
+    b.ride = b.rideX = b.standing = b.barrel = b.zip = b.swing = null;
+    b.bubble = b.dashT = b.ammo = b.greenKeys = b.blueKeys = 0;
+    b.gun = b.endless = b.flip = b.climbing = b.held = false;
+    b.jumpLock = true;
+    b.head = true;                  // (something you can stand on)
+    b.mouth = 0;
+    b.vx = b.vy = 0;
+    bot.jumping = false;
+    bot.shield = 0;
+    bot.dir = 1;
+};
+var spawnBot = function() {
+    if (!bot) {
+        bot = {body: {}, mode: 0};
+    }
+    bot.x = p.x;
+    bot.y = p.y;
+    bot.level = level;
+    botReset();
+};
+var botKeys = function() {
+    var out = [], b = bot.body, dx = p.x - b.x, mode = bot.mode, i;
+    if (mode === 1) {
+        for (i = 0; i < keys.length; i++) {
+            out[i] = keys[i];
+        }
+        out[82] = false;
+    } else if (mode === 2 && Math.abs(dx) > 40) {
+        out[dx > 0 ? RIGHT : LEFT] = true;
+        out[UP] = !b.jump || b.pushing || p.y < b.y - 20;
+    } else if (mode === 3) {
+        if (b.hitX) {
+            bot.dir = -bot.dir;
+        }
+        out[bot.dir > 0 ? RIGHT : LEFT] = true;
+        out[UP] = !b.jump || b.age % 150 < 20;
+    }
+    if (mode > 1 && b.jump && !bot.jumping) {
+        b.jumpLock = false;
+    }
+    bot.jumping = !b.jump;
+    return out;
+};
+var stepBot = function() {
+    if (!bot || bot.level !== level) {
+        bot = null;
+        return;
+    }
+    var me = p, mine = keys, b = bot.body;
+    var held = {jumping: superJumpActive, shield: shieldCount, leaving: leaving, warp: warp, check: checkpoint,
+        cheats: cheats, rows: others.length};
+    if (bodies.indexOf(b) < 0) {
+        bodies.push(b);
+    }
+    var pressed = botKeys();
+    others.push(me);                // you are somebody's head to it
+    me.head = true;
+    me.vy = me.yVel;
+    p = b;
+    keys = pressed;
+    cheats = {};
+    superJumpActive = bot.jump === true;
+    shieldCount = bot.shield;
+    botStepping = true;
+    bot.died = false;
+    stepPlayer();
+    if (lava && b.y + b.h > lava.y) {
+        bot.died = true;
+    }
+    botStepping = false;
+    bot.jump = superJumpActive;
+    bot.shield = shieldCount;
+    p = me;
+    keys = mine;
+    cheats = held.cheats;
+    superJumpActive = held.jumping;
+    shieldCount = held.shield;
+    leaving = held.leaving;         // (the way out and the flags are only for you)
+    warp = held.warp;
+    checkpoint = held.check;
+    others.length = held.rows;
+    b.vx = b.x - b.lastX;
+    b.vy = b.yVel;
+    if (bot.died) {
+        puff(b.x + b.w / 2, b.y + b.h / 2, 60);
+        botReset();
+    }
+};
+var drawBot = function() {
+    var b = bot.body;
+    paintHero(b.x - b.squash / 2, b.y + b.squash, b.w + b.squash, b.h - b.squash, limit(b.vx, -3.4, 3.4),
+        limit(b.vy, -6, 6), HERO_COLORS.blue, 0, 0);
+    textAlign(CENTER, CENTER);
+    write("Bot", b.x + b.w / 2, b.y - 9, 11, UI.cream, true);
 };
 
 var spikesOut = function(t) {
@@ -6319,20 +6439,12 @@ var drawWorld = function() {
             pushMatrix();
             translate(o.x + o.w / 2, o.y + o.h + 2.5);
             scale(o.w / 30);
-            sy = 0;
-            if (o.kind === "e" && o.shell) {
-                paintShell(o.shell === 2 ? time * 30 : 0);
-            } else {
-                rotate(Math.sin(time * 0.22 + i) * 4);
-                sy = Math.abs(Math.sin(time * 0.22 + i)) * 2;
-                if (!(o.hurt % 12 > 6)) {       // the boss blinks after a hit
-                    paintEnemy(-15, -30 - sy, 30, 30 + sy, o.face, o.kind);
-                }
-                if (o.kind === "&" && o.watched) {
-                    fill(225, 232, 250);        // hands over its eyes
-                    ellipse(-8, -19 - sy, 13, 10);
-                    ellipse(8, -19 - sy, 13, 10);
-                }
+            rotate(Math.sin(time * 0.22 + i) * 4);
+            sy = Math.abs(Math.sin(time * 0.22 + i)) * 2;
+            if (!(o.hurt % 12 > 6)) {       // the boss blinks after a hit
+                wispHides = o.watched === true;
+                paintEnemy(-15, -30 - sy, 30, 30 + sy, o.face, o.kind);
+                wispHides = false;
             }
             popMatrix();
         }
@@ -6344,6 +6456,9 @@ var drawWorld = function() {
         drawTrail();
         drawBoost();
         drawOthers();
+        if (bot) {
+            drawBot();
+        }
     }
     for (i = 0; i < shots.length && !editingMode; i++) {
         noStroke();
@@ -6930,7 +7045,7 @@ var MAP_COLORS = {
     r: [160, 140, 220], w: [40, 150, 255], "@": [255, 34, 34], p: [255, 190, 40], L: [192, 124, 66], k: [255, 214, 50], c: [220, 20, 40],
     t: [0, 190, 200], "^": [90, 170, 235], O: [255, 220, 90], a: [186, 190, 210], "!": [220, 224, 236],
     n: [240, 176, 40], "}": [150, 128, 110], ":": [70, 150, 255], "#": [60, 200, 110], ".": [70, 150, 255], "/": [60, 200, 110],
-    Z: [235, 70, 70], "&": [225, 232, 250], e: [70, 190, 170], "%": [90, 110, 200], "9": [120, 60, 150], d: [90, 230, 255]
+    Z: [235, 70, 70], "&": [110, 232, 214], "%": [90, 110, 200], "9": [120, 60, 150], d: [90, 230, 255]
 };
 var drawMiniMap = function(map, x, y, w, h) {
     var r, c, start, t, wide = 0;
@@ -9266,6 +9381,7 @@ dkSketch.pe = {
     cheats: cheats,
     noCheats: function() {
         var k;
+        bot = null;
         for (k in cheats) {
             cheats[k] = false;
         }
@@ -9290,6 +9406,20 @@ dkSketch.pe = {
         return {map: [DEMO.map.slice()], signs: DEMO.signs.map(function(s) {
             return {level: 0, sx: s.sx, sy: s.sy, sText: s.sText};
         }), bgs: ["classic"]};
+    },
+    // the dev test bot: "spawn" (where you are), "mode" (the next one) or "remove"
+    bot: function(what) {
+        if (what === "spawn" && screenName === "game" && !editingMode) {
+            spawnBot();
+        } else if (what === "mode" && bot) {
+            bot.mode = (bot.mode + 1) % BOT_MODES.length;
+        } else if (what === "remove") {
+            if (bot) {
+                bodies.splice(bodies.indexOf(bot.body), 1);
+            }
+            bot = null;
+        }
+        return bot ? BOT_MODES[bot.mode] : null;
     },
     openSettings: function() {
         openPanel("settings");

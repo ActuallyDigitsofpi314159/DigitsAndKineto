@@ -60,9 +60,10 @@
                 for (var c = 0; c < rows[r].length; c++) {
                     var t = rows[r].charAt(c);
                     if (t === 'y') t = 'q';                       // the old second pressure plate
+                    if (t === 'e') t = 'E';                       // the old shell enemy
                     if (pe.blocks.indexOf(t) < 0 || t === '?' || OFF.indexOf(t) >= 0) t = '-';
                     // (a level full of moving things would freeze the game)
-                    if ('EFHNaXPvcZ&e%9mWM{*];[,'.indexOf(t) >= 0 && ++moving > LIMITS.moving) t = '-';
+                    if ('EFHNaXPvcZ&%9mWM{*];[,'.indexOf(t) >= 0 && ++moving > LIMITS.moving) t = '-';
                     line += t;
                 }
                 wide = Math.max(wide, line.length);
@@ -518,6 +519,15 @@
                     row.appendChild(el('span', { text: on ? 'ON' : '' }));
                     return row;
                 })));
+                // a second player to try things on. Only on this screen, so not in a party
+                var mode = pe.bot();
+                if (!inParty && !editing) {
+                    admin.appendChild(button(mode ? 'Move test bot here' : 'Spawn test bot', function () { pe.bot('spawn'); close(); }, 'quiet'));
+                    if (mode) {
+                        admin.appendChild(button('Bot: ' + mode, function () { pe.bot('mode'); show('pause'); }, 'picked'));
+                        admin.appendChild(button('Remove bot', function () { pe.bot('remove'); show('pause'); }, 'quiet'));
+                    }
+                }
             }
             card('Paused', null, [
                 button('Resume', close, 'go big'),
@@ -580,6 +590,7 @@
         if (!trial || view || (mp && mp.active())) return;
         var k, st = pe.state();
         for (k in pe.cheats) if (pe.cheats[k]) trial.fair = false;
+        if (pe.bot()) trial.fair = false;
         if (!st.won) return;
         var t = trial, g = alive().filter(function (x) { return x.id === t.id; })[0];
         trial = null;
