@@ -1148,7 +1148,10 @@
     function frame() {
         framedAt = Date.now();
         checkTrial();
-        if (touch.hidden === false) byId('fireBtn').hidden = !pe.state().gun;
+        if (touch.hidden === false) {
+            byId('fireBtn').hidden = !pe.state().gun;
+            byId('dashBtn').hidden = !pe.state().dash;
+        }
         if (!mp || !mp.active()) return;
         var list = [], now = Date.now();
         mp.players().forEach(function (pl) {

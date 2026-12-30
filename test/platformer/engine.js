@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.9
+Current Version - 1.1.10
 
 Patch Notes
 [
@@ -331,6 +331,13 @@ v1.1.9
   - A new gun that turns around smoothly, with bullets drawn under it
   - Cannons appear in one piece when a level opens
   - On the website: a new title screen with Play, Build, Settings and Multiplayer
+
+v1.1.10
+  - Lots of new blocks: dash crystals, gravity flippers, barrels, grapple points,
+    ziplines, bubbles, clouds, honey, one-way walls, balloons, magnets, mirrors,
+    bombs, blue and green keys, timed spikes, icicles, crushers, lasers,
+    rising lava, fire bars, five new enemies and a boss
+  - The inventory is sorted into tabs
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -1416,7 +1423,7 @@ var paintBlink = function(col, on) {
     }
 };
 // A square that is not happy to see you. F flies, H hops, N is spiky
-var ENEMY_COLORS = {F: [146, 100, 230], H: [244, 148, 36], N: [52, 118, 98]};
+var ENEMY_COLORS = {F: [146, 100, 230], H: [244, 148, 36], N: [52, 118, 98], Z: [235, 70, 70], "&": [225, 232, 250], e: [70, 190, 170], "%": [90, 110, 200], "9": [120, 60, 150]};
 var paintEnemy = function(x, y, w, h, vx, kind) {
     var a = w / 30, ex = x + w / 2 + vx * 3 * a, i;
     var body = ENEMY_COLORS[kind] || TONES.E[0];
@@ -1426,6 +1433,11 @@ var paintEnemy = function(x, y, w, h, vx, kind) {
         i = Math.sin(time * 0.35) * 5 * a;
         triangle(x + 3 * a, y + 14 * a, x - 8 * a, y + 6 * a + i, x + 3 * a, y + 23 * a);
         triangle(x + w - 3 * a, y + 14 * a, x + w + 8 * a, y + 6 * a + i, x + w - 3 * a, y + 23 * a);
+    } else if (kind === "9") {
+        fill(255, 205, 60);
+        for (i = 0; i < 3; i++) {
+            triangle(x + 4 * a + i * 8 * a, y + a, x + 8 * a + i * 8 * a, y - 8 * a, x + 12 * a + i * 8 * a, y + a);
+        }
     } else if (kind === "N") {
         fill(222, 226, 240);
         for (i = 0; i < 3; i++) {
@@ -1438,6 +1450,10 @@ var paintEnemy = function(x, y, w, h, vx, kind) {
         fill(255, 232, 170);
         rect(x + 4 * a, y + h - 3 * a, 7 * a, 4 * a);
         rect(x + w - 11 * a, y + h - 3 * a, 7 * a, 4 * a);
+    }
+    if (kind === "%") {
+        fill(225, 232, 250);        // the shield is on the side it faces
+        rect(vx < 0 ? x - 5 * a : x + w - a, y - a, 6 * a, h + 2 * a, 3 * a);
     }
     ink(shade(body, -0.15));
     triangle(x + w, y + 2 * a, x + w, y + h - a, x + 2 * a, y + h);
@@ -1452,6 +1468,20 @@ var paintEnemy = function(x, y, w, h, vx, kind) {
     }
     fill(0);
     rect(ex - 9 * a, y + 21 * a, 18 * a, 2.6 * a);
+};
+// a kicked or stomped shell, standing on (0, 0)
+var paintShell = function(turn) {
+    pushMatrix();
+    translate(0, -15);
+    rotate(turn);
+    noStroke();
+    ink(ENEMY_COLORS.e);
+    ellipse(0, 0, 30, 24);
+    fill(240, 250, 248);
+    rect(-15, -2, 30, 4);
+    ink(shade(ENEMY_COLORS.e, -0.2));
+    ellipse(0, -7, 12, 7);
+    popMatrix();
 };
 var paintPlatform = function(x, y, w, h, vx, vy) {
     var px = x + w / 2, py = y + h / 2 + 2;
@@ -1794,13 +1824,13 @@ var BLOCKS = {
     "-": {name: "Eraser", tip: "Right click works too"}
 };
 var inventoryRows = [
-    ["Ground", ["r", "b", "g", "i", "z", "B", "o"]],
-    ["Motion", ["x", "(", ")", "L", "P", "v", "X", "O"]],
-    ["Danger", ["l", "s", "a", "c", "w"]],
-    ["Enemies", ["E", "F", "H", "N"]],
-    ["Items", ["$", "k", "j", "S", "h", "C"]],
-    ["Gear", ["G", "A", "I"]],
-    ["Puzzle", ["K", "D", "!", "1", "2", "t", "^"]],
+    ["Ground", ["r", "b", "g", "i", "z", "n", "B", "}", "o", "m"]],
+    ["Motion", ["x", "(", ")", "L", "P", "v", "X", "O", "d", "f", "J", "+", "=", "u", ">", "<", "{", ","]],
+    ["Danger", ["l", "s", "_", "V", "a", "*", "c", "w", "M", "W", "]", "[", ";", "~"]],
+    ["Enemies", ["E", "F", "H", "N", "Z", "&", "e", "%", "9"]],
+    ["Items", ["$", "k", ".", "/", "j", "S", "h", "C"]],
+    ["Gear", ["G", "A", "I", "0", "R", "`"]],
+    ["Puzzle", ["K", ":", "#", "D", "!", "1", "2", "t", "^"]],
     ["Logic", ["q", "Q", "y", "Y", "T", "U"]],
     ["Level", ["@", "p", "?", "-"]]
 ];
@@ -2069,7 +2099,7 @@ var themeName = function() {
     return THEMES[name] ? name : "classic";
 };
 // Same-looking neighbours join up, so only sides facing something else get an edge
-var LONERS = {K: true, D: true, B: true, c: true, 1: true, 2: true, Q: true, Y: true, T: true, U: true};      // never join other blocks
+var LONERS = {":": true, "#": true, "}": true, "*": true, R: true, "`": true, ",": true, "]": true, "[": true, ";": true, K: true, D: true, B: true, c: true, 1: true, 2: true, Q: true, Y: true, T: true, U: true};      // never join other blocks
 var joins = function(t, c, r) {
     var n = tileAt(c, r);
     return n === t || (t === "r" && (n === "l" || n === "w")) || (t !== "K" && isSolid(n) && !LONERS[n]);
@@ -2266,6 +2296,7 @@ var startLevel = function() {
     swaps = [];
     boost = [];
     logicTime = 0;
+    resetThings();
     shots = [];
     gunWait = 0;
     p.gun = checkpoint !== null && checkpoint.gun === true;
@@ -2312,6 +2343,10 @@ var startLevel = function() {
             if (editingMode) {
                 continue;
             }
+            if (setupThing(t, c, r)) {
+                live[r][c] = "-";
+                continue;
+            }
             if (t === "P" || t === "v") {
                 platforms.push({x: c * T + 1, y: r * T + 10, w: T * 2 - 2, h: 20,
                     vx: t === "P" ? -1 : 0, vy: t === "v" ? -1 : 0});
@@ -2343,6 +2378,7 @@ var startLevel = function() {
     bodies = [p].concat(crates);
     coinsFound = checkpoint ? checkpoint.coins : 0;
     keysHeld = checkpoint ? checkpoint.keys : 0;
+    loadExtras();
     c = checkpoint || (editingMode ? null : testSpot) || {c: spawnC, r: spawnR};
     placePlayer(c.c, c.r);
 };
@@ -2479,6 +2515,17 @@ var moveX = function(b, dx, gentle) {
             }
         }
     }
+    // One-way walls only stop what comes at them the wrong way
+    for (r = fl((b.y + 0.01) / T); r <= r1; r++) {
+        t = tileAt(c, r);
+        if (t === "<" && dir > 0 && from + b.w <= c * T + 0.5) {
+            nx = Math.min(nx, c * T - b.w);
+            b.hitX = t;
+        } else if (t === ">" && dir < 0 && from >= (c + 1) * T - 0.5) {
+            nx = Math.max(nx, (c + 1) * T);
+            b.hitX = t;
+        }
+    }
     // Crates stay in the level, and an enemy in the way turns around instead of being walked through
     if (b.crate) {
         if (dir < 0 ? nx < 0 && from >= 0 : nx > cols * T - b.w && from <= cols * T - b.w) {
@@ -2509,7 +2556,7 @@ var moveX = function(b, dx, gentle) {
     }
     for (i = 0; i < platforms.length; i++) {
         o = platforms[i];
-        if (nx < o.x + o.w && nx + b.w > o.x && b.y < o.y + o.h - 0.01 && b.y + b.h > o.y + 0.01) {
+        if (!o.thin && nx < o.x + o.w && nx + b.w > o.x && b.y < o.y + o.h - 0.01 && b.y + b.h > o.y + 0.01) {
             edge = dir > 0 ? o.x - b.w : o.x + o.w;
             if ((edge - from) * dir >= -2.5) {
                 nx = edge;
@@ -2588,6 +2635,9 @@ var moveY = function(b, dy) {
         o = i < platforms.length ? platforms[i] : bodies[i - platforms.length];
         if (o === b || !(b.x < o.x + o.w - 0.01 && b.x + b.w > o.x + 0.01 && ny < o.y + o.h && ny + b.h > o.y)) {
             continue;
+        }
+        if (o.thin && (b.dropping || dy < 0 || feet > o.y + 1)) {
+            continue;       // clouds can be jumped up through
         }
         if (dy >= 0 && feet <= o.y + 1) {
             ny = o.y - b.h;
@@ -2738,6 +2788,9 @@ var stepCrates = function() {
         if (inWind(o) && o.yVel > -2.6) {
             o.yVel = Math.max(o.yVel - 0.42, -2.6);
         }
+        if (o.balloon) {
+            o.yVel = Math.max(o.yVel - 0.45, -1.1);
+        }
         // Crates float up to the surface of water
         t = tileAt(fl((o.x + o.w / 2) / T), fl((o.y + o.h * 0.6) / T));
         if (t === "w") {
@@ -2797,7 +2850,7 @@ var stepCrates = function() {
         for (j = enemies.length - 1; j >= 0; j--) {
             e = enemies[j];
             if (o.yVel > 0.6 && overlaps(o, e) && o.y + o.h < e.y + e.h * 0.7) {
-                popEnemy(j);
+                hurtEnemy(j, 0);
                 o.yVel = -3;
             }
         }
@@ -2853,8 +2906,16 @@ var stepEnemies = function() {
             }
             continue;
         }
+        if (e.kind === "&") {
+            stepSpecialEnemy(e);
+            continue;
+        }
         if (stepFalling(e)) {
             enemies.splice(i, 1);
+            continue;
+        }
+        if (e.kind === "Z" || e.kind === "e" || e.kind === "%" || e.kind === "9") {
+            stepSpecialEnemy(e);
             continue;
         }
         want = e.xSpeed;
@@ -2971,13 +3032,13 @@ var nextLevel = function() {
 };
 // One key opens the whole door, however tall it is
 var openDoor = function(c, r) {
-    var todo = [[c, r]], at;
-    keysHeld--;
+    var todo = [[c, r]], at, door = tileAt(c, r);
+    useKey(door);
     while (todo.length) {
         at = todo.pop();
-        if (tileAt(at[0], at[1]) === "K") {
+        if (tileAt(at[0], at[1]) === door) {
             setLive(at[0], at[1], "-");
-            splitTile(at[0], at[1], "K");
+            splitTile(at[0], at[1], door);
             todo.push([at[0] + 1, at[1]], [at[0] - 1, at[1]], [at[0], at[1] + 1], [at[0], at[1] - 1]);
         }
     }
@@ -3121,27 +3182,6 @@ var shoot = function() {
     }
     shots.push({x: p.x + p.w / 2 + p.dir * 16, y: p.y + p.h * 0.55, vx: p.dir * 9, life: 60});
 };
-var stepShots = function() {
-    var i, j, o, gone;
-    for (i = shots.length - 1; i >= 0; i--) {
-        o = shots[i];
-        o.x += o.vx;
-        gone = --o.life <= 0 || o.x < 0 || o.x > cols * T;
-        if (!gone && isSolid(tileAt(fl(o.x / T), fl(o.y / T)))) {
-            puff(o.x, o.y, 10);
-            gone = true;
-        }
-        for (j = enemies.length - 1; j >= 0 && !gone; j--) {
-            if (overlaps({x: o.x - 6, y: o.y - 3, w: 12, h: 6}, enemies[j])) {
-                popEnemy(j);
-                gone = true;
-            }
-        }
-        if (gone) {
-            shots.splice(i, 1);
-        }
-    }
-};
 var stepCoinDoors = function() {
     if (coinDoors.length > 0 && coinsFound >= coinsTotal) {
         for (var i = 0; i < coinDoors.length; i++) {
@@ -3190,10 +3230,12 @@ var touchBlock = function(t, c, r) {
             bump(c, r, 0.55);
             p.squash = -9;
         }
-        p.yVel = -10;
+        p.yVel = p.flip ? 10 : -10;
         p.late = 0;
         p.onTrampoline = true;
         p.jump = false;
+    } else if (NEW_BLOCKS[t]) {
+        touchNew(t, c, r);
     } else if (t === "w") {
         p.inWater = true;
     } else if (t === "O") {
@@ -3224,7 +3266,7 @@ var touchBlock = function(t, c, r) {
             tell("checkpoint");
             checkpoint = {c: c, r: r, coins: coinsFound, keys: keysHeld, glow: 0, ring: 0, saved: copyGrid(live),
                 jumps: superJumpCount, speed: speedPowerUpCount, shield: shieldCount, switched: switched,
-                gun: p.gun, ammo: p.ammo, endless: p.endless};
+                gun: p.gun, ammo: p.ammo, endless: p.endless, extra: saveExtras()};
             // Broken blocks come back when you respawn
             for (var i = 0; i < rows; i++) {
                 for (var j = 0; j < cols; j++) {
@@ -3284,7 +3326,7 @@ var beltUnder = function(o) {
 var stepPlayer = function() {
     var up = keys[UP] || keys[87], down = keys[DOWN] || keys[83];
     var left = keys[LEFT] || keys[65], right = keys[RIGHT] || keys[68];
-    var c, r, hit, midC, speed, wasFalling;
+    var c, r, hit, midC, speed, wasFalling, door;
     if (!left !== !right && !(cheats.freecam || (online && online.still))) {
         p.dir = right ? 1 : -1;
     }
@@ -3344,6 +3386,9 @@ var stepPlayer = function() {
     p.squash += p.bounce;
     p.age++;
 
+    if (moveSpecial(up, down, left, right)) {
+        return;
+    }
     // --- Ladders ---
     midC = fl((p.x + p.w / 2) / T);
     var onLadder = tileAt(midC, fl((p.y + p.h / 2) / T)) === "L" || tileAt(midC, fl((p.y + p.h - 0.5) / T)) === "L";
@@ -3379,7 +3424,7 @@ var stepPlayer = function() {
             }
             puff(p.x + p.w / 2, p.y + p.h, 34);
         } else if (!p.jumpLock && ((up && p.jump) || (p.early > 0 && p.late > 0))) {
-            p.yVel = p.lateSlime ? -2.5 : -5;
+            p.yVel = p.lateSlime ? -2.5 : p.onHoney ? -3 : -5;
             p.early = p.late = 0;
             p.squash = -3;
             if (p.ride && p.ride.vx) {
@@ -3440,6 +3485,9 @@ var stepPlayer = function() {
     }
     speed = p.onIce ? ICE_SPEED : p.pushing ? (p.dragging ? 0.6 : 1.4) : p.climbing ? 1.2 :
         carrying ? Math.max(RUN_SPEED, before - (p.jump ? 0.25 : 0)) : RUN_SPEED;
+    if (p.onHoney) {
+        speed = Math.min(speed, 0.8);
+    }
     p.xSpeed = limit(p.xSpeed, -speed, speed);
     if (p.onSlime) {
         p.xSpeed *= 0.6;
@@ -3463,7 +3511,7 @@ var stepPlayer = function() {
     }
     moveX(p, speed + p.drift);
     var wallSlime = p.hitX === "z";
-    if (p.hitX === "K" && keysHeld > 0) {
+    if (DOOR_KEYS[p.hitX] && keyFor(p.hitX) > 0) {
         openDoor(p.hitC, p.hitR);
     } else if (p.hitX && p.hitX !== "gap") {
         p.xSpeed = p.drift = 0;
@@ -3484,9 +3532,10 @@ var stepPlayer = function() {
     wasFalling = p.yVel;
     hit = moveY(p, p.yVel);
     var rode = p.ride;
-    p.jump = p.onIce = p.onSlime = false;
+    p.jump = p.onIce = p.onSlime = p.onHoney = false;
     p.ride = null;
     if (hit === 1) {
+        p.onHoney = p.floorA === "n" || p.floorB === "n";
         p.yVel = 0;
         p.jump = true;
         p.climbing = p.climbing && !down;
@@ -3520,7 +3569,8 @@ var stepPlayer = function() {
             if ((c ? p.floorB : p.floorA) === "B") {
                 crumble(p.floorC + c, p.floorR);
             }
-            if ((c ? p.floorB : p.floorA) === "K" && keysHeld > 0) {
+            door = c ? p.floorB : p.floorA;
+            if (DOOR_KEYS[door] && keyFor(door) > 0) {
                 openDoor(p.floorC + c, p.floorR);
             }
         }
@@ -3531,7 +3581,7 @@ var stepPlayer = function() {
             p.yVel = -0.3;          // stuck under slime for as long as you hold up
             p.xSpeed = limit(p.xSpeed, -1.5, 1.5);
         }
-        if (p.hitTop === "K" && keysHeld > 0) {
+        if (DOOR_KEYS[p.hitTop] && keyFor(p.hitTop) > 0) {
             openDoor(p.hitC, p.hitR);
         }
     }
@@ -3563,17 +3613,8 @@ var touchAll = function(up) {
         p.yVel = Math.min(p.yVel, -4.4);        // hop out of the water
     }
     for (c = enemies.length - 1; c >= 0; c--) {
-        var e = enemies[c];
-        if (overlaps(p, e)) {
-            if (e.kind !== "N" && p.y + p.h < e.y + e.h / 2) {
-                popEnemy(c);
-                p.yVel = up ? -7.5 : -5;
-                superJumpActive = true;     // (so letting go doesn't cut it short)
-                p.squash = -6;
-                puff(p.x + p.w / 2, p.y + p.h, 34);
-            } else if (shieldCount <= 0) {
-                die();
-            }
+        if (c < enemies.length && overlaps(p, enemies[c])) {
+            touchEnemy(c, up);
         }
     }
     for (c = 0; c < saws.length; c++) {
@@ -3753,6 +3794,7 @@ var stepGame = function() {
         stepPlatforms();
         stepCrates();
         stepEnemies();
+        stepThings();
     }
     // Hold R to go back to the checkpoint
     if (keys[82] && !panel && !(online && (online.still || online.follow))) {
@@ -3802,6 +3844,1147 @@ var stepGame = function() {
         shoot();
     }
     stepShots();
+};
+
+
+// ========================= 6b. MORE BLOCKS ============================
+
+var things = [];            // icicles, fire bars, lasers, bombs, balloons and magnets
+var zips = [], hooks = [];  // zipline posts and grapple points
+var lavaLines = [], lava = null;    // rising lava
+var returns = [];           // pickups that come back
+var thingTime = 0;
+
+var NEW_BLOCKS = {
+    d: {name: "Dash crystal", tip: "Then press C in the air to dash. Recharges when you land"},
+    f: {name: "Gravity flipper", tip: "Walk on the ceiling until you touch another"},
+    J: {name: "Cannon barrel", tip: "Climb in, aim with left and right, jump to launch"},
+    "+": {name: "Grapple point", tip: "Hold jump in the air near it to swing"},
+    ">": {name: "One-way wall", tip: "You can only pass it going right"},
+    "<": {name: "One-way wall", tip: "You can only pass it going left"},
+    n: {name: "Honey", tip: "Slow walking and tiny jumps", solid: true, sides: true},
+    m: {name: "Cloud", tip: "Sinks while something stands on it"},
+    "=": {name: "Zipline post", tip: "Posts join in pairs. Touch one to ride across"},
+    u: {name: "Bubble", tip: "Floats you up until it pops. Jump to pop it"},
+    _: {name: "Spikes", tip: "Out and in with the blink blocks"},
+    V: {name: "Spikes B", tip: "Out when the other spikes go in"},
+    M: {name: "Icicle", tip: "Falls when you walk under it"},
+    W: {name: "Crusher", tip: "Slams down on whatever is below"},
+    "]": {name: "Laser right", tip: "A switch turns lasers off", solid: true},
+    "[": {name: "Laser left", tip: "A switch turns lasers off", solid: true},
+    ";": {name: "Laser down", tip: "A switch turns lasers off", solid: true},
+    "~": {name: "Lava line", tip: "Pass it and lava starts rising"},
+    "*": {name: "Fire bar", tip: "Spinning fireballs", solid: true},
+    Z: {name: "Chaser", tip: "An enemy that comes after you"},
+    "&": {name: "Ghost", tip: "Only moves while you look away"},
+    e: {name: "Shell", tip: "Stomp it, then kick it"},
+    "%": {name: "Shield", tip: "Can only be hit from behind"},
+    9: {name: "Boss", tip: "Big. Takes three hits"},
+    ".": {name: "Blue key", tip: "Opens one blue door"},
+    ":": {name: "Blue door", tip: "Needs a blue key", solid: true, sides: true},
+    "/": {name: "Green key", tip: "Opens one green door"},
+    "#": {name: "Green door", tip: "Needs a green key", solid: true, sides: true},
+    0: {name: "Bomb", tip: "Touch or shoot it. Breaks cracked walls"},
+    "}": {name: "Cracked wall", tip: "A bomb breaks it", solid: true},
+    "{": {name: "Balloon", tip: "Lifts a crate that goes under it"},
+    R: {name: "Mirror /", tip: "Bounces bullets", solid: true},
+    "`": {name: "Mirror \\", tip: "Bounces bullets", solid: true},
+    ",": {name: "Magnet", tip: "Pulls crates toward it", solid: true}
+};
+for (var newLetter in NEW_BLOCKS) {
+    BLOCKS[newLetter] = NEW_BLOCKS[newLetter];
+}
+
+// ---- drawings ----
+var KEY_COLORS = {".": [70, 150, 255], "/": [60, 200, 110]};
+var DOOR_KEYS = {K: "k", ":": ".", "#": "/"};
+var tile = function(col) {
+    noStroke();
+    ink(col);
+    rect(0, 0, T, T, 3);
+    ink(shade(col, -0.2));
+    triangle(T, 3, T, T, 3, T);
+};
+var spikeShape = function(out) {
+    var i, h = out ? 20 : 4;
+    noStroke();
+    fill(70, 74, 100);
+    rect(0, T - 5, T, 5);
+    fill(228, 232, 245);
+    for (i = 0; i < 3; i++) {
+        triangle(1 + i * 11.5, T - 5, 6.5 + i * 11.5, T - 5 - h, 12 + i * 11.5, T - 5);
+    }
+};
+var laserBox = function(dx, dy) {
+    tile([92, 96, 124]);
+    fill(40, 42, 60);
+    ellipse(T / 2 + dx * 11, T / 2 + dy * 11, 17, 17);
+    fill(255, 60, 90);
+    ellipse(T / 2 + dx * 11, T / 2 + dy * 11, 9, 9);
+};
+var mirrorShape = function(up) {
+    tile([60, 66, 96]);
+    pen([215, 245, 255], 6);
+    if (up) {
+        line(6, T - 6, T - 6, 6);
+    } else {
+        line(6, 6, T - 6, T - 6);
+    }
+    noStroke();
+};
+var keyShape = function(col) {
+    noStroke();
+    ink(col);
+    ellipse(12, 17, 17, 17);
+    rect(17, 14, 15, 6);
+    rect(25, 18, 4, 7);
+    fill(20, 22, 40);
+    ellipse(11, 17, 6, 6);
+};
+var doorShape = function(col) {
+    tile(shade(col, -0.25));
+    ink(col);
+    rect(4, 4, T - 8, T - 4, 8);
+    fill(20, 22, 40);
+    ellipse(T / 2, 17, 7, 7);
+    rect(T / 2 - 2, 18, 4, 9);
+};
+var zipPost = function() {
+    noStroke();
+    fill(150, 104, 66);
+    rect(15, 6, 6, T - 6, 2);
+    fill(228, 232, 245);
+    ellipse(18, 7, 11, 11);
+};
+var crystalShape = function() {
+    noStroke();
+    fill(90, 230, 255);
+    quad(T / 2, 4, T - 8, T / 2, T / 2, T - 4, 8, T / 2);
+    fill(215, 250, 255);
+    triangle(T / 2, 4, T / 2, T / 2, 8, T / 2);
+};
+paint.d = crystalShape;
+paint.f = function() {
+    noStroke();
+    fill(175, 90, 255, 110);
+    ellipse(T / 2, T / 2, 32, 32);
+    fill(245, 230, 255);
+    triangle(T / 2, 5, T / 2 - 8, 15, T / 2 + 8, 15);
+    triangle(T / 2, T - 5, T / 2 - 8, T - 15, T / 2 + 8, T - 15);
+    rect(T / 2 - 2.5, 13, 5, 10);
+};
+paint.J = function() {
+    noStroke();
+    fill(146, 96, 54);
+    rect(4, 2, T - 8, T - 4, 9);
+    fill(84, 88, 112);
+    rect(3, 8, T - 6, 4);
+    rect(3, T - 12, T - 6, 4);
+};
+paint["+"] = function() {
+    noFill();
+    pen([255, 214, 70], 4);
+    ellipse(T / 2, T / 2, 17, 17);
+    noStroke();
+    fill(255, 214, 70);
+    ellipse(T / 2, T / 2, 6, 6);
+};
+var oneWay = function(dir) {
+    var i;
+    noStroke();
+    fill(120, 130, 170, 120);
+    rect(0, 0, T, T);
+    fill(235, 238, 250);
+    rect(dir > 0 ? 0 : T - 5, 0, 5, T);
+    for (i = 0; i < 2; i++) {
+        triangle(T / 2 + dir * 9, 10 + i * 15, T / 2 - dir * 4, 4 + i * 15, T / 2 - dir * 4, 16 + i * 15);
+    }
+};
+paint[">"] = function() {
+    oneWay(1);
+};
+paint["<"] = function() {
+    oneWay(-1);
+};
+paint.n = function(theme, open) {
+    tile([240, 176, 40]);
+    fill(255, 220, 110);
+    if (open % 2) {
+        rect(0, 0, T, 7);
+        ellipse(8, 8, 9, 10);
+        ellipse(25, 7, 7, 8);
+    }
+    ellipse(22, 22, 6, 6);
+};
+var cloudShape = function() {
+    noStroke();
+    fill(238, 244, 255);
+    ellipse(8, 20, 18, 16);
+    ellipse(18, 15, 22, 22);
+    ellipse(28, 20, 18, 16);
+    rect(5, 19, 26, 9, 5);
+};
+paint.m = cloudShape;
+paint["="] = zipPost;
+paint.u = function() {
+    noStroke();
+    fill(150, 215, 255, 110);
+    ellipse(T / 2, T / 2, 29, 29);
+    fill(255, 255, 255, 220);
+    ellipse(T / 2 - 6, T / 2 - 7, 8, 6);
+};
+paint._ = function() {
+    spikeShape(true);
+};
+paint.V = function() {
+    spikeShape(true);
+    fill(255, 160, 40);
+    rect(0, T - 5, T, 5);
+};
+var icicleShape = function() {
+    noStroke();
+    fill(190, 232, 255);
+    triangle(5, 0, T - 5, 0, T / 2, T - 2);
+    fill(232, 248, 255);
+    triangle(10, 0, 17, 0, T / 2, T - 8);
+};
+paint.M = icicleShape;
+var crusherShape = function() {
+    var i;
+    tile([112, 118, 146]);
+    fill(60, 62, 84);
+    for (i = 0; i < 3; i++) {
+        triangle(2 + i * 11, T - 4, 8 + i * 11, T + 2, 13 + i * 11, T - 4);
+    }
+    fill(255);
+    ellipse(12, 15, 9, 9);
+    ellipse(24, 15, 9, 9);
+    fill(0);
+    ellipse(12, 16, 4, 4);
+    ellipse(24, 16, 4, 4);
+    rect(10, 25, 16, 3);
+};
+paint.W = crusherShape;
+paint["]"] = function() {
+    laserBox(1, 0);
+};
+paint["["] = function() {
+    laserBox(-1, 0);
+};
+paint[";"] = function() {
+    laserBox(0, 1);
+};
+paint["~"] = function() {
+    var i;
+    noStroke();
+    for (i = 0; i < 4; i++) {
+        fill(255, i % 2 ? 190 : 100, 30);
+        rect(T / 2 - 2, i * 9 + 1, 5, 6);
+    }
+};
+paint["*"] = function() {
+    tile([112, 118, 146]);
+    fill(255, 120, 30);
+    ellipse(T / 2, T / 2, 15, 15);
+    fill(255, 220, 80);
+    ellipse(T / 2, T / 2, 7, 7);
+};
+var enemyIcon = function(kind) {
+    return function() {
+        paintEnemy(2.5, 4, 30, 30, 0.5, kind);
+    };
+};
+paint.Z = enemyIcon("Z");
+paint["&"] = enemyIcon("&");
+paint.e = enemyIcon("e");
+paint["%"] = enemyIcon("%");
+paint[9] = enemyIcon("9");
+paint["."] = function() {
+    keyShape(KEY_COLORS["."]);
+};
+paint["/"] = function() {
+    keyShape(KEY_COLORS["/"]);
+};
+paint[":"] = function() {
+    doorShape(KEY_COLORS["."]);
+};
+paint["#"] = function() {
+    doorShape(KEY_COLORS["/"]);
+};
+var bombShape = function(hot) {
+    noStroke();
+    fill(hot ? 230 : 40, hot ? 60 : 42, hot ? 50 : 64);
+    ellipse(T / 2 - 1, T / 2 + 3, 25, 25);
+    fill(150, 154, 180);
+    rect(T / 2 + 2, 4, 10, 8, 2);
+    fill(255, 190, 40);
+    ellipse(T / 2 + 13, 4, 7, 7);
+    fill(255, 255, 255, 120);
+    ellipse(T / 2 - 6, T / 2 - 2, 7, 6);
+};
+paint[0] = function() {
+    bombShape(false);
+};
+paint["}"] = function() {
+    tile([150, 128, 110]);
+    pen([60, 44, 36], 2);
+    line(8, 2, 16, 14);
+    line(16, 14, 10, 24);
+    line(16, 14, 29, 20);
+    line(29, 20, 24, 33);
+    noStroke();
+};
+var balloonShape = function() {
+    pen([228, 232, 245], 2);
+    line(T / 2, 24, T / 2, T);
+    noStroke();
+    fill(240, 70, 110);
+    ellipse(T / 2, 14, 23, 27);
+    triangle(T / 2 - 4, 31, T / 2 + 4, 31, T / 2, 25);
+    fill(255, 255, 255, 140);
+    ellipse(T / 2 - 5, 9, 6, 8);
+};
+paint["{"] = balloonShape;
+paint.R = function() {
+    mirrorShape(true);
+};
+paint["`"] = function() {
+    mirrorShape(false);
+};
+paint[","] = function() {
+    tile([92, 96, 124]);
+    noFill();
+    pen([232, 70, 80], 7);
+    arc(T / 2, T / 2 - 1, 19, 19, 180, 360);
+    line(8.5, 17, 8.5, 25);
+    line(T - 8.5, 17, T - 8.5, 25);
+    pen([235, 238, 250], 7);
+    line(8.5, 27, 8.5, 28);
+    line(T - 8.5, 27, T - 8.5, 28);
+    noStroke();
+};
+
+// ---- setting up ----
+// Returns true when the square is taken over by something that moves
+var setupThing = function(t, c, r) {
+    var x = c * T, y = r * T;
+    if (t === "=") {
+        zips.push({c: c, r: r});
+    } else if (t === "+") {
+        hooks.push({x: x + T / 2, y: y + T / 2});
+    } else if (t === "~") {
+        lavaLines.push({x: x + T / 2, side: 0});
+    } else if (t === "*") {
+        things.push({kind: t, x: x + T / 2, y: y + T / 2});
+    } else if (t === "]" || t === "[" || t === ";") {
+        things.push({kind: "laser", c: c, r: r, dx: t === "]" ? 1 : t === "[" ? -1 : 0, dy: t === ";" ? 1 : 0, len: 0});
+    } else if (t === ",") {
+        things.push({kind: t, c: c, r: r});
+    }
+    if (editingMode) {
+        return false;
+    }
+    if (t === "m") {
+        platforms.push({kind: t, thin: true, x: x, y: y + 4, home: y + 4, w: T, h: 16, vx: 0, vy: 0});
+    } else if (t === "W") {
+        platforms.push({kind: t, x: x, y: y, home: y, w: T, h: T, vx: 0, vy: 0, state: 0, wait: 0});
+    } else if (t === "M") {
+        things.push({kind: t, x: x, y: y, homeY: y, state: 0, wait: 0, fallSpeed: 0});
+    } else if (t === "{") {
+        things.push({kind: t, x: x, y: y, homeX: x, homeY: y, crate: null});
+    } else if (t === "Z" || t === "e" || t === "%") {
+        enemies.push({kind: t, x: x + 2.5, y: y + T - 30, w: 30, h: 30, xSpeed: -1, ySpeed: 0, shell: 0, grace: 0, pusher: t !== "e"});
+    } else if (t === "&") {
+        enemies.push({kind: t, x: x + 2.5, y: y + 2.5, w: 30, h: 30, xSpeed: 0, ySpeed: 0});
+    } else if (t === "9") {
+        enemies.push({kind: t, x: x - 10, y: y + T - 56, w: 56, h: 56, xSpeed: -1.1, ySpeed: 0, hp: 3, hurt: 0, wait: 0, pusher: true});
+    } else {
+        return false;
+    }
+    return true;
+};
+var resetThings = function() {
+    things = [];
+    zips = [];
+    hooks = [];
+    lavaLines = [];
+    returns = [];
+    lava = null;
+    thingTime = 0;
+    p.flip = false;
+    p.onFlip = p.onZip = p.onBarrel = p.dashT = 0;
+    p.barrel = p.zip = p.swing = null;
+    p.bubble = 0;
+    p.onHoney = false;
+    p.blueKeys = p.greenKeys = 0;
+    p.hasDash = false;
+    p.dashReady = false;
+};
+// What a checkpoint remembers, and bringing it back
+var saveExtras = function() {
+    return {flip: p.flip, dash: p.hasDash, blue: p.blueKeys, green: p.greenKeys, lava: lava !== null};
+};
+var loadExtras = function() {
+    var was = checkpoint && checkpoint.extra;
+    if (was) {
+        p.flip = was.flip;
+        p.hasDash = p.dashReady = was.dash;
+        p.blueKeys = was.blue;
+        p.greenKeys = was.green;
+        if (was.lava) {
+            lava = {y: (checkpoint.r + 7) * T};
+        }
+    }
+};
+
+var keyFor = function(door) {
+    return door === "K" ? keysHeld : door === ":" ? p.blueKeys : door === "#" ? p.greenKeys : 0;
+};
+var useKey = function(door) {
+    if (door === "K") {
+        keysHeld--;
+    } else if (door === ":") {
+        p.blueKeys--;
+    } else {
+        p.greenKeys--;
+    }
+};
+
+// ---- enemies ----
+// A stomp, a bullet or a crate. from: which way it came from, sideways
+var hurtEnemy = function(i, from) {
+    var e = enemies[i];
+    if (e.kind === "9") {
+        if (e.hurt > 0) {
+            return;
+        }
+        e.hp--;
+        e.hurt = 60;
+        e.xSpeed *= 1.35;
+        shakeScreen(5);
+        spray(e.x + e.w / 2, e.y + e.h / 2, 14, 2.6, 1.5, 30, [ENEMY_COLORS["9"], [255, 255, 255]]);
+        if (e.hp > 0) {
+            popup(e.x + e.w / 2, e.y - 8, e.hp + " to go");
+            return;
+        }
+    }
+    popEnemy(i);
+};
+var stepSpecialEnemy = function(e) {
+    var want, grounded, dx = p.x + p.w / 2 - e.x - e.w / 2, dy = p.y + p.h / 2 - e.y - e.h / 2;
+    if (e.kind === "&") {
+        // a ghost waits while you face it
+        e.watched = (p.dir > 0) === (e.x > p.x);
+        if (!e.watched && !dead && deathTimer === 0 && Math.abs(dx) < 12 * T && Math.abs(dy) < 8 * T) {
+            var far = Math.sqrt(dx * dx + dy * dy) || 1;
+            e.x += dx / far * 1.1;
+            e.y += dy / far * 1.1;
+            e.xSpeed = dx > 0 ? 1 : -1;
+        }
+        return;
+    }
+    if (e.hurt > 0) {
+        e.hurt--;
+    }
+    if (e.grace > 0) {
+        e.grace--;
+    }
+    if (e.kind === "Z" && Math.abs(dx) < 9 * T && Math.abs(dy) < 4 * T && Math.abs(dx) > 4) {
+        e.xSpeed = dx > 0 ? 1.5 : -1.5;
+    }
+    grounded = e.ySpeed === 0;
+    want = e.xSpeed;
+    if (want && (Math.abs(moveX(e, want) - want) > 0.01 || e.x < 0 || e.x + e.w > cols * T)) {
+        e.x = limit(e.x, 0, cols * T - e.w);
+        if (e.kind === "Z" && grounded && Math.abs(dx) < 9 * T) {
+            e.ySpeed = -5.4;        // hop over it
+        } else {
+            e.xSpeed *= -1;
+        }
+    }
+    if (e.kind === "9" && grounded && ++e.wait > 100) {
+        e.ySpeed = -5;
+        e.wait = 0;
+    }
+    if (e.kind === "e" && e.shell === 2) {
+        for (var i = enemies.length - 1; i >= 0; i--) {
+            if (enemies[i] !== e && overlaps(e, enemies[i])) {
+                hurtEnemy(i, want > 0 ? 1 : -1);
+            }
+        }
+    }
+};
+var kick = function(e, dir) {
+    e.shell = 2;
+    e.xSpeed = dir * 6;
+    e.grace = 16;
+    puff(e.x + e.w / 2, e.y + e.h, 26);
+};
+var bounceOff = function(up) {
+    p.yVel = (p.flip ? -1 : 1) * (up ? -7.5 : -5);
+    superJumpActive = true;     // (so letting go doesn't cut it short)
+    p.squash = -6;
+    puff(p.x + p.w / 2, p.flip ? p.y : p.y + p.h, 34);
+    p.dashReady = p.hasDash;
+};
+var touchEnemy = function(i, up) {
+    var e = enemies[i];
+    var stomp = p.flip ? p.y > e.y + e.h / 2 : p.y + p.h < e.y + e.h / 2;
+    var side = p.x + p.w / 2 > e.x + e.w / 2 ? 1 : -1;
+    if (e.kind === "e") {
+        if (e.shell === 1) {
+            kick(e, -side);
+            if (stomp) {
+                bounceOff(up);
+            }
+        } else if (stomp) {
+            e.shell = 1;
+            e.xSpeed = 0;
+            e.grace = 16;
+            bounceOff(up);
+        } else if (e.grace === 0 && shieldCount <= 0) {
+            die();
+        }
+        return;
+    }
+    if (stomp && e.kind !== "N" && e.kind !== "&") {
+        bounceOff(up);
+        if (e.kind !== "%") {
+            hurtEnemy(i, -side);
+        }
+    } else if (e.kind === "%" && side !== (e.xSpeed > 0 ? 1 : -1)) {
+        popEnemy(i);            // got it from behind
+    } else if (shieldCount <= 0 && !(e.kind === "9" && e.hurt > 0)) {
+        die();
+    }
+};
+
+// ---- bullets ----
+var stepShots = function() {
+    var i, j, o, gone, t, c, r, e, v;
+    for (i = shots.length - 1; i >= 0; i--) {
+        o = shots[i];
+        o.x += o.vx;
+        o.y += o.vy || 0;
+        gone = --o.life <= 0 || o.x < 0 || o.x > cols * T || o.y < 0 || o.y > rows * T;
+        c = fl(o.x / T);
+        r = fl(o.y / T);
+        t = gone ? "-" : tileAt(c, r);
+        if (t === "R" || t === "`") {
+            if (o.last !== r * 1000 + c) {
+                o.last = r * 1000 + c;
+                v = o.vy || 0;
+                o.vy = t === "R" ? -o.vx : o.vx;
+                o.vx = t === "R" ? -v : v;
+                o.x = (c + 0.5) * T;
+                o.y = (r + 0.5) * T;
+                o.life = 60;
+            }
+        } else if (t === "!") {
+            switched = !switched;
+            switchBusy = true;
+            gone = true;
+        } else if (t === "0") {
+            lightBomb(c, r, 20);
+            gone = true;
+        } else if (isSolid(t)) {
+            puff(o.x, o.y, 10);
+            gone = true;
+        }
+        for (j = things.length - 1; j >= 0 && !gone; j--) {
+            e = things[j];
+            if (e.kind === "{" && overlaps({x: o.x - 4, y: o.y - 3, w: 8, h: 6}, {x: e.x + 6, y: e.y, w: T - 12, h: 28})) {
+                spray(e.x + T / 2, e.y + 14, 12, 2.4, 1, 26, [[240, 70, 110]]);
+                if (e.crate) {
+                    e.crate.balloon = false;
+                }
+                things.splice(j, 1);
+                gone = true;
+            }
+        }
+        for (j = enemies.length - 1; j >= 0 && !gone; j--) {
+            e = enemies[j];
+            if (overlaps({x: o.x - 6, y: o.y - 3, w: 12, h: 6}, e)) {
+                if (e.kind === "%" && o.vx * e.xSpeed < 0) {
+                    puff(o.x, o.y, 10);     // off its shield
+                } else {
+                    hurtEnemy(j, o.vx > 0 ? 1 : -1);
+                }
+                gone = true;
+            }
+        }
+        if (gone) {
+            shots.splice(i, 1);
+        }
+    }
+};
+
+// ---- bombs ----
+var lightBomb = function(c, r, fuse) {
+    if (tileAt(c, r) !== "0") {
+        return;
+    }
+    setLive(c, r, "-");
+    things.push({kind: "bomb", c: c, r: r, fuse: fuse || 70});
+};
+var explode = function(c, r) {
+    var i, j, t, x = (c + 0.5) * T, y = (r + 0.5) * T, reach = 2.3 * T;
+    var near = function(ox, oy) {
+        return (ox - x) * (ox - x) + (oy - y) * (oy - y) < reach * reach;
+    };
+    for (i = r - 2; i <= r + 2; i++) {
+        for (j = c - 2; j <= c + 2; j++) {
+            t = tileAt(j, i);
+            if (!near((j + 0.5) * T, (i + 0.5) * T)) {
+                continue;
+            }
+            if (t === "}") {
+                setLive(j, i, "-");
+                splitTile(j, i, "}");
+            } else if (t === "0") {
+                lightBomb(j, i, 10);
+            }
+        }
+    }
+    for (i = enemies.length - 1; i >= 0; i--) {
+        if (near(enemies[i].x + enemies[i].w / 2, enemies[i].y + enemies[i].h / 2)) {
+            hurtEnemy(i, 0);
+        }
+    }
+    spray(x, y, 40, 4.5, 1.5, 36, [[255, 200, 60], [255, 110, 30], [90, 90, 110]]);
+    puff(x, y, 90);
+    shakeScreen(9);
+    returns.push({c: c, r: r, t: "0", time: 300});
+    if (shieldCount <= 0 && near(p.x + p.w / 2, p.y + p.h / 2)) {
+        die();
+    }
+};
+
+// ---- everything else that moves ----
+var hurtBox = function() {
+    return {x: p.x + 4, y: p.y + 4, w: p.w - 8, h: p.h - 8};
+};
+var zapBox = function(box) {
+    if (shieldCount <= 0 && overlaps(hurtBox(), box)) {
+        die();
+    }
+    for (var i = enemies.length - 1; i >= 0; i--) {
+        if (enemies[i].kind !== "&" && overlaps(enemies[i], box)) {
+            hurtEnemy(i, 0);
+        }
+    }
+};
+// Is something that can be crushed under this column?
+var underneath = function(x, y, reach) {
+    var all = [p].concat(enemies, others), i, o, r;
+    for (i = 0; i < all.length; i++) {
+        o = all[i];
+        if (o.x < x + T - 3 && o.x + o.w > x + 3 && o.y > y + T - 2 && o.y - y < reach * T) {
+            for (r = fl((y + T + 1) / T); r < fl(o.y / T); r++) {
+                if (isSolid(tileAt(fl((x + T / 2) / T), r))) {
+                    break;
+                }
+            }
+            if (r >= fl(o.y / T)) {
+                return true;
+            }
+        }
+    }
+    return false;
+};
+var stepRider = function(m, dy) {
+    var i, above = [];
+    for (i = 0; i < bodies.length; i++) {
+        if (standsOn(bodies[i], m)) {
+            above.push(bodies[i]);
+        }
+    }
+    m.y += dy;
+    for (i = 0; i < above.length; i++) {
+        carry(above[i], 0, dy);
+    }
+};
+var stepClouds = function() {
+    var i, j, m, loaded;
+    for (i = 0; i < platforms.length; i++) {
+        m = platforms[i];
+        if (m.kind === "m") {
+            loaded = false;
+            for (j = 0; j < bodies.length; j++) {
+                loaded = loaded || standsOn(bodies[j], m);
+            }
+            if (loaded && m.y < rows * T) {
+                stepRider(m, 0.7);
+            } else if (!loaded && m.y > m.home) {
+                m.y = Math.max(m.home, m.y - 1);
+            }
+        } else if (m.kind === "W") {
+            if (m.state === 0 && underneath(m.x, m.y, 8)) {
+                m.state = 1;
+            } else if (m.state === 1) {
+                var ny = m.y + 9;
+                if (!tilesFree(m, m.x, ny) || ny + m.h > rows * T) {
+                    m.y = Math.min(rows * T - m.h, fl((ny + m.h) / T) * T - m.h);
+                    m.state = 2;
+                    m.wait = 40;
+                    shakeScreen(4);
+                    dust(m.x + T / 2, m.y + T, 10);
+                } else {
+                    m.y = ny;
+                }
+                zapBox({x: m.x + 2, y: m.y + 4, w: m.w - 4, h: m.h - 2});
+            } else if (m.state === 2 && --m.wait <= 0) {
+                m.state = 3;
+            } else if (m.state === 3) {
+                stepRider(m, -Math.min(1.2, m.y - m.home));
+                if (m.y <= m.home) {
+                    m.state = 0;
+                }
+            }
+        }
+    }
+};
+var stepThings = function() {
+    var i, j, o, x, y, k, a, c, r;
+    thingTime++;
+    if (!logic.length) {
+        logicTime++;            // the spikes keep the blink blocks' time
+    }
+    stepClouds();
+    for (i = things.length - 1; i >= 0; i--) {
+        o = things[i];
+        if (o.kind === "*") {
+            a = thingTime * 1.5 * Math.PI / 180;
+            for (k = 1; k <= 4; k++) {
+                zapBox({x: o.x + Math.cos(a) * k * 17 - 5, y: o.y + Math.sin(a) * k * 17 - 5, w: 10, h: 10});
+            }
+        } else if (o.kind === "laser") {
+            c = o.c + o.dx;
+            r = o.r + o.dy;
+            k = 0;
+            while (c >= 0 && r >= 0 && c < cols && r < rows && !isSolid(tileAt(c, r))) {
+                x = {x: c * T, y: r * T, w: T, h: T};
+                var blocked = false;
+                for (j = 0; j < crates.length; j++) {
+                    blocked = blocked || overlaps(x, crates[j]);
+                }
+                if (blocked) {
+                    break;
+                }
+                c += o.dx;
+                r += o.dy;
+                k++;
+            }
+            o.len = switched ? 0 : k * T;
+            if (o.len) {
+                x = (o.c + 0.5) * T;
+                y = (o.r + 0.5) * T;
+                zapBox(o.dx ? {x: o.dx > 0 ? x + T / 2 : x - T / 2 - o.len, y: y - 3, w: o.len, h: 6} :
+                    {x: x - 3, y: y + T / 2, w: 6, h: o.len});
+            }
+        } else if (o.kind === ",") {
+            for (j = 0; j < crates.length; j++) {
+                a = crates[j];
+                x = o.c * T - a.x;
+                y = o.r * T - a.y;
+                if (Math.abs(y) < T / 2 && Math.abs(x) < 6 * T && Math.abs(x) > T) {
+                    moveX(a, x > 0 ? 1.4 : -1.4, true);
+                    a.restX = a.x;
+                } else if (Math.abs(x) < T / 2 && y < 0 && y > -6 * T) {
+                    a.yVel = Math.max(a.yVel - 0.5, -1.6);
+                }
+            }
+        } else if (o.kind === "M") {
+            if (o.state === 0 && Math.abs(p.x + p.w / 2 - o.x - T / 2) < T && p.y > o.y && underneath(o.x, o.y, 12)) {
+                o.state = 1;
+                o.wait = 22;
+            } else if (o.state === 1 && --o.wait <= 0) {
+                o.state = 2;
+                o.fallSpeed = 0;
+            } else if (o.state === 2) {
+                o.fallSpeed = Math.min(8, o.fallSpeed + 0.3);
+                o.y += o.fallSpeed;
+                zapBox({x: o.x + 9, y: o.y + 4, w: T - 18, h: T - 8});
+                if (isSolid(tileAt(fl((o.x + T / 2) / T), fl((o.y + T - 4) / T))) || o.y > rows * T) {
+                    spray(o.x + T / 2, o.y + T - 6, 16, 2.6, 1.5, 28, [[190, 232, 255], [255, 255, 255]]);
+                    o.state = 3;
+                    o.wait = 240;
+                }
+            } else if (o.state === 3 && --o.wait <= 0) {
+                o.state = 0;
+                o.y = o.homeY;
+            }
+        } else if (o.kind === "bomb") {
+            if (--o.fuse <= 0) {
+                things.splice(i, 1);
+                explode(o.c, o.r);
+                return;             // (dying may have reset everything)
+            }
+        } else if (o.kind === "{") {
+            if (o.crate && crates.indexOf(o.crate) < 0) {
+                o.crate = null;
+            }
+            for (j = 0; j < crates.length && !o.crate; j++) {
+                a = crates[j];
+                if (!a.balloon && Math.abs(a.x - o.x) < T * 0.6 && a.y > o.y + 6 && a.y < o.y + T + 8) {
+                    o.crate = a;
+                    a.balloon = true;
+                }
+            }
+            if (o.crate) {
+                o.x = o.crate.x - 1;
+                o.y = o.crate.y - T;
+            } else {
+                o.x += limit(o.homeX - o.x, -1, 1);
+                o.y += limit(o.homeY - o.y, -1, 1);
+            }
+        }
+    }
+    for (i = returns.length - 1; i >= 0; i--) {
+        o = returns[i];
+        if (--o.time <= 0 && !squareBusy(o.c, o.r)) {
+            setLive(o.c, o.r, o.t);
+            bump(o.c, o.r, 0);
+            returns.splice(i, 1);
+        }
+    }
+    for (i = 0; i < lavaLines.length; i++) {
+        o = lavaLines[i];
+        k = p.x + p.w / 2 > o.x ? 1 : -1;
+        if (o.side && k !== o.side && !lava) {
+            lava = {y: rows * T + 30};
+            popup(p.x + p.w / 2, p.y - 20, "The lava is rising!");
+            shakeScreen(6);
+        }
+        o.side = k;
+    }
+    if (lava && !won) {
+        lava.y -= 0.42;
+        zapBox({x: -400, y: lava.y + 5, w: cols * T + 800, h: 4000});
+    }
+};
+
+var spikesOut = function(t) {
+    return (t === "_") === (fl(logicTime / BLINK) % 2 === 0);
+};
+// Walking into one of the new blocks
+var touchNew = function(t, c, r) {
+    var x = c * T, y = r * T, i, a, b;
+    if (t === "_" || t === "V") {
+        if (spikesOut(t) && shieldCount <= 0 && p.y + p.h > y + T - 20) {
+            die();
+        }
+    } else if (t === "d") {
+        setLive(c, r, "-");
+        returns.push({c: c, r: r, t: "d", time: 180});
+        if (!p.hasDash) {
+            popup(x + T / 2, y, "Press C to dash");
+        }
+        p.hasDash = p.dashReady = true;
+        spray(x + T / 2, y + T / 2, 10, 2.2, 0.6, 24, [[90, 230, 255], [215, 250, 255]]);
+    } else if (t === "f") {
+        if (p.onFlip === 0) {
+            p.flip = !p.flip;
+            p.jump = false;
+            p.yVel *= 0.3;
+            superJumpActive = p.onTrampoline = false;
+            puff(p.x + p.w / 2, p.y + p.h / 2, 40);
+        }
+        p.onFlip = 3;
+    } else if (t === "J") {
+        if (p.onBarrel > 0) {
+            p.onBarrel = Math.max(p.onBarrel, 3);       // (get clear of it first)
+        } else if (!p.barrel && Math.abs(p.x + p.w / 2 - x - T / 2) < 20 && Math.abs(p.y + p.h / 2 - y - T / 2) < 22) {
+            p.barrel = {c: c, r: r, aim: -90};
+            p.swing = p.zip = null;
+            p.bubble = p.dashT = 0;
+            p.jumpLock = true;
+        }
+    } else if (t === "u") {
+        if (!p.bubble) {
+            setLive(c, r, "-");
+            returns.push({c: c, r: r, t: "u", time: 240});
+            p.bubble = 1;
+            p.flip = false;
+        }
+    } else if (t === "=") {
+        if (p.onZip === 0 && !p.zip) {
+            for (i = 0; i < zips.length; i++) {
+                if (zips[i].c === c && zips[i].r === r) {
+                    a = zips[i];
+                    b = zips[i % 2 ? i - 1 : i + 1];
+                }
+            }
+            if (b) {
+                var dx = (b.c - a.c) * T, dy = (b.r - a.r) * T, long = Math.sqrt(dx * dx + dy * dy);
+                p.zip = {x: (a.c + 0.5) * T, y: a.r * T + 7, dx: dx / long, dy: dy / long, left: long};
+                p.jumpLock = true;
+            }
+        }
+        p.onZip = Math.max(p.onZip, 3);
+    } else if (t === "0") {
+        lightBomb(c, r);
+    } else if (t === "." || t === "/") {
+        setLive(c, r, "-");
+        if (t === ".") {
+            p.blueKeys++;
+        } else {
+            p.greenKeys++;
+        }
+        popup(x + T / 2, y, t === "." ? "Blue key!" : "Green key!");
+    }
+};
+
+// Getting around in unusual ways. true: it did the moving this step
+var moveSpecial = function(up, down, left, right) {
+    var hit, i, o, far, best, fresh = up && p.early === 7, side = (right ? 1 : 0) - (left ? 1 : 0);
+    var b = p.barrel, z = p.zip, s = p.swing;
+    p.onFlip = Math.max(0, p.onFlip - 1);
+    p.onZip = Math.max(0, p.onZip - 1);
+    p.onBarrel = Math.max(0, p.onBarrel - 1);
+    if (p.jump) {
+        p.dashReady = p.hasDash;
+    }
+    if (b) {
+        b.aim = limit(b.aim + side * 2.2, -165, -15);
+        p.x = (b.c + 0.5) * T - p.w / 2;
+        p.y = (b.r + 0.5) * T - p.h / 2;
+        p.xSpeed = p.yVel = p.drift = 0;
+        p.jump = false;
+        if (!p.jumpLock && (up || keys[32])) {
+            p.drift = Math.cos(b.aim * Math.PI / 180) * 8;
+            p.yVel = Math.sin(b.aim * Math.PI / 180) * 11;
+            p.barrel = null;
+            p.onBarrel = 24;
+            p.early = 0;
+            keys[32] = false;
+            superJumpActive = true;
+            p.dashReady = p.hasDash;
+            shakeScreen(5);
+            puff(p.x + p.w / 2, p.y + p.h / 2, 60);
+        }
+        return true;
+    }
+    if (z) {
+        var step = Math.min(4, z.left);
+        z.x += z.dx * step;
+        z.y += z.dy * step;
+        z.left -= step;
+        moveX(p, z.x - p.w / 2 - p.x);
+        moveY(p, z.y - 2 - p.y);
+        p.xSpeed = p.yVel = p.drift = 0;
+        p.jump = false;
+        p.onZip = 20;
+        if (fresh && !p.jumpLock || z.left <= 0 || p.hitX) {
+            p.drift = z.dx * 3;
+            p.yVel = z.left > 0 && !p.hitX ? -5 : 0;
+            p.zip = null;
+            p.early = 0;
+        }
+        touchAll(up);
+        return true;
+    }
+    if (s) {
+        s.vy += 0.22;
+        s.vx = (s.vx + side * 0.13) * 0.996;
+        var nx = p.x + p.w / 2 + s.vx, ny = p.y + p.h / 2 + s.vy;
+        var dx = nx - s.x, dy = ny - s.y;
+        far = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (far > s.len) {
+            nx = s.x + dx / far * s.len;
+            ny = s.y + dy / far * s.len;
+        }
+        var fromX = p.x, fromY = p.y;
+        moveX(p, nx - p.w / 2 - p.x);
+        moveY(p, ny - p.h / 2 - p.y);
+        s.vx = p.x - fromX;
+        s.vy = p.y - fromY;
+        p.xSpeed = p.yVel = p.drift = 0;
+        p.jump = false;
+        if (!up) {
+            p.drift = s.vx;
+            p.yVel = Math.min(s.vy, 0) * 1.1 - 2;
+            p.swing = null;
+            superJumpActive = true;
+        }
+        touchAll(up);
+        return true;
+    }
+    if (p.bubble) {
+        p.bubble++;
+        p.xSpeed = side * 1.6;
+        p.drift = 0;
+        p.yVel = -1.5;
+        moveX(p, p.xSpeed);
+        hit = moveY(p, p.yVel);
+        p.jump = false;
+        if (hit === -1 || p.bubble > 220 || (fresh && p.bubble > 8)) {
+            spray(p.x + p.w / 2, p.y + p.h / 2, 14, 2.4, 0.5, 22, [[150, 215, 255], [255, 255, 255]]);
+            p.bubble = 0;
+            p.yVel = fresh ? -5 : 0;
+            p.dashReady = p.hasDash;
+        }
+        touchAll(up);
+        return true;
+    }
+    // --- the dash ---
+    if (keys[67] && p.hasDash && p.dashReady && !p.jump && !p.dashT) {
+        keys[67] = false;
+        p.dashReady = false;
+        p.dashT = 11;
+        p.dashX = side || (up || down ? 0 : p.dir);
+        p.dashY = (down ? 1 : 0) - (up ? 1 : 0);
+        shakeScreen(3);
+    }
+    if (p.dashT) {
+        p.dashT--;
+        var pace = p.dashX && p.dashY ? 6.4 : 9;
+        moveX(p, p.dashX * pace);
+        moveY(p, p.dashY * pace * (p.flip ? -1 : 1));
+        p.xSpeed = p.dashX * RUN_SPEED;
+        p.drift = 0;
+        p.yVel = p.dashT ? 0 : (p.dashY < 0 ? -2.5 : 0);
+        p.jump = false;
+        superJumpActive = true;
+        boost.push({x: p.x, y: p.y, dir: p.dashX || 1, life: 1});
+        touchAll(up);
+        return true;
+    }
+    // --- grabbing a grapple point ---
+    if (hooks.length && up && !p.jump && p.late === 0 && p.yVel > -3 && !p.flip) {
+        best = null;
+        for (i = 0; i < hooks.length; i++) {
+            o = hooks[i];
+            far = Math.sqrt((o.x - p.x - p.w / 2) * (o.x - p.x - p.w / 2) + (o.y - p.y - p.h / 2) * (o.y - p.y - p.h / 2));
+            if (far < 4 * T && o.y < p.y && (!best || far < best.len)) {
+                best = {x: o.x, y: o.y, len: Math.max(30, far), vx: p.xSpeed + p.drift, vy: p.yVel};
+            }
+        }
+        if (best) {
+            p.swing = best;
+            p.early = 0;
+            return true;
+        }
+    }
+    // --- upside down ---
+    if (p.flip) {
+        p.xSpeed = (right ? RUN_SPEED : 0) - (left ? RUN_SPEED : 0);
+        if (p.jump && !p.jumpLock && up) {
+            p.yVel = 5;
+            p.jumpLock = true;
+            p.squash = -3;
+        }
+        if (p.yVel > 0 && !superJumpActive) {
+            p.yVel = up ? p.yVel * 1.017 : p.yVel / 1.15;
+        }
+        p.yVel = Math.max(p.yVel - 0.2, -5.8);
+        moveX(p, p.xSpeed + p.drift);
+        hit = moveY(p, p.yVel);
+        p.jump = hit === -1;
+        if (hit) {
+            p.yVel = 0;
+            superJumpActive = false;
+            p.drift = 0;
+        }
+        touchAll(up);
+        if (p.y < -12 * T) {
+            die();
+        }
+        return true;
+    }
+    return false;
+};
+
+// ---- drawing them ----
+var drawThings = function() {
+    var i, j, o, k, a, x, y;
+    noStroke();
+    // zipline cables
+    for (i = 0; i + 1 < zips.length; i += 2) {
+        pen([228, 232, 245], 2);
+        line((zips[i].c + 0.5) * T, zips[i].r * T + 7, (zips[i + 1].c + 0.5) * T, zips[i + 1].r * T + 7);
+        noStroke();
+    }
+    for (i = 0; i < platforms.length; i++) {
+        o = platforms[i];
+        if (o.kind === "m") {
+            stamp("m||0|", o.x, o.y - 4);
+        } else if (o.kind === "W") {
+            stamp("W||0|", o.x, o.y);
+        }
+    }
+    for (i = 0; i < things.length; i++) {
+        o = things[i];
+        if (o.kind === "*") {
+            a = thingTime * 1.5 * Math.PI / 180;
+            for (k = 1; k <= 4; k++) {
+                x = o.x + Math.cos(a) * k * 17;
+                y = o.y + Math.sin(a) * k * 17;
+                fill(255, 120, 30);
+                ellipse(x, y, 16, 16);
+                fill(255, 225, 90);
+                ellipse(x, y, 8, 8);
+            }
+        } else if (o.kind === "laser" && o.len && !editingMode) {
+            x = (o.c + 0.5) * T + o.dx * T / 2;
+            y = (o.r + 0.5) * T + o.dy * T / 2;
+            for (j = 0; j < 2; j++) {
+                k = j ? 3 : 8 + Math.sin(time * 0.3) * 2;
+                fill(255, j ? 220 : 40, j ? 225 : 80, j ? 255 : 110);
+                if (o.dx) {
+                    rect(o.dx > 0 ? x : x - o.len, y - k / 2, o.len, k);
+                } else {
+                    rect(x - k / 2, y, k, o.len);
+                }
+            }
+        } else if (o.kind === "M") {
+            if (o.state < 3) {
+                stamp("M||0|", o.x + (o.state === 1 ? Math.sin(time * 2) * 1.5 : 0), o.y);
+            }
+        } else if (o.kind === "{") {
+            stamp("{||0|", o.x, o.y + (o.crate ? 0 : Math.sin(time * 0.06 + i) * 2));
+        } else if (o.kind === "bomb") {
+            pushMatrix();
+            translate(o.c * T, o.r * T);
+            bombShape(o.fuse % 16 < 8);
+            popMatrix();
+        }
+    }
+    if (p.swing) {
+        pen([228, 232, 245], 2);
+        line(p.swing.x, p.swing.y, p.x + p.w / 2, p.y + p.h / 2);
+        noStroke();
+    }
+};
+// (drawn over the player: the barrel you're in, your bubble, and the lava)
+var drawOverThings = function() {
+    var i, x, y, left, right;
+    if (p.barrel) {
+        x = (p.barrel.c + 0.5) * T;
+        y = (p.barrel.r + 0.5) * T;
+        pushMatrix();
+        translate(x, y);
+        rotate(p.barrel.aim + 90);
+        translate(-T / 2, -T / 2);
+        paint.J();
+        fill(255, 214, 70);
+        triangle(T / 2, -14, T / 2 - 7, -4, T / 2 + 7, -4);
+        popMatrix();
+    }
+    if (p.bubble) {
+        pen([190, 235, 255], 2);
+        fill(150, 215, 255, 60);
+        ellipse(p.x + p.w / 2, p.y + p.h / 2, 46 + Math.sin(time * 0.2) * 2, 46 - Math.sin(time * 0.2) * 2);
+        noStroke();
+    }
+    if (lava) {
+        left = cam.x - MIDX / cam.zoom - 20;
+        right = cam.x + MIDX / cam.zoom + 20;
+        y = lava.y;
+        if (y < cam.y + (VH - MIDY) / cam.zoom + 40) {
+            paintLiquid(left, y, right - left, Math.max(20, cam.y + VH / cam.zoom - y), true, settings.waves ? time : 0, LIQUIDS.l[0], LIQUIDS.l[1]);
+        }
+    }
 };
 
 
@@ -4107,6 +5290,11 @@ var drawBlocks = function(water) {
                 y += Math.sin(time * 0.07 + c) * 2.5;
                 stamp("j||0|1", x, y);
                 paintSpin(x, y, -time * 6);
+            } else if ((t === "_" || t === "V") && !editingMode) {
+                pushMatrix();
+                translate(x, y);
+                spikeShape(spikesOut(t));
+                popMatrix();
             } else if (t === "t") {
                 paintWarp(x, y, time);
             } else if (t === "!") {
@@ -4225,7 +5413,7 @@ var drawPlayer = function() {
     translate(x, y - (k < 1 && !leaving ? p.h / 2 * (1 - k) : 0));
     rotate(p.lean * (leaving ? 0 : 1) + spin);
     scale(k);
-    if (cheats.invert) {
+    if (cheats.invert || p.flip) {
         translate(0, -p.h);
         scale(1, -1);
         translate(0, 0);
@@ -4294,7 +5482,7 @@ var drawPopups = function() {
 // Between two steps, moving things are drawn part of the way along. This keeps
 // motion smooth when the frame rate isn't exactly 60.
 var movers = function() {
-    return bodies.concat(platforms, enemies, saws, cannonballs);
+    return bodies.concat(platforms, enemies, saws, cannonballs, things);
 };
 var glided = [];
 var glide = function(k) {
@@ -4853,6 +6041,9 @@ var drawWorld = function() {
     if (!editingMode && levelAge > 14) {
         for (i = 0; i < platforms.length; i++) {
             o = platforms[i];
+            if (o.kind) {
+                continue;
+            }
             o.faceX = o.faceX === undefined ? o.vx : o.faceX + (o.vx - o.faceX) * ease(0.15);
             o.faceY = o.faceY === undefined ? o.vy : o.faceY + (o.vy - o.faceY) * ease(0.15);
             paintPlatform(o.x, o.y, o.w, o.h, o.faceX, o.faceY);
@@ -4883,14 +6074,28 @@ var drawWorld = function() {
             o = enemies[i];
             o.face = o.face === undefined ? o.xSpeed : o.face + (o.xSpeed - o.face) * ease(0.15);
             pushMatrix();
-            translate(o.x + 15, o.y + 32.5);
-            rotate(Math.sin(time * 0.22 + i) * 4);
-            sy = Math.abs(Math.sin(time * 0.22 + i)) * 2;
-            paintEnemy(-15, -30 - sy, 30, 30 + sy, o.face, o.kind);
+            translate(o.x + o.w / 2, o.y + o.h + 2.5);
+            scale(o.w / 30);
+            sy = 0;
+            if (o.kind === "e" && o.shell) {
+                paintShell(o.shell === 2 ? time * 30 : 0);
+            } else {
+                rotate(Math.sin(time * 0.22 + i) * 4);
+                sy = Math.abs(Math.sin(time * 0.22 + i)) * 2;
+                if (!(o.hurt % 12 > 6)) {       // the boss blinks after a hit
+                    paintEnemy(-15, -30 - sy, 30, 30 + sy, o.face, o.kind);
+                }
+                if (o.kind === "&" && o.watched) {
+                    fill(225, 232, 250);        // hands over its eyes
+                    ellipse(-8, -19 - sy, 13, 10);
+                    ellipse(8, -19 - sy, 13, 10);
+                }
+            }
             popMatrix();
         }
     }
     drawCheckpointRing();
+    drawThings();
     drawCannons();
     if (!editingMode) {
         drawTrail();
@@ -4924,6 +6129,9 @@ var drawWorld = function() {
         }
     }
     drawBlocks(true);
+    if (!editingMode) {
+        drawOverThings();
+    }
     drawEffects();
     if (!editingMode) {
         drawStrikes();
@@ -5472,7 +6680,9 @@ var writeWrapped = function(s, x, y, w, size, col, bold, typed) {
 // Colours that are different on the little maps
 var MAP_COLORS = {
     r: [160, 140, 220], w: [40, 150, 255], "@": [255, 34, 34], p: [255, 190, 40], L: [192, 124, 66], k: [255, 214, 50], c: [220, 20, 40],
-    t: [0, 190, 200], "^": [90, 170, 235], O: [255, 220, 90], a: [186, 190, 210], "!": [220, 224, 236]
+    t: [0, 190, 200], "^": [90, 170, 235], O: [255, 220, 90], a: [186, 190, 210], "!": [220, 224, 236],
+    n: [240, 176, 40], "}": [150, 128, 110], ":": [70, 150, 255], "#": [60, 200, 110], ".": [70, 150, 255], "/": [60, 200, 110],
+    Z: [235, 70, 70], "&": [225, 232, 250], e: [70, 190, 170], "%": [90, 110, 200], "9": [120, 60, 150], d: [90, 230, 255]
 };
 var drawMiniMap = function(map, x, y, w, h) {
     var r, c, start, t, wide = 0;
@@ -5621,32 +6831,39 @@ var drawDrag = function(left, top) {
     }
     drag = null;
 };
+var invTab = 0;             // which kind of block the inventory is showing
 var drawBlocksPanel = function() {
     var i, j, x, y, t, tip = brush, s, held, top = VH - 66 - OY;
     card(60, 8, 480, 520, "Inventory", "E");
     hovering = null;
     for (i = 0; i < inventoryRows.length; i++) {
-        y = 58 + i * 43;
-        textAlign(LEFT, CENTER);
-        write(inventoryRows[i][0], 76, y + 20, 14, UI.cream, true);
-        for (j = 0; j < inventoryRows[i][1].length; j++) {
-            t = inventoryRows[i][1][j];
-            x = 150 + j * 46;
-            var hot = slot(x, y, 40, 40, t === brush);
-            s = 26 * glideTo("inv" + t, hot ? 1.3 : 1, 0.25);
-            icon(t, x + 20 - s / 2, y + 20 - s / 2, s);
-            held = hotbar.indexOf(t);
-            if (held >= 0) {
-                textAlign(RIGHT, BOTTOM);
-                write(held + 1, x + 39, y + 40, 10, UI.yellow, true);
-            }
-            if (hot) {
-                tip = t;
-                hovering = t;
-                if (clicked) {
-                    drag = {t: t, from: -1, x: mx, y: my};
-                    clicked = false;
-                }
+        y = 56 + i * 42;
+        var tabHot = slot(72, y, 92, 36, i === invTab);
+        textAlign(CENTER, CENTER);
+        write(inventoryRows[i][0], 118, y + 18, 13, i === invTab ? UI.yellow : UI.cream, true);
+        if (tabHot && clicked) {
+            invTab = i;
+            clicked = false;
+        }
+    }
+    for (j = 0; j < inventoryRows[invTab][1].length; j++) {
+        t = inventoryRows[invTab][1][j];
+        x = 182 + (j % 6) * 56;
+        y = 60 + fl(j / 6) * 56;
+        var hot = slot(x, y, 48, 48, t === brush);
+        s = 30 * glideTo("inv" + t, hot ? 1.3 : 1, 0.25);
+        icon(t, x + 24 - s / 2, y + 24 - s / 2, s);
+        held = hotbar.indexOf(t);
+        if (held >= 0) {
+            textAlign(RIGHT, BOTTOM);
+            write(held + 1, x + 47, y + 48, 11, UI.yellow, true);
+        }
+        if (hot) {
+            tip = t;
+            hovering = t;
+            if (clicked) {
+                drag = {t: t, from: -1, x: mx, y: my};
+                clicked = false;
             }
         }
     }
@@ -6208,6 +7425,19 @@ var drawHud = function() {
         y += 36;
     } else {
         drawFlyers("k", 25, y);
+    }
+    if (p.blueKeys > 0) {
+        counter(".", y, "x" + p.blueKeys);
+        y += 36;
+    }
+    if (p.greenKeys > 0) {
+        counter("/", y, "x" + p.greenKeys);
+        y += 36;
+    }
+    if (p.hasDash) {
+        counter("d", y, p.dashReady ? "Ready" : "Land first");
+        keyCap("C", 134, y);
+        y += 36;
     }
     if (superJumpCount > 0) {
         for (i = Math.min(3, superJumpCount) - 1; i >= 0; i--) {
@@ -7774,7 +9004,7 @@ dkSketch.pe = {
     },
     state: function() {
         return {screen: screenName, editing: editingMode, level: level, levels: MAP.length, won: won,
-            panel: panel, dead: dead, gun: p.gun === true, holding: leaving !== null && leaving.t <= 0};
+            panel: panel, dead: dead, gun: p.gun === true, dash: p.hasDash === true, holding: leaving !== null && leaving.t <= 0};
     },
     kill: function() {
         die();
