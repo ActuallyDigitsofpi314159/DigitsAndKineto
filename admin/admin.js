@@ -209,17 +209,25 @@
                 location.reload();
             });
         });
-        // [2026-12-30] raid lockdown: pauses new accounts and their posts, for 6 hours at a time
-        var until = 0;
+        // [2026-12-30] raid lockdown: sign-ups closed and only trusted accounts post. 20 taps, so it
+        // can't happen by accident: they start one (6 hours), end one, or cancel a planned one
+        var state = { from: 0, until: 0 }, taps = 0, wait = 0;
         var lock = button('Raid lockdown', 'ghost', function () {
-            var on = until > Date.now();
-            if (!window.confirm(on ? 'End the lockdown?' : 'Pause new accounts, and posting by accounts under 3 days old, for 6 hours?')) return;
-            adm('/lockdown', { hours: on ? 0 : 6 }).then(shown, function (e) { window.alert(errText(e)); });
+            clearTimeout(wait);
+            wait = setTimeout(function () { taps = 0; draw(); }, 4000);
+            if (++taps < 20) return draw();
+            taps = 0;
+            clearTimeout(wait);
+            adm('/lockdown', { hours: state.until > Date.now() ? 0 : 6 }).then(shown, function (e) { draw(); window.alert(errText(e)); });
         });
-        function shown(j) {
-            until = j.until || 0;
-            lock.textContent = until > Date.now() ? 'LOCKDOWN until ' + new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' (end it)' : 'Raid lockdown';
+        lock.style.touchAction = 'manipulation';
+        function at(t) { return new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+        function draw() {
+            var on = state.until > Date.now(), later = on && state.from > Date.now();
+            var text = later ? 'Lockdown set: ' + at(state.from) + ' to ' + at(state.until) : on ? 'LOCKDOWN until ' + at(state.until) : 'Raid lockdown';
+            lock.textContent = text + (taps ? ' (' + taps + '/20)' : later ? ' (20 taps cancels)' : on ? ' (20 taps ends it)' : '');
         }
+        function shown(j) { state = { from: j.from || 0, until: j.until || 0 }; draw(); }
         adm('/lockdown').then(shown, function () {});
         top.appendChild(lock);
         top.appendChild(out);
