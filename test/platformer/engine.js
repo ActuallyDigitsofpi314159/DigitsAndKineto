@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.10
+Current Version - 1.1.11
 
 Patch Notes
 [
@@ -338,6 +338,10 @@ v1.1.10
     bombs, blue and green keys, timed spikes, icicles, crushers, lasers,
     rising lava, fire bars, five new enemies and a boss
   - The inventory is sorted into tabs
+
+v1.1.11
+  - Fixes for the new blocks: clouds, crushers, ziplines, shells, barrels,
+    lifted crates, mirrors, dashing, checkpoints and the editor
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -2739,6 +2743,9 @@ var stepPlatforms = function() {
     var i, j, m, b, nx, ny, riders;
     for (i = 0; i < platforms.length; i++) {
         m = platforms[i];
+        if (m.kind) {
+            continue;       // clouds and crushers move themselves
+        }
         nx = m.x + m.vx;
         ny = m.y + m.vy;
         if (!platformCanMove(m, nx, ny)) {
@@ -2788,9 +2795,6 @@ var stepCrates = function() {
         if (inWind(o) && o.yVel > -2.6) {
             o.yVel = Math.max(o.yVel - 0.42, -2.6);
         }
-        if (o.balloon) {
-            o.yVel = Math.max(o.yVel - 0.45, -1.1);
-        }
         // Crates float up to the surface of water
         t = tileAt(fl((o.x + o.w / 2) / T), fl((o.y + o.h * 0.6) / T));
         if (t === "w") {
@@ -2816,7 +2820,17 @@ var stepCrates = function() {
                 }
             }
         }
-        hit = moveY(o, o.yVel);
+        if (o.balloon || o.lifted) {
+            // lifted: it goes up with whatever is on top of it, or waits
+            o.lifted = false;
+            o.yVel = 0;
+            if (canRise(o, -1.1, null)) {
+                carry(o, 0, -1.1);
+            }
+            hit = 0;
+        } else {
+            hit = moveY(o, o.yVel);
+        }
         o.grounded = hit === 1;
         if (hit) {
             if (hit === 1 && o.yVel > 3) {
@@ -3270,8 +3284,8 @@ var touchBlock = function(t, c, r) {
             // Broken blocks come back when you respawn
             for (var i = 0; i < rows; i++) {
                 for (var j = 0; j < cols; j++) {
-                    if (grid[i][j] === "B") {
-                        checkpoint.saved[i][j] = "B";
+                    if (grid[i][j] === "B" || grid[i][j] === "d" || grid[i][j] === "u" || grid[i][j] === "0") {
+                        checkpoint.saved[i][j] = grid[i][j];
                     }
                 }
             }
@@ -4165,6 +4179,24 @@ paint[","] = function() {
 };
 
 // ---- setting up ----
+// Blocks that are also kept in a list
+var LISTED = {"=": true, "+": true, "~": true, "*": true, "]": true, "[": true, ";": true, ",": true};
+var refreshThings = function() {
+    if (!editingMode) {
+        return;
+    }
+    things = [];
+    zips = [];
+    hooks = [];
+    lavaLines = [];
+    for (var r = 0; r < rows; r++) {
+        for (var c = 0; c < cols; c++) {
+            if (LISTED[grid[r][c]]) {
+                setupThing(grid[r][c], c, r);
+            }
+        }
+    }
+};
 // Returns true when the square is taken over by something that moves
 var setupThing = function(t, c, r) {
     var x = c * T, y = r * T;
@@ -4193,7 +4225,7 @@ var setupThing = function(t, c, r) {
     } else if (t === "{") {
         things.push({kind: t, x: x, y: y, homeX: x, homeY: y, crate: null});
     } else if (t === "Z" || t === "e" || t === "%") {
-        enemies.push({kind: t, x: x + 2.5, y: y + T - 30, w: 30, h: 30, xSpeed: -1, ySpeed: 0, shell: 0, grace: 0, pusher: t !== "e"});
+        enemies.push({kind: t, x: x + 2.5, y: y + T - 30, w: 30, h: 30, xSpeed: -1, ySpeed: 0, shell: 0, grace: 0, pusher: true});
     } else if (t === "&") {
         enemies.push({kind: t, x: x + 2.5, y: y + 2.5, w: 30, h: 30, xSpeed: 0, ySpeed: 0});
     } else if (t === "9") {
@@ -4371,7 +4403,10 @@ var stepShots = function() {
         r = fl(o.y / T);
         t = gone ? "-" : tileAt(c, r);
         if (t === "R" || t === "`") {
-            if (o.last !== r * 1000 + c) {
+            if (o.bounces > 8) {
+                gone = true;
+            } else if (o.last !== r * 1000 + c) {
+                o.bounces = (o.bounces || 0) + 1;
                 o.last = r * 1000 + c;
                 v = o.vy || 0;
                 o.vy = t === "R" ? -o.vx : o.vx;
@@ -4504,6 +4539,18 @@ var stepRider = function(m, dy) {
         carry(above[i], 0, dy);
     }
 };
+// Is there room above m for whoever would end up on it after it rises?
+var headroom = function(m, rise) {
+    var i, b, top = m.y + rise;
+    for (i = 0; i < bodies.length; i++) {
+        b = bodies[i];
+        if (b.x < m.x + m.w && b.x + b.w > m.x && b.y + b.h <= m.y + 1.5 && b.y + b.h > top - 0.5 &&
+                !tilesFree(b, b.x, top - b.h)) {
+            return false;
+        }
+    }
+    return true;
+};
 var stepClouds = function() {
     var i, j, m, loaded;
     for (i = 0; i < platforms.length; i++) {
@@ -4513,17 +4560,27 @@ var stepClouds = function() {
             for (j = 0; j < bodies.length; j++) {
                 loaded = loaded || standsOn(bodies[j], m);
             }
-            if (loaded && m.y < rows * T) {
+            if (loaded && m.y < rows * T + 80 && tilesFree(m, m.x, m.y + 0.7)) {
                 stepRider(m, 0.7);
-            } else if (!loaded && m.y > m.home) {
+            } else if (!loaded && m.y > m.home && headroom(m, -1)) {
                 m.y = Math.max(m.home, m.y - 1);
             }
         } else if (m.kind === "W") {
             if (m.state === 0 && underneath(m.x, m.y, 8)) {
                 m.state = 1;
             } else if (m.state === 1) {
-                var ny = m.y + 9;
-                if (!tilesFree(m, m.x, ny) || ny + m.h > rows * T) {
+                var ny = m.y + 9, on = null;
+                for (j = 0; j < crates.length; j++) {
+                    if (crates[j].x < m.x + m.w && crates[j].x + crates[j].w > m.x && crates[j].y >= m.y + m.h - 1 && crates[j].y < ny + m.h) {
+                        on = crates[j];
+                    }
+                }
+                if (on) {
+                    m.y = on.y - m.h;
+                    m.state = 2;
+                    m.wait = 40;
+                    shakeScreen(4);
+                } else if (!tilesFree(m, m.x, ny) || ny + m.h > rows * T) {
                     m.y = Math.min(rows * T - m.h, fl((ny + m.h) / T) * T - m.h);
                     m.state = 2;
                     m.wait = 40;
@@ -4536,7 +4593,10 @@ var stepClouds = function() {
             } else if (m.state === 2 && --m.wait <= 0) {
                 m.state = 3;
             } else if (m.state === 3) {
-                stepRider(m, -Math.min(1.2, m.y - m.home));
+                var rise = -Math.min(1.2, m.y - m.home);
+                if (headroom(m, rise)) {
+                    stepRider(m, rise);     // (it waits rather than squash its rider)
+                }
                 if (m.y <= m.home) {
                     m.state = 0;
                 }
@@ -4591,7 +4651,7 @@ var stepThings = function() {
                     moveX(a, x > 0 ? 1.4 : -1.4, true);
                     a.restX = a.x;
                 } else if (Math.abs(x) < T / 2 && y < 0 && y > -6 * T) {
-                    a.yVel = Math.max(a.yVel - 0.5, -1.6);
+                    a.lifted = true;
                 }
             }
         } else if (o.kind === "M") {
@@ -4739,6 +4799,10 @@ var touchNew = function(t, c, r) {
 var moveSpecial = function(up, down, left, right) {
     var hit, i, o, far, best, fresh = up && p.early === 7, side = (right ? 1 : 0) - (left ? 1 : 0);
     var b = p.barrel, z = p.zip, s = p.swing;
+    // red light and the free camera stop these too. A press on the ground isn't kept
+    if (keys[67] && (p.jump || !p.hasDash || cheats.freecam || (online && online.still))) {
+        keys[67] = false;
+    }
     p.onFlip = Math.max(0, p.onFlip - 1);
     p.onZip = Math.max(0, p.onZip - 1);
     p.onBarrel = Math.max(0, p.onBarrel - 1);
@@ -4751,7 +4815,7 @@ var moveSpecial = function(up, down, left, right) {
         p.y = (b.r + 0.5) * T - p.h / 2;
         p.xSpeed = p.yVel = p.drift = 0;
         p.jump = false;
-        if (!p.jumpLock && (up || keys[32])) {
+        if (!p.jumpLock && (up || keys[32]) && !(cheats.freecam || (online && online.still))) {
             p.drift = Math.cos(b.aim * Math.PI / 180) * 8;
             p.yVel = Math.sin(b.aim * Math.PI / 180) * 11;
             p.barrel = null;
@@ -4763,6 +4827,7 @@ var moveSpecial = function(up, down, left, right) {
             shakeScreen(5);
             puff(p.x + p.w / 2, p.y + p.h / 2, 60);
         }
+        touchAll(up);       // enemies, saws and lava still reach in
         return true;
     }
     if (z) {
@@ -4775,9 +4840,11 @@ var moveSpecial = function(up, down, left, right) {
         p.xSpeed = p.yVel = p.drift = 0;
         p.jump = false;
         p.onZip = 20;
-        if (fresh && !p.jumpLock || z.left <= 0 || p.hitX) {
-            p.drift = z.dx * 3;
-            p.yVel = z.left > 0 && !p.hitX ? -5 : 0;
+        // a wall in the way lets go of you (the line carries on without you)
+        var caught = Math.abs(p.x + p.w / 2 - z.x) > 0.6 || Math.abs(p.y + 2 - z.y) > 0.6;
+        if (fresh && !p.jumpLock || z.left <= 0 || caught) {
+            p.drift = caught ? 0 : z.dx * 3;
+            p.yVel = z.left > 0 && !caught ? -5 : 0;
             p.zip = null;
             p.early = 0;
         }
@@ -4843,7 +4910,7 @@ var moveSpecial = function(up, down, left, right) {
         moveY(p, p.dashY * pace * (p.flip ? -1 : 1));
         p.xSpeed = p.dashX * RUN_SPEED;
         p.drift = 0;
-        p.yVel = p.dashT ? 0 : (p.dashY < 0 ? -2.5 : 0);
+        p.yVel = p.dashT ? 0 : (p.dashY < 0 ? (p.flip ? 2.5 : -2.5) : 0);
         p.jump = false;
         superJumpActive = true;
         boost.push({x: p.x, y: p.y, dir: p.dashX || 1, life: 1});
@@ -6105,7 +6172,7 @@ var drawWorld = function() {
     for (i = 0; i < shots.length && !editingMode; i++) {
         noStroke();
         fill(255, 190, 50);
-        ellipse(shots[i].x - shots[i].vx, shots[i].y, 9, 4);
+        ellipse(shots[i].x - shots[i].vx, shots[i].y - (shots[i].vy || 0), shots[i].vx ? 9 : 4, shots[i].vx ? 4 : 9);
         fill(255, 245, 190);
         ellipse(shots[i].x, shots[i].y, 10, 6);
     }
@@ -6253,6 +6320,7 @@ var redo = function() {
 var refreshCannons = function() {
     cannons = [];
     fans = [];
+    refreshThings();
     for (var r = 0; r < rows; r++) {
         for (var c = 0; c < cols; c++) {
             if (grid[r][c] === "c") {
@@ -6273,8 +6341,12 @@ var setTile = function(c, r, t) {
     if (grid[r][c] === "?" && t !== "?") {
         removeSign(c, r);
     }
+    var was = grid[r][c];
     grid[r][c] = t;
     setLive(c, r, t);
+    if (editingMode && (LISTED[was] || LISTED[t])) {
+        refreshThings();
+    }
     if (online && online.coop) {
         online.coop.cell(level, c, r, t);
     }
