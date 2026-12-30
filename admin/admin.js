@@ -289,9 +289,48 @@
         var send = el('button', 'adm-btn', 'Send');
         send.type = 'submit';
         var err = el('div', 'adm-chaterr');
+        // [2026-12-30] a picture: the button, or paste one. It is made a small JPEG here first
+        var pick = el('input');
+        pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true;
+        var add_pic = el('button', 'adm-btn ghost', 'Picture');
+        add_pic.type = 'button';
+        add_pic.onclick = function () { pick.click(); };
+        pick.onchange = function () { if (pick.files[0]) sendPic(pick.files[0]); pick.value = ''; };
+        ta.addEventListener('paste', function (ev) {
+            var f = [].filter.call((ev.clipboardData || {}).files || [], function (x) { return /^image\//.test(x.type); })[0];
+            if (f) { ev.preventDefault(); sendPic(f); }
+        });
+        function smaller(file, done) {
+            var img = new Image(), url = URL.createObjectURL(file);
+            img.onload = function () {
+                URL.revokeObjectURL(url);
+                var side = 1400, quality = 0.85, data = '';
+                do {
+                    var s = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+                    var g = c.getContext('2d');
+                    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+                    g.drawImage(img, 0, 0, c.width, c.height);
+                    data = c.toDataURL('image/jpeg', quality).split(',')[1];
+                    side = Math.round(side * 0.8); quality = Math.max(0.5, quality - 0.08);
+                } while (data.length > 500000 && side > 200);
+                done(data);
+            };
+            img.onerror = function () { URL.revokeObjectURL(url); err.textContent = 'That file isn\u2019t a picture this browser can read.'; };
+            img.src = url;
+        }
+        function sendPic(file) {
+            err.textContent = 'Sending the picture\u2026';
+            smaller(file, function (data) {
+                S.call('/admin/chat/send', { text: ta.value.trim(), pic: data }, 40000).then(function (j) {
+                    err.textContent = ''; ta.value = ''; told = 0;
+                    take({ messages: [j.message], last: j.message.id, here: null });
+                }, function (e) { err.textContent = (e && e.error) || 'That didn\u2019t send.'; });
+            });
+        }
         var writing = el('div', 'adm-chattyping'); // [2026-12-28] "Kineto is typing…"
         writing.setAttribute('aria-live', 'polite');
-        form.appendChild(ta); form.appendChild(send);
+        form.appendChild(add_pic); form.appendChild(pick); form.appendChild(ta); form.appendChild(send);
         box.appendChild(here); box.appendChild(logEl); box.appendChild(writing); box.appendChild(err); box.appendChild(form);
         pane.appendChild(box);
         var last = 0, seen = {}, day = '', alive = true;
@@ -302,11 +341,36 @@
             var d = new Date(m.at), dk = d.toDateString();
             if (dk !== day) { day = dk; logEl.appendChild(el('div', 'adm-chatday', esc(d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })))); }
             var row = el('div', 'adm-chatmsg' + (m.name === me.name ? ' mine' : ''));
+            row.dataset.by = m.name; row.dataset.at = m.at; row.dataset.day = dk;
+            row.title = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             row.appendChild(el('div', 'adm-chatmeta', '<b>' + esc(m.name) + '</b> ' + esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))));
-            var tx = el('div', 'adm-chattext');
-            tx.textContent = m.text; // (as text: nothing in it runs)
-            row.appendChild(tx);
+            if (m.text) {
+                var tx = el('div', 'adm-chattext');
+                tx.textContent = m.text; // (as text: nothing in it runs)
+                row.appendChild(tx);
+            }
+            if (m.pic) {
+                var pic = el('img', 'adm-chatpic');
+                pic.alt = 'Picture from ' + m.name;
+                pic.title = 'Click to make it bigger';
+                pic.onclick = function () { pic.classList.toggle('big'); };
+                row.appendChild(pic);
+                S.call('/admin/chat/pic', { id: m.id }, 40000).then(function (j) {
+                    var low = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 80;
+                    pic.onload = function () { if (low) logEl.scrollTop = logEl.scrollHeight; };
+                    pic.src = 'data:image/jpeg;base64,' + j.pic;
+                }, function () { pic.alt = 'Picture not available'; });
+            }
             logEl.appendChild(row);
+        }
+        // takes a day-old message off the screen, and shows a name only above the first of a run of them
+        function tidy() {
+            [].slice.call(logEl.querySelectorAll('.adm-chatmsg')).forEach(function (r) { if (Date.now() - r.dataset.at > 86400000) r.remove(); });
+            [].slice.call(logEl.querySelectorAll('.adm-chatday')).forEach(function (h) { if (!h.nextElementSibling || !h.nextElementSibling.classList.contains('adm-chatmsg')) h.remove(); });
+            [].forEach.call(logEl.querySelectorAll('.adm-chatmsg'), function (r) {
+                var p = r.previousElementSibling;
+                r.classList.toggle('same', !!p && p.dataset.by === r.dataset.by && p.dataset.day === r.dataset.day);
+            });
         }
         // (shown until the next word from the server, or 6 seconds without one)
         var quiet = 0, told = 0;
@@ -327,6 +391,7 @@
             if (j.typing) typingNow(j.typing);
             var low = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 80;
             (j.messages || []).forEach(add);
+            tidy();
             if (j.last > last) last = j.last;
             if (j.here) { var others = j.here.filter(function (n) { return n !== me.name; });
             here.innerHTML = others.length ? '<span class="adm-chatdot"></span>' + esc(others.join(', ')) + ' is here' : 'Only you are here right now'; }
