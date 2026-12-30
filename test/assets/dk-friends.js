@@ -255,6 +255,7 @@
     var SITE = ((document.currentScript && document.currentScript.src) || '').replace(/assets\/dk-friends\.js.*$/, '');
     // (a DASH code is PARTY.PASS)
     var GAMES = { dash: { name: 'DASH Parkour', path: 'dash-parkour/', query: function (c) { var x = c.split('.'); return 'party=' + encodeURIComponent(x[0]) + (x[1] ? '&invite=' + encodeURIComponent(x[1]) : ''); } } };
+    GAMES.dkpe = { name: 'Platformer Engine', path: 'platformer/', query: GAMES.dash.query };
     var POLL_CSS = '.frn{position:fixed;top:10px;right:10px;z-index:2147483000;display:flex;flex-direction:column;gap:8px;width:min(320px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow-y:auto;font:14px/1.4 system-ui,sans-serif;text-align:left}' +
         '.frn>div{background:#151827;color:#f4f6fb;border:1.5px solid #4a5070;border-radius:12px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.45)}' +
         '.frn .top{display:flex;gap:8px;align-items:flex-start}.frn .top b{flex:1;min-width:0;overflow-wrap:anywhere}' +

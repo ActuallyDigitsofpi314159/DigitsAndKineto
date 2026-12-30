@@ -5,6 +5,7 @@
 (function () {
     'use strict';
     var SAVE = 'dkpe';                 // this game's name on the accounts server
+    var cameByInvite = /[?&]invite=/.test(location.search);
     var OFF = '34567';                 // letters that only exist while playing
     var LIMITS = { levels: 30, rows: 200, cols: 300, cells: 12000, total: 40000, moving: 200, signs: 60, signText: 160, save: 64000, games: 12, chat: 120 };
     var MODES = [
@@ -651,9 +652,10 @@
         onlineAt = Date.now();
         mp.online('').then(function (j) {
             asking = false;
-            var was = JSON.stringify([here, onlineList]);
+            askFriends();
+        var was = JSON.stringify([here, onlineList]);
             here = int(j && j.online, 0, 1000000);
-            onlineList = (j && Array.isArray(j.players) ? j.players.slice(0, 30) : []).map(function (p) { return { id: String(p.id), name: rude(cleanText(p.name, 16)) || 'Player' }; });
+            onlineList = (j && Array.isArray(j.players) ? j.players.slice(0, 60) : []).map(function (p) { return { id: String(p.id), name: rude(cleanText(p.name, 16)) || 'Player', dash: p.app === 'dash' }; });
             if (JSON.stringify([here, onlineList]) !== was && (view === 'home' || (view === 'multi' && mp.active()))) show(view);
         }, function () { asking = false; });
     }
@@ -680,18 +682,51 @@
         flash('Making your party…');
         mp.host({ name: S.player.name + '’s platformer', max: 8 });
     }
-    function inviteRows() {
-        var box = [el('h3', { text: 'Invite players' })];
-        var there = mp.players().map(function (p) { return p.name; });
-        var list = onlineList.filter(function (p) { return there.indexOf(p.name) < 0; });
-        if (!list.length) box.push(el('p', { text: 'Nobody else is on this game right now. Send the link instead.' }));
-        list.slice(0, 8).forEach(function (p) {
-            var b = button('Invite', function () {
-                b.disabled = true;
-                mp.invite(p).then(function () { b.textContent = 'Invited'; }, function (e) { flash(cleanText(e && e.message, 120) || 'That didn’t work.'); });
+    var friends = null, invited = {};  // your D&K friends, and who you've just asked
+    function askFriends() {
+        if (view !== 'multi' || !mp.active()) return;
+        S.call('/social/me').then(function (d) {
+            var list = (d && Array.isArray(d.friends) ? d.friends.slice(0, 100) : []).map(function (f) { return { name: cleanText(f.name, 16), on: !!f.online }; });
+            list.sort(function (a, b) { return b.on - a.on || a.name.localeCompare(b.name); });
+            if (JSON.stringify(list) === JSON.stringify(friends)) return;
+            friends = list;
+            if (view === 'multi' && mp.active()) show(view);
+        }, function () {});
+    }
+    // one line of the invite list. send() gives a promise
+    function inviteRow(key, name, note, send) {
+        var asked = Date.now() - (invited[key] || 0) < 15000;
+        var b = button(asked ? 'Invited' : 'Invite', function () {
+            b.disabled = true;
+            send().then(function () { invited[key] = Date.now(); b.textContent = 'Invited'; }, function (e) {
+                b.disabled = false;
+                flash(cleanText(e && (e.error || e.message), 120) || 'That didn’t work.');
             });
-            box.push(el('div', { 'class': 'row party' }, [el('span', { 'class': 'grow', text: p.name }), b]));
         });
+        b.disabled = asked;
+        return el('div', { 'class': 'row party' }, [el('span', { 'class': 'grow', text: name }), note ? el('span', { 'class': 'count', text: note }) : null, b]);
+    }
+    function inviteRows() {
+        var there = mp.players().map(function (p) { return p.name; });
+        var away = function (p) { return there.indexOf(p.name) < 0; };
+        var box = [el('h3', { text: 'Invite friends' })];
+        if (!friends) box.push(el('p', { text: 'Loading your friends…' }));
+        else if (!friends.length) box.push(el('p', { text: 'No friends yet. Add them on your account page.' }));
+        else friends.filter(away).slice(0, 12).forEach(function (f) {
+            box.push(inviteRow('f:' + f.name, f.name, f.on ? '● online' : 'offline', function () {
+                // (a pass into this party, sent through the accounts server, which checks you're friends)
+                return mp.server.friendCode().then(function (code) { return S.call('/social/invite', { name: f.name, game: SAVE, code: code }); });
+            }));
+        });
+        [['Playing this game', false], ['Playing DASH Parkour', true]].forEach(function (group) {
+            var list = onlineList.filter(away).filter(function (p) { return p.dash === group[1]; });
+            if (!list.length) return;
+            box.push(el('h3', { text: group[0] }));
+            list.slice(0, 8).forEach(function (p) {
+                box.push(inviteRow('p:' + p.id, p.name, '', function () { return mp.invite(p); }));
+            });
+        });
+        if (!onlineList.filter(away).length) box.push(el('p', { text: 'Nobody else to invite is online right now. Send the link instead.' }));
         return box;
     }
     function openMulti(party) {
@@ -1002,6 +1037,7 @@
     function makeSession() {
         mp = window.DKMP.game({
             app: SAVE,
+            alsoOnline: 'dash',        // DASH Parkour players can be invited too
             shareUrl: location.origin + location.pathname,
             server: { on: 'auto', url: 'https://party.digitsandkineto.com' },
             name: function () { return S && S.player ? S.player.name : 'Player'; },
@@ -1024,7 +1060,7 @@
                 else if (ev === 'chat') renderChat();
                 else if (ev === 'toast') flash(cleanText(d, 120));
                 else if (ev === 'join') { if (d.status === 'refused') flash(d.error || 'They didn’t let you in.'); }
-                else if (ev === 'shareLink') openMulti(d.party);
+                else if (ev === 'shareLink') { if (!cameByInvite) openMulti(d.party); }     // (an invite gets its own card)
                 else if (ev === 'invite') gotInvite(d);
             }
         });
@@ -1337,8 +1373,14 @@
         if (S) S.on(accountChanged);
         accountChanged();
         startCloud();
-        var link = /[?&]party=([\w-]{1,32})/.exec(location.search);
-        if (link) openMulti(link[1]);
+        var link = /[?&]party=([\w-]{1,32})/.exec(location.search), pass = /[?&]invite=([\w-]{1,32})/.exec(location.search);
+        if (link && pass && window.DKMP && mp) {
+            // an invite from a friend or from DASH: a Join button, nothing happens by itself
+            show('home');
+            gotInvite({ from: 'A player', name: 'their party', party: link[1], token: pass[1] });
+            // (once: reloading later shouldn't bring the old invite back)
+            window.history.replaceState(null, '', location.pathname);
+        } else if (link) openMulti(link[1]);
         else show('home');
     }
 

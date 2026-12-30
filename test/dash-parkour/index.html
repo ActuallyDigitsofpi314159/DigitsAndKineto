@@ -68533,6 +68533,7 @@ function program() {
     // game beaten; [v1.10] the mode, while playing a multiplayer level
     helloInfo: function () {
       return {
+        x: 1, // this copy can open an invite to another game (the Platformer Engine)
         game: scene === "game" ? 1 : 0,
         vis: document.hidden ? 0 : 1,
         skin: srvSkinName(),
@@ -68934,7 +68935,7 @@ function program() {
     __p.textFont(mpSans, 16);
     __p.fill(iv.dev ? __p.color(70, 35, 0) : __p.color(20));
     var tw = w - 96 - 132;
-    var rows = mpTextWrap(iv.dev ? "Developer " + from + " invited you to join " + party + "!" : from + " invited you to join " + party, tw, 0);
+    var rows = mpTextWrap(iv.app === "dkpe" ? from + " invited you to the Platformer Engine!" : iv.dev ? "Developer " + from + " invited you to join " + party + "!" : from + " invited you to join " + party, tw, 0);
     for (var r = 0; r < rows.length && r < 3; r++) {
       __p.text(rows[r], x + 96, y + 32 + r * 19);
     }
@@ -68958,6 +68959,10 @@ function program() {
       MP.click = false;
       if (MP.active) {
         mpLeave();
+      }
+      if (iv.app === "dkpe") {
+        location.href = "../platformer/?party=" + encodeURIComponent(iv.party) + "&invite=" + encodeURIComponent(iv.token || "");
+        return;
       }
       srvAskJoin({ id: iv.party, name: iv.name }, "", "", iv.token);
       if (scene !== "Multiplayer" && !transitionActive) {

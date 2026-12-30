@@ -2900,7 +2900,8 @@
       return fetchJ("POST", "/api/online", withApp({
         dev: SV.dev,
         q: txt(q || ""),
-        party: currentParty()
+        party: currentParty(),
+        also: cfg.alsoOnline || undefined // another game's players to list too
       }));
     };
     // invite one of them (pl.id) to your party. key: a developer's (gets through Receive
@@ -4981,6 +4982,7 @@
     };
     var srv = srvRef = partyServer(net, {
       app: app,
+      alsoOnline: cfg.alsoOnline,
       serverMode: cfg.server || { on: "auto", url: "https://party.digitsandkineto.com" },
       shareUrl: cfg.shareUrl,
       myName: function (fb) {
