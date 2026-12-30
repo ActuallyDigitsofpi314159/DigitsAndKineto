@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.14
+Current Version - 1.1.15
 
 Patch Notes
 [
@@ -363,6 +363,10 @@ v1.1.14
   - Race, Freeze and Relay: you pass through other players, who look faded
   - Together: one level for everyone. Coins, keys, doors, switches, broken blocks,
     enemies, crates, lifts and checkpoints are shared
+
+v1.1.15
+  - Wisps, chasers and cannons go for the nearest player; icicles, lava lines and
+    bombs react to anyone; two people sink a cloud twice as fast
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -3798,8 +3802,9 @@ var stepCannons = function() {
         o = cannons[i];
         x = (o.c + 0.5) * T;
         y = (o.r + 0.5) * T;
-        dx = p.x + p.w / 2 - x;
-        dy = p.y + p.h / 2 - y;
+        t = nearest(x, y);
+        dx = t.x + t.w / 2 - x;
+        dy = t.y + t.h / 2 - y;
         far = Math.sqrt(dx * dx + dy * dy);
         if (far < 250 && far > 0) {
             o.angle = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -3829,6 +3834,9 @@ var stepCannons = function() {
                 return;
             }
             gone = true;
+        }
+        if (bot && !gone && overlaps({x: o.x - 2, y: o.y - 2, w: 4, h: 4}, {x: bot.body.x + 5, y: bot.body.y + 5, w: bot.body.w - 10, h: bot.body.h - 10})) {
+            bot.hit = gone = true;
         }
         if (gone) {
             spray(o.x, o.y, 9, 2.4, 0, 20, [[0, 0, 0], [255, 120, 0]]);
@@ -4445,10 +4453,18 @@ var hurtEnemy = function(i, from) {
     popEnemy(i);
 };
 var stepSpecialEnemy = function(e) {
-    var want, grounded, dx = p.x + p.w / 2 - e.x - e.w / 2, dy = p.y + p.h / 2 - e.y - e.h / 2;
+    var to = nearest(e.x + e.w / 2, e.y + e.h / 2);
+    var want, grounded, dx = to.x + to.w / 2 - e.x - e.w / 2, dy = to.y + to.h / 2 - e.y - e.h / 2;
     if (e.kind === "&") {
-        // a ghost waits while you face it
-        e.watched = (p.dir > 0) === (e.x > p.x);
+        // it goes for whoever is closest, and waits while anyone nearby faces it
+        var all = everyone(), k, q;
+        e.watched = false;
+        for (k = 0; k < all.length; k++) {
+            q = all[k];
+            if (Math.abs(q.x - e.x) < 12 * T && Math.abs(q.y - e.y) < 8 * T && ((q.dir || 1) > 0) === (e.x > q.x)) {
+                e.watched = true;
+            }
+        }
         if (!e.watched && !dead && deathTimer === 0 && Math.abs(dx) < 12 * T && Math.abs(dy) < 8 * T) {
             var far = Math.sqrt(dx * dx + dy * dy) || 1;
             e.x += dx / far * 1.1;
@@ -4612,6 +4628,9 @@ var hurtBox = function() {
     return {x: p.x + 4, y: p.y + 4, w: p.w - 8, h: p.h - 8};
 };
 var zapBox = function(box) {
+    if (bot && !botStepping && overlaps({x: bot.body.x + 4, y: bot.body.y + 4, w: bot.body.w - 8, h: bot.body.h - 8}, box)) {
+        bot.hit = true;
+    }
     if (shieldCount <= 0 && overlaps(hurtBox(), box)) {
         die();
     }
@@ -4665,7 +4684,15 @@ var headroom = function(m, rise) {
 };
 // Clouds side by side sink together, or one would hold you up while the other sank
 var sinkClouds = function() {
-    var i, j, m, a, loaded = {}, riders = [], moved = [];
+    var i, j, m, a, b, loaded = {}, weight = {}, riders = [], rows2 = [], moved = [];
+    var friends2 = mates(), counted = {};
+    // each person on a cloud counts once
+    var count = function(row, who) {
+        if (!counted[row + " " + who]) {
+            counted[row + " " + who] = true;
+            weight[row] = (weight[row] || 0) + 1;
+        }
+    };
     for (i = 0; i < platforms.length; i++) {
         m = platforms[i];
         if (m.kind !== "m") {
@@ -4674,18 +4701,24 @@ var sinkClouds = function() {
         // (they were made left to right, so a row is found as we go)
         a = platforms[i - 1];
         m.row = a && a.kind === "m" && a.x + a.w === m.x && a.home === m.home ? a.row : i;
-        var friends = mates();
-        for (j = 0; j < friends.length; j++) {
-            var f = friends[j];
-            if (f.x < m.x + m.w && f.x + f.w > m.x && Math.abs(f.y + f.h - m.y) < 6) {
-                loaded[m.row] = true;       // (positions sent over are only close)
+        for (j = 0; j < friends2.length; j++) {
+            b = friends2[j];
+            // (positions sent over run a little behind a sinking cloud)
+            if (b.x < m.x + m.w && b.x + b.w > m.x && b.y + b.h - m.y < 8 && b.y + b.h - m.y > -24 && Math.abs(b.vy || 0) < 3) {
+                loaded[m.row] = true;
+                count(m.row, "mate " + j);
             }
         }
         for (j = 0; j < bodies.length; j++) {
-            if (standsOn(bodies[j], m)) {
+            b = bodies[j];
+            if (standsOn(b, m)) {
                 loaded[m.row] = true;
-                if (riders.indexOf(bodies[j]) < 0) {
-                    riders.push(bodies[j]);
+                if (b === p || (bot && b === bot.body)) {
+                    count(m.row, b === p ? "me" : "bot");
+                }
+                if (riders.indexOf(b) < 0) {
+                    riders.push(b);
+                    rows2.push(m.row);
                 }
             }
         }
@@ -4696,18 +4729,20 @@ var sinkClouds = function() {
             continue;
         }
         if (loaded[m.row]) {
-            if (m.y < rows * T + 80 && tilesFree(m, m.x, m.y + 0.8)) {
-                m.y += 0.8;
-                moved.push(m);
+            a = 0.8 * Math.max(1, weight[m.row] || 0);
+            if (m.y < rows * T + 80 && tilesFree(m, m.x, m.y + a)) {
+                m.y += a;
+                moved[m.row] = a;
             }
         } else if (m.y > m.home && headroom(m, -1)) {
             m.y = Math.max(m.home, m.y - 1);
         }
     }
     // whoever was on a cloud that sank goes down with it, once
-    for (i = 0; i < riders.length && moved.length; i++) {
-        if (tilesFree(riders[i], riders[i].x, riders[i].y + 0.8)) {
-            carry(riders[i], 0, 0.8);
+    for (i = 0; i < riders.length; i++) {
+        a = moved[rows2[i]];
+        if (a && tilesFree(riders[i], riders[i].x, riders[i].y + a)) {
+            carry(riders[i], 0, a);
         }
     }
 };
@@ -4808,7 +4843,9 @@ var stepThings = function() {
                 }
             }
         } else if (o.kind === "M") {
-            if (o.state === 0 && Math.abs(p.x + p.w / 2 - o.x - T / 2) < T && p.y > o.y && underneath(o.x, o.y, 12)) {
+            if (o.state === 0 && everyone().some(function(q) {
+                        return Math.abs(q.x + q.w / 2 - o.x - T / 2) < T && q.y > o.y;
+                    }) && underneath(o.x, o.y, 12)) {
                 o.state = 1;
                 o.wait = 22;
             } else if (o.state === 1 && --o.wait <= 0) {
@@ -4861,15 +4898,31 @@ var stepThings = function() {
             returns.splice(i, 1);
         }
     }
+    var all = everyone(), q, who;
     for (i = 0; i < lavaLines.length; i++) {
         o = lavaLines[i];
-        k = p.x + p.w / 2 > o.x ? 1 : -1;
-        if (o.side && k !== o.side && !lava && lineReaches(o)) {
-            lava = {y: rows * T + 30};
-            popup(p.x + p.w / 2, p.y - 20, "The lava is rising!");
-            shakeScreen(6);
+        o.sides = o.sides || {};
+        for (j = 0; j < all.length; j++) {
+            q = all[j];
+            who = q === p ? "me" : bot && q === bot.body ? "bot" : "mate " + q.name;
+            k = q.x + q.w / 2 > o.x ? 1 : -1;
+            if (o.sides[who] && k !== o.sides[who] && !lava && lineReaches(o, q)) {
+                lava = {y: rows * T + 30};
+                popup(q.x + q.w / 2, q.y - 20, "The lava is rising!");
+                shakeScreen(6);
+            }
+            o.sides[who] = k;
         }
-        o.side = k;
+    }
+    // a teammate touching a bomb lights it in your game too
+    var team2 = mates();
+    for (i = 0; i < team2.length; i++) {
+        q = team2[i];
+        for (r = fl(q.y / T); r <= fl((q.y + q.h - 1) / T); r++) {
+            for (c = fl(q.x / T); c <= fl((q.x + q.w - 1) / T); c++) {
+                lightBomb(c, r);
+            }
+        }
     }
     if (lava && !won) {
         lava.y -= 0.42;
@@ -4878,8 +4931,8 @@ var stepThings = function() {
 };
 
 // A lava line is a tripwire: it reaches up and down to the first solid block
-var lineReaches = function(o) {
-    var row = fl((p.y + p.h / 2) / T), step = row > o.r ? 1 : -1, r, t;
+var lineReaches = function(o, q) {
+    var row = fl((q.y + q.h / 2) / T), step = row > o.r ? 1 : -1, r, t;
     for (r = o.r; r !== row; r += step) {
         t = tileAt(o.c, r + step);
         if (BLOCKS[t] && BLOCKS[t].solid) {
@@ -5178,6 +5231,25 @@ var teamIn = function(m, fromHost) {
 var mates = function() {
     return team ? others : [];
 };
+// The other players who share this level with you: a Together team, and the test bot
+var friends = function() {
+    return bot ? mates().concat([bot.body]) : mates();
+};
+var everyone = function() {
+    return [p].concat(friends());
+};
+var nearest = function(x, y) {
+    var all = everyone(), i, o, far, best = p, least = Infinity;
+    for (i = 0; i < all.length; i++) {
+        o = all[i];
+        far = (o.x + o.w / 2 - x) * (o.x + o.w / 2 - x) + (o.y + o.h / 2 - y) * (o.y + o.h / 2 - y);
+        if (far < least) {
+            least = far;
+            best = o;
+        }
+    }
+    return best;
+};
 
 // ---- a test bot (dev admin tool) ----
 // A second player on this screen only, run by the same code you are, so it touches
@@ -5263,6 +5335,10 @@ var stepBot = function() {
     stepPlayer();
     if (lava && b.y + b.h > lava.y) {
         bot.died = true;
+    }
+    if (bot.hit) {
+        bot.died = true;
+        bot.hit = false;
     }
     botStepping = false;
     bot.jump = superJumpActive;
@@ -9985,6 +10061,9 @@ dkSketch.pe = {
             o.x = s.x;
             o.y = s.y;
             o.vx = s.vx;
+            if (Math.abs(s.vx) > 0.2) {
+                o.dir = s.vx > 0 ? 1 : -1;     // (which way they're facing)
+            }
             o.vy = s.vy;
             o.mouth = s.m;
             o.color = s.c;
