@@ -221,14 +221,26 @@
             adm('/lockdown', { hours: state.until > Date.now() ? 0 : 6 }).then(shown, function (e) { draw(); window.alert(errText(e)); });
         });
         lock.style.touchAction = 'manipulation';
+        // the banner over the whole page while a lockdown is on
+        var alarm = el('div', '', 'RAID ALERT<br><span style="font-size:.55em;letter-spacing:0"></span>');
+        alarm.setAttribute('role', 'alert');
+        alarm.style.cssText = 'display:none;margin:0 0 14px;padding:14px;border:6px solid #ff8c00;border-radius:12px;text-align:center;font-weight:900;font-size:1.9rem;letter-spacing:.12em;color:#111;background:repeating-linear-gradient(45deg,#ffd400 0 18px,#ffab00 18px 36px)';
         function at(t) { return new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
         function draw() {
             var on = state.until > Date.now(), later = on && state.from > Date.now();
+            alarm.style.display = on && !later ? 'block' : 'none';
+            alarm.lastChild.textContent = 'Lockdown on until ' + at(state.until);
             var text = later ? 'Lockdown set: ' + at(state.from) + ' to ' + at(state.until) : on ? 'LOCKDOWN until ' + at(state.until) : 'Raid lockdown';
             lock.textContent = text + (taps ? ' (' + taps + '/20)' : later ? ' (20 taps cancels)' : on ? ' (20 taps ends it)' : '');
         }
         function shown(j) { state = { from: j.from || 0, until: j.until || 0 }; draw(); }
+        function look() {
+            if (!top.isConnected) return clearInterval(watch);
+            adm('/lockdown').then(shown, function () {});
+        }
+        var watch = setInterval(look, 30000); // (so a planned one, or someone else's, shows up by itself)
         adm('/lockdown').then(shown, function () {});
+        host.appendChild(alarm);
         top.appendChild(lock);
         top.appendChild(out);
         host.appendChild(top);
