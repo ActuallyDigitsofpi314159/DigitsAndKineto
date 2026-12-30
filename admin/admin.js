@@ -209,6 +209,19 @@
                 location.reload();
             });
         });
+        // [2026-12-30] raid lockdown: pauses new accounts and their posts, for 6 hours at a time
+        var until = 0;
+        var lock = button('Raid lockdown', 'ghost', function () {
+            var on = until > Date.now();
+            if (!window.confirm(on ? 'End the lockdown?' : 'Pause new accounts, and posting by accounts under 3 days old, for 6 hours?')) return;
+            adm('/lockdown', { hours: on ? 0 : 6 }).then(shown, function (e) { window.alert(errText(e)); });
+        });
+        function shown(j) {
+            until = j.until || 0;
+            lock.textContent = until > Date.now() ? 'LOCKDOWN until ' + new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' (end it)' : 'Raid lockdown';
+        }
+        adm('/lockdown').then(shown, function () {});
+        top.appendChild(lock);
         top.appendChild(out);
         host.appendChild(top);
         bar = el('nav', 'adm-tabs');
