@@ -1,0 +1,23 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #121220; color: #f4f1e8; font: 14px system-ui, sans-serif; }
+body { display: flex; flex-direction: column; }
+header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; height: 44px; white-space: nowrap; }
+header a { color: #a9b8ff; text-decoration: none; }
+#status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #a9b1c6; text-align: right; }
+main { flex: 1; min-height: 0; }
+canvas { display: block; outline: none; touch-action: none; }
+button { background: #2f5fd0; color: #fff; border: 0; padding: 6px 12px; font: inherit; cursor: pointer; }
+button.go { background: #1f9d55; }
+button.quiet { background: #34344c; }
+button:disabled { opacity: .5; cursor: default; }
+input { background: #24243a; color: inherit; border: 1px solid #44446a; padding: 6px 8px; font: inherit; min-width: 0; }
+#drawer { position: fixed; top: 44px; right: 0; bottom: 0; width: min(360px, 100%); overflow: auto; background: #121220; border-left: 4px solid #2f5fd0; padding: 12px; }
+#drawer h2 { margin: 4px 0 10px; font-size: 18px; }
+#drawer p { color: #a9b1c6; line-height: 1.45; }
+#drawer p.rules { white-space: pre-line; }
+.row { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.row .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row input.grow { white-space: normal; }
+.current { border-left: 4px solid #ffd23f; padding-left: 6px; }
+@media (max-width: 520px) { header { gap: 4px; padding: 6px; } header a { font-size: 0; } header a::first-letter { font-size: 18px; } #status { display: none; } #accountBtn { margin-left: auto; } }
+#drawer a { color: #a9b8ff; }

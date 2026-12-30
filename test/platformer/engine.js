@@ -1,0 +1,6017 @@
+/* MADE FROM platformer-engine.js (and a few lines at the end that let the page talk to it).
+   Digitsofpi & Kineto's Platformer Engine. Please do not remove or change credit. */
+window.DKPlatformer = function (dkSketch) {
+with (dkSketch) {
+/** After over a year of development, we proudly present to you...
+
+
+
+              Digitsofpi & Kineto's
+  ___ _      _ _____ ___ ___  ___ __  __ ___ ___ 
+ | _ \ |    /_\_   _| __/ _ \| _ \  \/  | __| _ \
+ |  _/ |__ / _ \| | | _| (_) |   / |\/| | _||   /
+ |_| |____/_/_\_\_|_|_|_\___/|_|_\_|__|_|___|_|_\
+           | __| \| |/ __|_ _| \| | __|          
+           | _|| .` | (_ || || .` | _|           
+           |___|_|\_|\___|___|_|\_|___|          
+
+
+
+Please do not remove or change credit.
+
+made using Digitsofpi & Kineto (@digitsofpi314159)'s platformer engine, linked here:
+https://www.khanacademy.org/computer-programming/dks-platformer-engine-official-release/4621932626034688
+
+
+We created a video tutorial that makes using this engine a breeze. The video also goes in-depth on the mechanics of the engine, so it is highly recommended for all users.
+
+    https://www.youtube.com/watch?v=jlqLmDSbUco
+
+
+Credits [
+Huge credit to WingFeather (@jannerwingfeather) for helping me patch numerous bugs, brainstorming, and spike collision!
+
+Animator101 (@A49327) - Patching bugs
+Jacob - Inspiration for this engine
+ChatGPT - Logical assistance
+]
+
+TODO[
+
+]
+
+bug tracker
+[
+List of known bugs. Activly working to patch. If you find any that are not listed below, let me know.
+
+GAMEPLAY BUGS:
+- none
+EDITING BUGS:
+- none
+
+]
+
+Current Version - 1.7.0
+
+Patch Notes
+[
+
+
+1.7.0
+  - See-through water, and you can hop out of it
+  - Speed from ice carries through your jumps
+  - You can stand and jump on other players' heads (on the website)
+  - Win screen and checkpoint message no longer overlap anything
+10/23/24 - released beta version
+
+10/24/24
+v0.0.1
+  - changes to coloring of portal
+  - simplified code
+  - added clearer instructions and comments
+
+10/25/24
+v0.0.2
+  - added adjustable amount of tutorial levels
+  - cleaned up comments
+  - reducecd lag some
+  - made debug text larger
+  - I patched some bugs
+  - credit to Animator101 (@A49327) for helping me patch some bugs
+
+10/28/24
+v0.0.3
+  - Changes to background for less lag
+
+10/30/24
+v0.1.0
+  - changes to text
+  - reduced lag
+  - added editing mode
+  - added fonts
+  - upgraded graphics
+  - added trampolines
+
+11/6/24
+v0.2.0
+  - added trampolines
+  - fixed hitboxes for lava
+  - added automatic respawn
+  - FINALLY made it so i dont got to reset program every time i update map
+
+11/7/24
+v0.3.0
+  - massive debug with WingFeather (@jannerwingfeather)
+  - WingFeather (@jannerwingfeather)'s triangular collisions for spikes
+
+
+11/14/24
+v0.3.1
+  - patched bug involving enemies 
+
+11/19/24
+v0.4.0
+  - updated editing mode and added more customizability
+
+11/25/24
+v0.5.0
+  - Made all graphics 2 right triangles instead of a plain color
+
+4/29/25
+v0.6.0
+  - added grid to editing mode
+  - made a varible "gameComplete" to toggle editing features
+  - patched various bugs
+  - changed keybinds and made it more clear and easy to make levels
+  - added water o:
+
+4/30/25
+v0.7.0
+  - added block placement in levels
+
+4/31/25
+v0.8.0
+  - added print level to print levels
+
+5/1/25
+v0.9.0
+  - made it so you can place different blocks
+  - added right click to remove
+
+8/16/25
+  - released bug report
+
+8/17/25
+v0.9.1
+  - removed signs due to me being to lazy to fix a bug
+  - a sign is now a player spawn
+
+9/1/25
+v0.9.2
+  GUYS ITS KINETO YAAAAA
+  - added signs back in (worked on them for like a week)
+  - fixed sign bugs
+  - finished player spawn
+
+9/2/25
+v0.9.3
+  - minor bug fixes
+  - finished signs
+  - made it so that it prints all levels + signs
+
+9/6/25
+v0.9.4
+  - finally finished sign
+  - hold jump button to go higher
+  - ice is added (brrrr)
+
+9/16/25
+v0.9.4.1
+  - been debugging all week
+  - slime is added
+  - i didn't make it 0.9.5 bcs we haven't really done much else
+
+11/29/25
+v0.9.5
+  It's been a while (we were in P&K)
+  - signs broke again after v0.9.4.1 so i FINALLY fixed them now (after a month)
+  - hopefully for the last time hehe
+  - added enemies and moving platforms back in
+  
+11/30/25
+v0.9.5.1
+  - added ladders
+  
+12/1/25
+v0.9.5.2
+  - added cannons
+  - full bug report release (the grind begins)
+
+12/17/25
+v0.9.5.3
+  - fixed some collision bugs
+
+12/27/25
+v0.9.5.4
+  - fixed sign typing
+  - started on moving platform bugs
+  
+12/28/25
+v0.9.6
+  - fixed moving platforms
+  - moving on to gameplay related bugs and ui improvements
+
+12/28/25 
+v0.9.6.1
+  - Fixed almost all UI-related bugs
+  - Fixed parallax so it actually works
+
+12/29/25
+v0.9.6.2
+  - Added cultling to improve speeds on slow devices
+  - Bug fixes
+  
+12/31/25
+v0.9.6.3
+  - Bug fixes
+  
+1/6/26
+v0.9.7
+  - HAPPY NEW YEAR GUYSSS
+  - Fixed super jump/trampoline bug
+  - All major bugs gone
+  - Ladders moved to post-launch content because of a weird bug
+  - Fixed printing bug
+  - Added particles
+  
+1/7/26
+v0.9.7.1
+  - Cannon rotation updates
+  
+1/9/26
+v0.9.7.2
+  - Fixed 1 bug
+
+1/12/26
+v0.9.8
+ - Finished YouTube video
+ 
+1/13/26
+v0.9.9
+ - Fixed all bugs
+ - Finishing touches
+ - RELEASING TOMORROW!!!
+
+1/14/26
+v1.0.0
+ - Added thumbnail
+ - After over a year of development...
+ - This project is finally finished
+
+12/29/26
+v1.1.0
+ - All new graphics, menus, editor and thumbnail
+ - 7 backgrounds, 6 player colors and 6 level templates
+ - New blocks: checkpoint, crumbly block, crate, ladder, plank, conveyor belts,
+   coin, key, door and up/down platform
+ - Rewrote collisions and moving platforms
+ - Blocks are drawn from saved images, and only the ones on screen
+ - Undo, zoom, editable signs, and a tour
+ - Levels made in older versions still work
+
+v1.2.0
+ - Delta time: the game runs at the same speed at any frame rate
+ - Widescreen: the game fills whatever canvas size you pick
+
+v1.3.0
+ - Settings page (press O, or the gear button)
+ - All art and UI redrawn in the engine's original style. The hands are back in the thumbnail!
+ - Lots of new animations
+ - New background: Arcade
+
+v1.4.0
+ - New title screen and thumbnail
+
+v1.5.0
+ - Simple, flat art. Everything is made of squares and right triangles, even the letters
+ - New backgrounds and menus
+
+v1.6.0
+ - Conveyor belts are smooth, and their arrows move exactly as fast as they carry you
+ - The mouth opens and closes smoothly, and he gets ready to eat coins
+ - Frame rate slider, from 30 to 240 or unlimited
+ - Graphics settings
+ - New blocks: teleporter, fan, saw, jump ring, switch, red and blue blocks, coin door
+ - New templates: Gadgets and Switches
+ - Editor: Q picks the block under the mouse, F plays from the mouse, hold Shift to
+   fill a box, and Shift+Z to redo
+ - Jumping is more forgiving at ledges, when landing, and when you clip a corner
+ - Particles, liquids and squishing are smooth at any frame rate
+ - Ground and liquids are drawn in big pieces instead of block by block
+ - Crumbly blocks grow back
+ - Fixed losing power-ups you got before a checkpoint
+ - Fixed keys working behind open menus
+
+]
+I allow the levels in this to be used in a collection of platformer levels.
+(remove that if you don't want them to be)
+*/
+
+/* Map letters, for nerds:
+   r ground      b brick        g stone        i ice          z slime
+   B crumbly     o plank        x trampoline   ( belt left    ) belt right
+   L ladder      P side lift    v up/down lift X crate
+   l lava        s spike        E enemy        c cannon       w water
+   $ coin        k key          K door         C checkpoint
+   j super jump  S speed        h shield       @ player       p portal
+   t teleporter  ^ fan          a saw          O jump ring    D coin door
+   ! switch      1 red block    2 blue block
+   - empty       (signs are kept in signData)                              */
+
+var MAP = [ 
+    // Don't delete above this lol
+    [
+   "r------r",
+   "r------r",
+   "r-@---pr",
+   "rrrrrrrr",
+], // Delete the above level if you don't want to keep it.
+    
+    // Now in the space below, paste your levels in chronological order.
+    
+    
+    
+];
+
+/*      Next, update this signData variable from what you were given in the print        */
+var signData = [
+    {sx: 140, sy: 70, sText: "Hello!", level: 0},
+];
+
+/*      Backgrounds, one per level, in order. This is printed for you too.
+        Choose from: classic, sunset, forest, night, cavern, snow, volcano, arcade    */
+var levelBackgrounds = ["classic"];
+
+/*      red, blue, teal, gold, pink or cream                                          */
+var playerColor = "red";
+
+/*
+Let's give your platformer a name. If it is long, type \n for a new line.
+*/
+var gameName = "MY PLATFORMER";
+
+/* Once you are done with that, change false to true.
+                     ||
+                     ||
+                     ||
+                    \\//
+                     \/               */
+var gameComplete = false;
+
+/*
+spin off
+Next, scroll down under the "About, documentation, etc. and press settings. Change both the width and the height to 600, or for widescreen, the width to 1066 and the height to 600. Press save and reload the website. And there you have it! A platformer game!
+
+Want the engine's thumbnail on your save? Press T, then save while it is showing.
+*/
+
+// true: respawn right away. false: show a "You died" screen first.
+var instantRespawn = true;
+
+// There shouldn't be much lag, but you can press L to use simpler backgrounds.
+var delag = false;
+
+// How many of your first levels are called "Tutorial" instead of being numbered
+var tutorialLevelCount = 0;
+
+// How many times a second to draw. The game plays at the same speed either way,
+// so you can raise this for 120Hz or 144Hz screens. 0 is unlimited.
+var targetFPS = 60;
+
+// Background for any level that isn't listed in levelBackgrounds
+var defaultBackground = "classic";
+
+// These are all on the settings page. Press O in the game to change them.
+var settings = {
+    zoom: 1.5,          // how close the camera is
+    cameraSpeed: 6,     // 1 to 10
+    particles: 1,       // 0 for none, 0.5 for some, 1 for lots
+    shake: true,        // shake the screen
+    dots: true,         // the connected dots in the background
+    waves: true,        // moving water and lava
+    wobble: true,       // blocks that bounce, float and pop in
+    grid: true,         // the grid in the editor
+    showFPS: false,
+    timer: false        // show how long you have been playing
+};
+
+
+/* =====================================================================
+   That's everything you need to change. The engine starts here!
+
+   1. Setup        2. Art         3. Blocks       4. Level loading
+   5. Physics      6. Gameplay    7. Drawing      8. Editor
+   9. UI          10. Thumbnail  11. Intro       12. Screens & input
+   ===================================================================== */
+
+
+// ============================== 1. SETUP ==============================
+
+var T = 35;                 // size of a grid block
+var fl = Math.floor;
+
+/*  Screen size
+    The shorter side of the canvas is always 600 units, and the longer side shows
+    more of the level. Menus are designed in a 600x600 square in the middle, and
+    (OX, OY) is that square's top left corner.                                    */
+var U = 1;                  // pixels per unit
+var VW = 600, VH = 600;     // size of the view in units
+var OX = 0, OY = 0;
+var MIDX = 300, MIDY = 330; // where on the screen the camera's centre goes
+var mx = 0, my = 0;         // mouse, in units
+var measureScreen = function() {
+    U = Math.min(width, height) / 600;
+    VW = width / U;
+    VH = height / U;
+    OX = (VW - 600) / 2;
+    OY = (VH - 600) / 2;
+    MIDX = VW / 2;
+    MIDY = VH * 0.55;
+};
+measureScreen();
+var applyFrameRate = function() {
+    frameRate(targetFPS > 0 ? targetFPS : 1000);    // 1000 is more than any browser can do
+};
+applyFrameRate();
+// Games printed in an older version don't have these settings yet
+var NEW_SETTINGS = ["waves", "wobble"];
+for (var newI = 0; newI < NEW_SETTINGS.length; newI++) {
+    if (settings[NEW_SETTINGS[newI]] === undefined) {
+        settings[NEW_SETTINGS[newI]] = true;
+    }
+}
+
+/*  Delta time
+    dt is how long the last frame took, where 1 is a sixtieth of a second.
+    Menus and the camera multiply by it. The gameplay always moves in steps of
+    exactly one sixtieth, and runs as many steps as it needs to keep up, so jumps
+    are the same height on every computer.                                        */
+var dt = 1;
+var stepClock = 0;          // time waiting to be played, in steps
+
+// Moves a fraction k of the way each sixtieth of a second, at any frame rate
+var ease = function(k) {
+    return 1 - Math.pow(1 - k, dt);
+};
+// Draws something in the 600x600 square in the middle of the screen
+var centered = function(drawIt) {
+    pushMatrix();
+    translate(OX, OY);
+    mx -= OX;
+    my -= OY;
+    var result = drawIt();
+    mx += OX;
+    my += OY;
+    popMatrix();
+    return result;
+};
+var clicked = false;        // true for the one frame after a click
+var pressX = 0, pressY = 0; // where that click was
+var time = 0;               // sixtieths of a second since start
+
+var FONT = createFont("Courier New");
+var FONT_BOLD = createFont("Courier New Bold");
+
+// The interface colours, all in one place
+var UI = {
+    ink: [0, 0, 0],
+    panel: [18, 18, 32],
+    slot: [38, 38, 60],
+    line: [92, 92, 128],
+    cream: [255, 255, 255],
+    mute: [160, 162, 190],
+    red: [240, 50, 50],
+    redHi: [255, 80, 90],
+    yellow: [255, 214, 60],
+    green: [40, 210, 130],
+    greenLow: [0, 176, 104],
+    blue: [36, 104, 240],
+    blueHi: [80, 150, 255],
+    select: [255, 214, 60],
+    blueprint: [38, 18, 78]
+};
+
+var HERO_COLORS = {
+    red: [244, 44, 44],
+    blue: [30, 120, 255],
+    teal: [0, 200, 170],
+    gold: [255, 190, 0],
+    pink: [255, 90, 220],
+    cream: [235, 235, 235]
+};
+var heroColorOrder = ["red", "blue", "teal", "gold", "pink", "cream"];
+var heroColor = function() {
+    return HERO_COLORS[playerColor] || HERO_COLORS.red;
+};
+
+// Every animated thing has a name here, and lerps to where it should be
+var anims = {};
+var glideTo = function(name, target, speed, start) {
+    if (anims[name] === undefined) {
+        anims[name] = start === undefined ? target : start;
+    }
+    anims[name] += (target - anims[name]) * ease(speed);
+    return anims[name];
+};
+// Goes from 0 to 1, a little past it, and back
+var pop = function(k) {
+    k = Math.max(0, Math.min(1, k)) - 1;
+    return 1 + 2.7 * k * k * k + 1.7 * k * k;
+};
+var mix = function(a, b, k) {
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+};
+
+// Shorthand for filling/stroking with [r, g, b]
+var ink = function(c, a) {
+    fill(c[0], c[1], c[2], a === undefined ? 255 : a);
+};
+var pen = function(c, w, a) {
+    stroke(c[0], c[1], c[2], a === undefined ? 255 : a);
+    strokeWeight(w);
+};
+// Lighten (amount > 0) or darken (amount < 0) a colour
+var shade = function(c, amount) {
+    var to = amount > 0 ? 255 : 0, k = Math.abs(amount);
+    return [c[0] + (to - c[0]) * k, c[1] + (to - c[1]) * k, c[2] + (to - c[2]) * k];
+};
+// Random-looking number from 0 to 1 that is always the same for the same n
+var fixedRandom = function(n) {
+    var v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+    return v - fl(v);
+};
+var write = function(s, x, y, size, col, bold, a) {
+    textFont(bold ? FONT_BOLD : FONT);
+    textSize(size);
+    ink(col, a);
+    text(s, x, y);
+};
+var limit = function(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+};
+
+
+// =============================== 2. ART ===============================
+
+// The look of the whole engine: a square made of 2 right triangles
+var twoTone = function(x, y, w, h, a, b) {
+    noStroke();
+    ink(a, a[3]);
+    rect(x, y, w, h);
+    ink(b, b[3]);
+    triangle(x + w, y, x, y + h, x + w, y + h);
+};
+
+// Letters cut out of squares and right triangles, like everything else here.
+// # is a square. a b c d are triangles that fill the bottom right, bottom left,
+// top left and top right.
+var LETTERS = {
+    A: ["a#b", "#.#", "###", "#.#", "#.#"], B: ["##b", "#.#", "###", "#.#", "##c"], C: ["a##", "#..", "#..", "#..", "d##"],
+    D: ["##b", "#.#", "#.#", "#.#", "##c"], E: ["###", "#..", "##.", "#..", "###"], F: ["###", "#..", "##.", "#..", "#.."],
+    G: ["a##", "#..", "#.#", "#.#", "d##"], H: ["#.#", "#.#", "###", "#.#", "#.#"], I: ["#", "#", "#", "#", "#"],
+    J: ["..#", "..#", "..#", "#.#", "d#c"], K: ["#.#", "#ac", "##.", "#db", "#.#"], L: ["#..", "#..", "#..", "#..", "###"],
+    M: ["#b.a#", "#####", "#d#c#", "#...#", "#...#"], N: ["#b.#", "##b#", "#d##", "#.d#", "#..#"], O: ["a#b", "#.#", "#.#", "#.#", "d#c"],
+    P: ["##b", "#.#", "##c", "#..", "#.."], Q: ["a#b", "#.#", "#.#", "#b#", "d##"], R: ["##b", "#.#", "##c", "#db", "#.#"],
+    S: ["a##", "#..", "d#b", "..#", "##c"], T: ["###", ".#.", ".#.", ".#.", ".#."], U: ["#.#", "#.#", "#.#", "#.#", "d#c"],
+    V: ["#.#", "#.#", "#.#", "d#c", ".#."], W: ["#...#", "#...#", "#a#b#", "#####", "#c.d#"], X: ["#.#", "d#c", ".#.", "a#b", "#.#"],
+    Y: ["#.#", "#.#", "d#c", ".#.", ".#."], Z: ["###", ".ac", "ac.", "#..", "###"],
+    0: ["a#b", "#.#", "#.#", "#.#", "d#c"], 1: ["a#", ".#", ".#", ".#", ".#"], 2: ["##b", "..#", "a#c", "#..", "###"],
+    3: ["##b", "..#", ".##", "..#", "##c"], 4: ["#.#", "#.#", "d##", "..#", "..#"], 5: ["###", "#..", "##b", "..#", "##c"],
+    6: ["a##", "#..", "##b", "#.#", "d#c"], 7: ["###", "..#", ".ac", ".#.", ".#."], 8: ["a#b", "#.#", "###", "#.#", "d#c"],
+    9: ["a#b", "#.#", "d##", "..#", "##c"], "&": ["a##.", "#...", "d###", "#.#.", "d#c."], "'": ["#", "c", ".", ".", "."],
+    "!": ["#", "#", "#", ".", "#"], "?": ["##b", "..#", ".#c", "...", ".#."], ".": [".", ".", ".", ".", "#"],
+    "-": ["..", "..", "##", "..", ".."], ":": [".", "#", ".", "#", "."], "%": ["#.#", ".ac", ".#.", "ac.", "#.#"], " ": ["..", "..", "..", "..", ".."]
+};
+var letterOf = function(ch) {
+    return LETTERS[ch.toUpperCase()] || LETTERS["?"];
+};
+// size is a 7th of the height
+var blockWidth = function(s, size) {
+    var w = -0.5, i;
+    for (i = 0; i < s.length; i++) {
+        w += letterOf(s.charAt(i))[0].length + 0.5;
+    }
+    return w * size * 1.4;
+};
+// Writes with blocks. (x, y) is the top left corner.
+// moveLetter(i) can return how far letter i is from its place, for animations.
+var blockText = function(s, x, y, size, col, moveLetter) {
+    var i, r, c, n, t, rowsOf, qx, qy, B = size * 1.4, E = B + 0.4 + Math.min(1.2, B * 0.12);     // they overlap a tiny bit, so there are no gaps
+    noStroke();
+    ink(col);
+    for (i = 0; i < s.length; i++) {
+        rowsOf = letterOf(s.charAt(i));
+        for (r = 0; r < 5; r++) {
+            qy = y - 0.4 + r * B + (moveLetter ? moveLetter(i) : 0);
+            for (c = 0; c < rowsOf[r].length; c++) {
+                t = rowsOf[r].charAt(c);
+                qx = x - 0.4 + c * B;
+                if (t === "#") {
+                    for (n = 1; rowsOf[r].charAt(c + 1) === "#"; n++) {
+                        c++;
+                    }
+                    rect(qx, qy, (n - 1) * B + E, E);
+                } else if (t === "a") {
+                    triangle(qx + E, qy, qx + E, qy + E, qx, qy + E);
+                } else if (t === "b") {
+                    triangle(qx, qy, qx + E, qy + E, qx, qy + E);
+                } else if (t === "c") {
+                    triangle(qx, qy, qx + E, qy, qx, qy + E);
+                } else if (t === "d") {
+                    triangle(qx, qy, qx + E, qy, qx + E, qy + E);
+                }
+            }
+        }
+        x += (rowsOf[0].length + 0.5) * B;
+    }
+};
+
+// Each theme is a sky (top and bottom colour), a sun or moon, two layers of scenery,
+// and the colour of the ground and its top edge.
+// Peaks are [middle, height, half of the width]. The scenery repeats every 600 units.
+var THEMES = {
+    classic: {
+        name: "Classic", shape: "peaks", dots: [255, 240, 150], sky: [[10, 16, 70], [52, 112, 236]],
+        far: [40, 88, 204], near: [24, 50, 146], body: [8, 10, 34], cap: [110, 170, 255],
+        peaks: [[[120, 250, 190], [400, 330, 230]], [[250, 170, 170], [540, 210, 180]]]
+    },
+    sunset: {
+        name: "Sunset", shape: "peaks", dots: [255, 236, 190], sky: [[92, 24, 110], [255, 146, 84]],
+        sun: [410, 330, 190, [255, 214, 90]],
+        far: [226, 92, 92], near: [156, 44, 98], body: [40, 8, 46], cap: [255, 170, 90],
+        peaks: [[[160, 190, 230], [470, 130, 200]], [[60, 120, 190], [360, 90, 220]]]
+    },
+    forest: {
+        name: "Forest", shape: "trees", dots: [230, 255, 200], sky: [[10, 84, 100], [150, 224, 160]],
+        far: [70, 170, 130], near: [20, 108, 92], body: [6, 34, 36], cap: [130, 220, 100]
+    },
+    night: {
+        name: "Night", shape: "city", dots: [220, 220, 255], sky: [[8, 8, 32], [58, 48, 130]],
+        sun: [150, 130, 90, [240, 240, 255]],
+        far: [46, 40, 108], near: [28, 24, 72], body: [6, 6, 20], cap: [150, 140, 250]
+    },
+    cavern: {
+        name: "Cavern", shape: "cave", dots: [120, 255, 230], sky: [[4, 34, 48], [10, 120, 126]],
+        far: [6, 84, 96], near: [4, 54, 68], body: [2, 18, 26], cap: [40, 220, 190],
+        peaks: [[[90, 130, 100], [330, 180, 130], [540, 110, 90]], [[200, 100, 110], [450, 130, 90]]]
+    },
+    snow: {
+        name: "Snow", shape: "peaks", snow: true, dots: [255, 255, 255], sky: [[74, 140, 220], [214, 238, 252]],
+        far: [150, 194, 236], near: [96, 150, 212], body: [26, 52, 104], cap: [255, 255, 255],
+        peaks: [[[140, 320, 210], [430, 240, 190]], [[290, 170, 170], [570, 220, 170]]]
+    },
+    volcano: {
+        name: "Volcano", shape: "volcano", dots: [255, 190, 90], sky: [[44, 8, 26], [222, 74, 30]],
+        far: [140, 30, 28], near: [84, 14, 26], body: [24, 4, 12], cap: [255, 120, 40],
+        peaks: [[[60, 120, 150], [560, 140, 150]], [[140, 110, 180], [470, 80, 170]]]
+    },
+    arcade: {       // the bridges and ladders from the intro
+        name: "Arcade", shape: "arcade", dots: [90, 230, 255], sky: [[8, 4, 24], [58, 10, 84]],
+        far: [84, 12, 78], near: [150, 16, 84], body: [4, 2, 12], cap: [255, 50, 110]
+    }
+};
+var themeOrder = ["classic", "sunset", "forest", "night", "cavern", "snow", "volcano", "arcade"];
+
+// A circle, cut in half like the blocks
+var cutCircle = function(x, y, d, col) {
+    noStroke();
+    ink(col);
+    ellipse(x, y, d, d);
+    ink(shade(col, 0.4));
+    arc(x, y, d, d, 135, 315);
+};
+var paintSky = function(theme) {
+    var th = THEMES[theme], i, c;
+    strokeWeight(2);
+    for (i = 0; i <= VH; i++) {
+        c = mix(th.sky[0], th.sky[1], i / VH);
+        stroke(c[0], c[1], c[2]);
+        line(-OX, i - OY, 600 + OX, i - OY);
+    }
+    if (th.sun) {
+        cutCircle(th.sun[0], th.sun[1], th.sun[2], th.sun[3]);
+    }
+    noStroke();
+};
+// A mountain with one fold: light on the left, dark on the right.
+// Heights below 0 hang from the ceiling.
+var paintPeak = function(x, h, w, col, snow) {
+    var up = h > 0, base = up ? 600 : 0, top = base - h, k = 0.3;
+    ink(col);
+    triangle(x - w, base, x, top, x + w, base);
+    ink(shade(col, up ? -0.16 : -0.1));
+    triangle(x, top, x + w, base, x - w * 0.2, base);
+    if (snow) {
+        ink([255, 255, 255]);
+        triangle(x - w * k, top + h * k, x, top, x + w * k, top + h * k);
+        ink([214, 230, 248]);
+        triangle(x, top, x + w * k, top + h * k, x - w * 0.2 * k, top + h * k);
+    }
+};
+var paintGirder = function(x, y, w) {
+    var i, n = 5, s = w / n;
+    rect(x, y, w, 9);
+    rect(x, y + 34, w, 9);
+    for (i = 0; i < n; i++) {
+        quad(x + i * s, y + 34, x + (i + 0.5) * s - 5, y + 8, x + (i + 0.5) * s + 5, y + 8, x + i * s + 10, y + 34);
+        quad(x + (i + 1) * s, y + 34, x + (i + 0.5) * s + 5, y + 8, x + (i + 0.5) * s - 5, y + 8, x + (i + 1) * s - 10, y + 34);
+    }
+};
+// which: 0 is the far layer, 1 is the near layer
+var paintScenery = function(theme, which) {
+    var th = THEMES[theme], col = which ? th.near : th.far, i, j, k, x, n, w, h;
+    noStroke();
+    // Everything is drawn 3 times, so it fits together at the edges
+    for (j = -600; j <= 600; j += 600) {
+        n = th.peaks ? th.peaks[which].length : 0;
+        for (i = 0; i < n; i++) {
+            k = th.peaks[which][i];
+            paintPeak(j + k[0], k[1], k[2], col, th.snow);
+            if (th.shape === "cave") {
+                paintPeak(j + k[0] + 150, -k[1] * 1.3, k[2] * 0.8, col);
+            }
+        }
+        if (th.shape === "volcano" && !which) {
+            x = j + 310;
+            ink(col);
+            quad(x - 230, 600, x - 52, 270, x + 52, 270, x + 230, 600);
+            ink(shade(col, -0.16));
+            quad(x + 10, 270, x + 52, 270, x + 230, 600, x - 40, 600);
+            ink([255, 130, 40]);
+            quad(x - 52, 270, x + 52, 270, x + 62, 288, x - 62, 288);
+            triangle(x - 34, 286, x + 2, 286, x - 26, 400);
+            triangle(x + 14, 286, x + 38, 286, x + 34, 344);
+        } else if (th.shape === "trees") {
+            n = which ? 6 : 8;
+            for (i = 0; i < n; i++) {
+                h = (which ? 170 : 270) + 70 * fixedRandom(i + 8 + which * 30);
+                paintPeak(j + (i + 0.5) * 600 / n, h, which ? 52 : 44, col);
+            }
+        } else if (th.shape === "city") {
+            n = which ? 6 : 8;
+            w = 600 / n;
+            for (i = 0; i < n; i++) {
+                h = (which ? 70 : 150) + (which ? 150 : 190) * fixedRandom(i * 3 + 4 + which * 30);
+                x = j + i * w;
+                // Every roof is cut at an angle
+                ink(col);
+                quad(x, 600, x, 600 - h, x + w * 0.8, 600 - h - w * 0.35, x + w * 0.8, 600);
+                ink(shade(col, -0.16));
+                quad(x + w * 0.5, 600, x + w * 0.5, 600 - h - w * 0.22, x + w * 0.8, 600 - h - w * 0.35, x + w * 0.8, 600);
+                if (i % 2 === which) {
+                    ink([255, 220, 130], which ? 230 : 110);
+                    rect(x + w * 0.16, 618 - h, 10, 14);
+                    rect(x + w * 0.16, 644 - h, 10, 14);
+                }
+            }
+        } else if (th.shape === "arcade") {
+            for (i = 0; i < (which ? 2 : 3); i++) {
+                x = j + (which ? 60 + i * 310 : 200 * i - 20);
+                h = which ? 330 + i * 130 : 170 + (i * 2 % 3) * 130;
+                ink(shade(col, -0.35));
+                rect(x + 96, h + 40, 8, 400);
+                rect(x + 132, h + 40, 8, 400);
+                for (k = 0; k < 14; k++) {
+                    rect(x + 96, h + 62 + k * 26, 44, 7);
+                }
+                ink(col);
+                paintGirder(x, h, which ? 230 : 180);
+            }
+        }
+    }
+    if (th.shape === "cave" && which) {
+        for (i = 0; i < 3; i++) {
+            x = 90 + i * 210;
+            ink([60, 230, 200]);
+            triangle(x - 12, 600, x, 535, x + 8, 600);
+            ink([140, 255, 230]);
+            triangle(x + 2, 600, x + 16, 556, x + 22, 600);
+        }
+    }
+};
+
+/*  Sprites
+    Drawing shapes is slow, drawing images is fast. So every block is painted
+    once, photographed with get(), and drawn as an image from then on.
+    A sprite's key says how to paint it: "character|theme|open sides|variant"   */
+var SPRITE_PAD = 5;
+var CELL = (T + SPRITE_PAD * 2) * 2;    // pixels one sprite takes on the sheet
+var sprites = {};
+var spriteQueue = [];
+var themeImages = {};       // the current theme's sky, far and near images
+var themePreviews = {};
+var loadedTheme = "";
+
+// The colour of everything. Also used for the pieces when it breaks.
+var TONES = {
+    b: [[84, 88, 108], [100, 104, 126]],
+    g: [[186, 190, 204], [204, 208, 220]],
+    i: [[150, 218, 250], [196, 236, 255]],
+    z: [[70, 200, 90], [110, 226, 110]],
+    B: [[190, 82, 62], [214, 106, 78]],
+    X: [[176, 112, 62], [198, 134, 80]],
+    o: [[176, 112, 62], [198, 134, 80]],
+    K: [[244, 184, 30], [255, 208, 80]],
+    x: [[236, 40, 170], [255, 90, 200]],
+    D: [[0, 150, 140], [30, 186, 168]],
+    1: [[214, 44, 54], [244, 78, 78]],
+    2: [[36, 96, 226], [76, 140, 255]],
+    l: [[244, 92, 20], [255, 214, 80]],
+    s: [[232, 234, 244], [172, 176, 198]],
+    E: [[40, 170, 80], [66, 196, 100]],
+    $: [[250, 190, 30], [255, 222, 96]]
+};
+var tonesOf = function(t) {
+    var th = THEMES[themeName()];
+    return t === "r" ? [th.body, shade(th.body, 0.12)] : TONES[t] || [[160, 160, 180], [200, 200, 214]];
+};
+// Flat ground, with a line of light where you can stand. Nothing else, so the
+// things that matter stand out.
+var paintSolid = function(open, col, top) {
+    noStroke();
+    ink(col);
+    rect(-0.25, -0.25, T + 0.5, T + 0.5);
+    if (open & 1) {
+        ink(top);
+        rect(-0.25, 0, T + 0.5, 4);
+    }
+};
+// A piece of water or lava, w wide and h tall. The waves line up wherever it is.
+var paintLiquid = function(x, y, w, h, waves, age, col, top) {
+    var layer, i, k, steps = Math.max(1, Math.round(w / 7));
+    noStroke();
+    if (!waves) {
+        ink(col, col[3]);
+        rect(x, y, w, h);
+        return;
+    }
+    if (col[3] < 255) {
+        // See-through: one coat only, so whoever is swimming stays easy to see
+        ink(col, col[3]);
+        beginShape();
+        vertex(x, y + h);
+        for (i = 0; i <= steps; i++) {
+            k = x + w * i / steps;
+            vertex(k, y + 5 + 2 * Math.sin((k / T + age / 64) * Math.PI * 2));
+        }
+        vertex(x + w, y + h);
+        endShape(CLOSE);
+        ink(top, top[3]);
+        for (i = 0; i < steps; i++) {
+            k = x + w * i / steps;
+            layer = x + w * (i + 1) / steps;
+            quad(k, y + 4 + 2 * Math.sin((k / T + age / 64) * Math.PI * 2),
+                layer, y + 4 + 2 * Math.sin((layer / T + age / 64) * Math.PI * 2),
+                layer, y + 7 + 2 * Math.sin((layer / T + age / 64) * Math.PI * 2),
+                k, y + 7 + 2 * Math.sin((k / T + age / 64) * Math.PI * 2));
+        }
+        return;
+    }
+    for (layer = 0; layer < 2; layer++) {
+        k = layer ? col : top;
+        ink(k, k[3]);
+        beginShape();
+        vertex(x, y + h);
+        for (i = 0; i <= steps; i++) {
+            k = x + w * i / steps;
+            vertex(k, y + 4 + layer * 4 + 2 * Math.sin((k / T + age / 64) * Math.PI * 2));
+        }
+        vertex(x + w, y + h);
+        endShape(CLOSE);
+    }
+};
+var LIQUIDS = {
+    l: [TONES.l[0], TONES.l[1]],
+    w: [[40, 140, 255, 70], [215, 245, 255, 190]]
+};
+var paintArrow = function(x, y, s, dir) {
+    quad(x - s * dir, y - s, x, y - s, x + s * dir, y, x, y);
+    quad(x - s * dir, y + s, x, y + s, x + s * dir, y, x, y);
+};
+var CATS = "I like cats! :3 Meow meow meow (other cat noises) purrr purrrr purrrr rEEEoWWWW :3 :3 :3 :3 look a laser pointer i am going to go chase it (pounces on laser) what where did it go huh?????? meow :3";
+
+// The painters. Each one draws a block in a 35x35 square from (0, 0).
+// Ground is flat. Things you can use or break have the diagonal cut.
+var paint = {
+    r: function(th, open) {
+        paintSolid(open, th.body, th.cap);
+    },
+    b: function(th, open) {
+        paintSolid(open, TONES.b[0], shade(TONES.b[0], 0.3));
+    },
+    g: function(th, open) {
+        paintSolid(open, TONES.g[0], [255, 255, 255]);
+    },
+    i: function(th, open) {
+        paintSolid(open, TONES.i[0], [255, 255, 255]);
+        ink(TONES.i[1]);
+        quad(8, T + 0.25, T - 4, open & 1 ? 4 : -0.25, T + 0.25, open & 1 ? 4 : -0.25, 14, T + 0.25);
+    },
+    z: function(th, open) {
+        paintSolid(open, TONES.z[0], TONES.z[0]);
+        if (open & 1) {
+            ink([170, 246, 140]);
+            rect(-0.25, 0, T + 0.5, 6);
+            arc(9, 5, 11, 14, 0, 180);
+            arc(25, 5, 9, 8, 0, 180);
+        }
+    },
+    l: function(th, open) {
+        paintLiquid(0, 0, T, T, open & 1, 0, LIQUIDS.l[0], LIQUIDS.l[1]);
+    },
+    w: function(th, open) {
+        paintLiquid(0, 0, T, T, open & 1, 0, LIQUIDS.w[0], LIQUIDS.w[1]);
+    },
+    s: function() {
+        noStroke();
+        ink(TONES.s[0]);
+        triangle(0, T, T / 2, 2, T, T);
+        ink(TONES.s[1]);
+        triangle(T / 2, 2, T, T, T * 0.4, T);
+    },
+    o: function() {
+        noStroke();
+        ink(TONES.o[0]);
+        rect(-0.25, 0, T + 0.5, 9);
+        ink(TONES.o[1]);
+        rect(-0.25, 0, T + 0.5, 4);
+    },
+    B: function(th, open, stage) {
+        twoTone(0.7, 0.7, T - 1.4, T - 1.4, TONES.B[0], TONES.B[1]);
+        stroke(96, 30, 30);
+        strokeWeight(1.5 + stage * 0.6);
+        line(T - 1, 5, 23, 12);
+        line(23, 12, 14, 18);
+        if (stage > 0) {
+            line(14, 18, 2, T - 4);
+            line(23, 12, 27, 25);
+        }
+        if (stage > 1) {
+            line(14, 18, 9, 3);
+            line(27, 25, 22, T - 1);
+        }
+        noStroke();
+    },
+    L: function() {
+        noStroke();
+        ink(TONES.o[0]);
+        rect(5, 6, T - 10, 5);
+        rect(5, 23.5, T - 10, 5);
+        ink(TONES.o[1]);
+        rect(3, -0.25, 5, T + 0.5);
+        rect(T - 8, -0.25, 5, T + 0.5);
+    },
+    "?": function() {
+        noStroke();
+        ink(shade(TONES.o[0], -0.3));
+        rect(T / 2 - 2.5, 20, 5, T - 20);
+        twoTone(0, 1, T, 22, TONES.o[0], TONES.o[1]);
+        // read this if you have really good eyes
+        textFont(FONT_BOLD);
+        textAlign(LEFT, TOP);
+        textSize(2);
+        fill(60, 30, 14);
+        text(CATS, 4, 4, T - 7, 18);
+    },
+    // Red and blue blocks. 3 and 4 are what they look like when they are off.
+    "1": function() {
+        twoTone(-0.25, -0.25, T + 0.5, T + 0.5, TONES[1][0], TONES[1][1]);
+    },
+    "2": function() {
+        twoTone(-0.25, -0.25, T + 0.5, T + 0.5, TONES[2][0], TONES[2][1]);
+    },
+    "3": function() {
+        paintGhost(TONES[1][1]);
+    },
+    "4": function() {
+        paintGhost(TONES[2][1]);
+    },
+    "!": function() {
+        paintSwitch(0, 0, 0);
+    },
+    D: function() {
+        twoTone(-0.25, -0.25, T + 0.5, T + 0.5, TONES.D[0], TONES.D[1]);
+        fill(0, 70, 74);
+        ellipse(17.5, 17.5, 23, 23);
+        cutCircle(17.5, 17.5, 16, TONES.$[0]);
+    },
+    t: function() {
+        paintWarp(0, 0, 0);
+    },
+    "^": function(th, open) {
+        paintSolid(open, [52, 54, 74], [150, 154, 180]);
+        paintFan(0, 0, 0);
+    },
+    a: function() {
+        var i, k;
+        noStroke();
+        fill(150, 154, 176);
+        for (i = 0; i < 9; i++) {
+            k = i * 40 * Math.PI / 180;
+            triangle(17.5 + 17 * Math.cos(k), 17.5 + 17 * Math.sin(k),
+                17.5 + 12 * Math.cos(k + 0.7), 17.5 + 12 * Math.sin(k + 0.7),
+                17.5 + 12 * Math.cos(k - 0.35), 17.5 + 12 * Math.sin(k - 0.35));
+        }
+        cutCircle(17.5, 17.5, 25, [186, 190, 210]);
+        fill(214, 44, 54);
+        ellipse(17.5, 17.5, 9, 9);
+    },
+    O: function() {
+        paintRing(0, 0, 0);
+    },
+    X: function() {
+        noStroke();
+        ink(shade(TONES.X[0], -0.3));
+        rect(0, 0, T, T, 1.5);
+        twoTone(4, 4, T - 8, T - 8, TONES.X[0], TONES.X[1]);
+    },
+    x: function() {
+        twoTone(0, 0, T, T, TONES.x[0], TONES.x[1]);
+        fill(255);
+        triangle(T / 2, 9, T - 9, 19, 9, 19);
+        triangle(T / 2, 17, T - 9, 27, 9, 27);
+        ink(mix(TONES.x[0], TONES.x[1], 0.5));
+        triangle(T / 2, 23, T - 13, 27.5, 13, 27.5);
+    },
+    "(": function(th, open, bare) {
+        paint.belt(-1, open, bare);
+    },
+    ")": function(th, open, bare) {
+        paint.belt(1, open, bare);
+    },
+    // In a level the arrows are left out, and added by drawBelts
+    belt: function(dir, open, bare) {
+        paintSolid(open, [52, 54, 74], [150, 154, 180]);
+        if (!bare) {
+            fill(255, 214, 60);
+            paintArrow(9.5, 19.5, 4.5, dir);
+            paintArrow(25.5, 19.5, 4.5, dir);
+        }
+    },
+    K: function() {
+        twoTone(-0.25, -0.25, T + 0.5, T + 0.5, TONES.K[0], TONES.K[1]);
+        fill(70, 40, 10);
+        ellipse(17.5, 14, 10, 10);
+        triangle(17.5, 11, 23, 26, 12, 26);
+    },
+    k: function() {
+        noStroke();
+        ink(TONES.$[0]);
+        rect(15, 15, 17, 5);
+        rect(27, 19, 5, 6);
+        rect(20, 19, 4, 4);
+        // a ring
+        noFill();
+        pen(TONES.$[0], 5);
+        ellipse(10, 17.5, 11, 11);
+        noStroke();
+    },
+    $: function() {
+        cutCircle(17.5, 17.5, 22, TONES.$[0]);
+    },
+    // The jump pad. Its 3 spinning lines are added by paintSpin
+    j: function(th, open, bare) {
+        cutCircle(17.5, 17.5, 24, [230, 40, 50]);
+        fill(255);
+        triangle(17.5, 10, 24.5, 18, 10.5, 18);
+        rect(15, 17, 5, 7);
+        if (!bare) {
+            paintSpin(0, 0, 0);
+        }
+    },
+    S: function() {
+        noStroke();
+        fill(255, 222, 60);
+        triangle(20, 3, 7, 20, 18, 20);
+        triangle(15, 32, 28, 15, 17, 15);
+    },
+    h: function() {
+        noStroke();
+        fill(50, 130, 250);
+        beginShape();
+        vertex(5, 5);
+        vertex(30, 5);
+        vertex(30, 18);
+        vertex(17.5, 32);
+        vertex(5, 18);
+        endShape(CLOSE);
+        fill(120, 185, 255);
+        beginShape();
+        vertex(5, 5);
+        vertex(17.5, 5);
+        vertex(17.5, 32);
+        vertex(5, 18);
+        endShape(CLOSE);
+    },
+    c: function() {
+        cutCircle(17.5, 17.5, 30, [66, 70, 92]);
+        paintCannonEye(0, 0, 0, 0);
+    },
+    E: function() {
+        paintEnemy(2.5, 5, 30, 30, -1);
+    },
+    P: function() {
+        paintPlatform(1, 10, 68, 20, -1, 0);
+    },
+    v: function() {
+        paintPlatform(1, 10, 68, 20, 0, -1);
+    },
+    C: function() {
+        paintFlag(0, 0, 0);
+    },
+    p: function() {
+        paintPortal(0, 0, 0, 255);
+    },
+    "@": function() {
+        paintHero(2.5, 2.5, 30, 30, 0, 0, heroColor());
+    },
+    "-": function() {
+        stroke(255, 80, 90);
+        strokeWeight(5);
+        line(10, 10, T - 10, T - 10);
+        line(T - 10, 10, 10, T - 10);
+        noStroke();
+    }
+};
+
+// Things that move are drawn as shapes, since there are only a few of them
+
+var paintCannonEye = function(x, y, lookX, lookY) {
+    noStroke();
+    fill(255);
+    ellipse(x + 17.5, y + 17.5, 14, 14);
+    fill(0);
+    ellipse(x + 17.5 + lookX * 3, y + 17.5 + lookY * 3, 7, 7);
+};
+// Closes and opens again every now and then: 0 is open, 1 is closed
+var blinkNow = function(every) {
+    var k = time % every;
+    return k < 12 ? Math.sin(k / 12 * Math.PI) : 0;
+};
+// A red square with a face. mouth goes from 0 (a smile) to 1 (wide open), and
+// blink from 0 (open eyes) to 1 (closed).
+var paintHero = function(x, y, w, h, vx, vy, col, blink, mouth) {
+    var a = w / 30, b = h / 30, r = 3.5 * a, ex = x + w / 2 + vx * a * 1.5, ey = y + h * 0.32 + vy * b / 2.5, i;
+    var lid = 1 - (blink || 0), m = mouth || 0, lip, wide;
+    noStroke();
+    ink(col);
+    rect(x, y, w, h, r);
+    ink(shade(col, -0.13));
+    // the cut
+    beginShape();
+    vertex(x + w, y + r);
+    vertex(x + w, y + h - r);
+    vertex(x + w - r * 0.3, y + h - r * 0.3);
+    vertex(x + w - r, y + h);
+    vertex(x + r, y + h);
+    endShape(CLOSE);
+    for (i = -1; i < 2; i += 2) {
+        if (lid < 0.2) {
+            fill(0);
+            rect(ex + (i * 7 - 4) * a, ey - 0.8 * b, 8 * a, 1.6 * b);
+        } else {
+            fill(255);
+            ellipse(ex + i * 7 * a, ey, 10 * a, 10 * b * lid);
+            fill(0);
+            ellipse(ex + (i * 7 + limit(vx * 0.7, -2.4, 2.4)) * a, ey + limit(vy * 0.4, -2.4, 2.4) * b * lid, 5 * a, 5 * b * lid);
+        }
+    }
+    // The mouth is 2 curves between the same corners. When they are on top of each
+    // other it's a smile, and the top one moves up to open it.
+    lip = y + h * (0.645 + 0.075 * m) + vy * b / 3;
+    wide = (5.3 - 1.5 * m) * a;
+    var low = lip + (5.6 - 0.4 * m) * b, top = lip + (5.6 - 10.6 * m) * b;
+    if (m > 0.02) {
+        fill(0);
+        beginShape();
+        vertex(ex - wide, lip);
+        bezierVertex(ex - wide * 0.8, top, ex + wide * 0.8, top, ex + wide, lip);
+        bezierVertex(ex + wide * 0.8, low, ex - wide * 0.8, low, ex - wide, lip);
+        endShape();
+    }
+    noFill();
+    stroke(0);
+    strokeWeight(2 * a);
+    bezier(ex - wide, lip, ex - wide * 0.8, top, ex + wide * 0.8, top, ex + wide, lip);
+    bezier(ex - wide, lip, ex - wide * 0.8, low, ex + wide * 0.8, low, ex + wide, lip);
+    noStroke();
+};
+// A green square that is not happy to see you
+var paintEnemy = function(x, y, w, h, vx) {
+    var a = w / 30, ex = x + w / 2 + vx * 3 * a, i;
+    noStroke();
+    ink(TONES.E[0]);
+    rect(x, y, w, h, 2 * a);
+    ink(shade(TONES.E[0], -0.15));
+    triangle(x + w, y + 2 * a, x + w, y + h - a, x + 2 * a, y + h);
+    for (i = -1; i < 2; i += 2) {
+        fill(255);
+        ellipse(ex + i * 7 * a, y + 11 * a, 10 * a, 10 * a);
+        fill(0);
+        ellipse(ex + (i * 7 + vx * 1.6) * a, y + 12 * a, 4.6 * a, 4.6 * a);
+        // angry eyelids
+        ink(TONES.E[0]);
+        triangle(ex + i * 13 * a, y + 4 * a, ex + i * a, y + 4 * a, ex + i * a, y + 11 * a);
+    }
+    fill(0);
+    rect(ex - 9 * a, y + 21 * a, 18 * a, 2.6 * a);
+};
+var paintPlatform = function(x, y, w, h, vx, vy) {
+    var px = x + w / 2, py = y + h / 2 + 2;
+    noStroke();
+    fill(120, 126, 160);
+    rect(x, y, w, h, 3);
+    fill(220, 224, 244);
+    rect(x, y, w, 4, 2);
+    fill(255);
+    if (Math.abs(vx) > Math.abs(vy)) {
+        paintArrow(px + vx * 5, py, 4, vx > 0 ? 1 : -1);
+        paintArrow(px - vx * 5, py, 4, vx > 0 ? 1 : -1);
+    } else {
+        triangle(px, py + vy * 5, px - 8, py - vy * 4, px + 8, py - vy * 4);
+    }
+};
+var paintFlag = function(x, y, on) {
+    var a = Math.sin(time * 0.1) * 2;
+    var up = y + 14 - 12 * pop(on || 0), col = mix([236, 50, 60], [50, 210, 120], on || 0);
+    noStroke();
+    fill(230, 232, 244);
+    rect(x + 7, y, 3.4, T);
+    ink(col);
+    triangle(x + 10, up, x + 32 + a, up + 8 + a, x + 10, up + 17);
+    ink(shade(col, -0.18));
+    triangle(x + 10, up + 17, x + 32 + a, up + 8 + a, x + 10, up + 10);
+};
+// near: 0 when the player is next to it, 255 when they are far away
+var paintPortal = function(x, y, t, near) {
+    var px = x + T / 2, py = y + T / 2, i, k = 1 - near / 255;
+    var col = mix([255, 200, 60], [255, 255, 255], k * 0.7), d = T - 3 + k * 4;
+    noStroke();
+    ink(col, 50 + 50 * k);
+    ellipse(px, py, d + 10 + 2 * Math.sin(t * 0.07), d + 10 + 2 * Math.sin(t * 0.07));
+    fill(20, 14, 40);
+    ellipse(px, py, d, d);
+    noFill();
+    for (i = 0; i < 3; i++) {
+        pen(col, 3.4);
+        arc(px, py, d - i * 10, d - i * 10, t * (3 - i * 0.8) + i * 70, t * (3 - i * 0.8) + i * 70 + 200);
+    }
+    noStroke();
+};
+// An outline of a block that isn't there right now
+var paintGhost = function(col) {
+    noFill();
+    pen(col, 2, 150);
+    rect(2, 2, T - 4, T - 4);
+    line(T - 2, 2, 2, T - 2);
+    noStroke();
+};
+// k goes from 0 (red blocks are on) to 1 (blue blocks are on)
+var paintSwitch = function(x, y, k) {
+    noStroke();
+    fill(70, 74, 96);
+    rect(x + 4, y + T - 7, T - 8, 7);
+    pushMatrix();
+    translate(x + T / 2, y + T - 6);
+    rotate(-32 + 64 * k);
+    fill(220, 224, 236);
+    rect(-2.5, -19, 5, 19);
+    cutCircle(0, -20, 12, mix(TONES[1][0], TONES[2][0], limit(k, 0, 1)));
+    popMatrix();
+    ink([100, 104, 128]);
+    rect(x + 4, y + T - 7, T - 8, 3);
+};
+// Three squares spinning inside each other
+var paintWarp = function(x, y, age) {
+    var i, cols4 = [[0, 190, 200], [14, 34, 60], [110, 240, 235]];
+    noStroke();
+    for (i = 0; i < 3; i++) {
+        pushMatrix();
+        translate(x + T / 2, y + T / 2);
+        rotate(45 + age * (i % 2 ? -1.6 : 1.6));
+        ink(cols4[i]);
+        rect(-12 + i * 3.7, -12 + i * 3.7, 24 - i * 7.4, 24 - i * 7.4);
+        popMatrix();
+    }
+};
+var paintFan = function(x, y, age) {
+    var i, k;
+    noStroke();
+    fill(24, 26, 40);
+    rect(x + 4, y + 7, T - 8, 9);
+    for (i = 0; i < 2; i++) {
+        k = Math.cos(age * 0.35 + i * Math.PI / 2) * 13;
+        ink(i ? [150, 220, 255] : [90, 170, 235]);
+        quad(x + T / 2 - k, y + 9, x + T / 2 + k, y + 11, x + T / 2 + k, y + 14, x + T / 2 - k, y + 12);
+    }
+    fill(120, 126, 156);
+    triangle(x + 12, y + 28, x + 17.5, y + 21, x + 23, y + 28);
+};
+// used goes from 1 (just jumped off it) to 0 (ready)
+var paintRing = function(x, y, used) {
+    var d = 24 + used * 14;
+    noFill();
+    pen([255, 236, 130], 4 - used * 2.5, 255 - used * 170);
+    ellipse(x + T / 2, y + T / 2, d, d);
+    noStroke();
+    ink([255, 200, 50], 255 - used * 170);
+    triangle(x + 17.5, y + 10.5, x + 23.5, y + 20, x + 11.5, y + 20);
+};
+var paintSpin = function(x, y, angle) {
+    noFill();
+    pen([255, 90, 90], 2);
+    for (var i = 0; i < 3; i++) {
+        arc(x + 17.5, y + 17.5, 32, 32, angle + i * 120, angle + i * 120 + 60);
+    }
+    noStroke();
+};
+
+// The two hands that build everything
+var paintHandD = function(x, y, s, angle) {
+    pushMatrix();
+    translate(x, y);
+    rotate(angle);
+    scale(s);
+    translate(-115, -225);
+    fill(255, 252, 251);
+    noStroke();
+    beginShape();
+    vertex(77, 199);
+    bezierVertex(80, 185, 90, 179, 105, 180);
+    vertex(128, 193);
+    bezierVertex(144, 193, 176, 199, 184, 212);
+    bezierVertex(178, 223, 130, 213, 127, 215);
+    bezierVertex(142, 225, 155, 244, 154, 250);
+    bezierVertex(152, 262, 129, 242, 116, 232);
+    bezierVertex(129, 256, 124, 268, 124, 272);
+    bezierVertex(118, 281, 107, 259, 103, 238);
+    bezierVertex(99, 256, 96, 271, 90, 275);
+    bezierVertex(80, 267, 82, 243, 86, 224);
+    vertex(76, 198);
+    endShape();
+    noFill();
+    stroke(254, 0, 0);
+    strokeWeight(5.2);
+    beginShape();
+    vertex(91, 196);
+    vertex(108, 216);
+    bezierVertex(129, 200, 95, 186, 92, 195);
+    endShape();
+    popMatrix();
+    noStroke();
+};
+var paintHandK = function(x, y, s, angle) {
+    pushMatrix();
+    translate(x, y);
+    rotate(angle);
+    scale(s);
+    translate(-490, -290);
+    fill(255, 253, 252);
+    noStroke();
+    beginShape();
+    vertex(501, 238);
+    bezierVertex(533, 236, 540, 237, 554, 253);
+    vertex(516, 287);
+    bezierVertex(533, 313, 523, 337, 516, 341);
+    bezierVertex(502, 328, 503, 321, 499, 299);
+    bezierVertex(486, 321, 480, 332, 466, 337);
+    bezierVertex(459, 322, 469, 308, 481, 292);
+    bezierVertex(466, 303, 449, 323, 434, 322);
+    bezierVertex(431, 314, 448, 296, 457, 285);
+    bezierVertex(446, 296, 422, 296, 413, 291);
+    bezierVertex(412, 279, 451, 264, 476, 267);
+    vertex(501, 239);
+    endShape();
+    noFill();
+    stroke(33, 156, 130);
+    strokeWeight(5);
+    beginShape();
+    vertex(510, 242);
+    vertex(488, 269);
+    vertex(500, 257);
+    vertex(506, 276);
+    vertex(499, 254);
+    vertex(527, 253);
+    endShape();
+    popMatrix();
+    noStroke();
+};
+
+var paintKey = function(k) {
+    var part = k.split("|");
+    noStroke();
+    paint[part[0]](THEMES[part[1]] || THEMES.classic, Number(part[2] || 0), Number(part[3] || 0));
+    noStroke();
+};
+// Draws a sprite. If it doesn't exist yet it's queued up, and painted by hand this once.
+var stamp = function(k, x, y) {
+    var s = sprites[k];
+    if (s) {
+        image(s, x - SPRITE_PAD, y - SPRITE_PAD, T + SPRITE_PAD * 2, T + SPRITE_PAD * 2);
+        return;
+    }
+    if (s === undefined) {
+        sprites[k] = null;
+        spriteQueue.push(k);
+    }
+    pushMatrix();
+    translate(x, y);
+    paintKey(k);
+    popMatrix();
+};
+// Runs before anything is drawn: paints queued sprites on a sheet and cuts them out
+var bakeSprites = function() {
+    if (!spriteQueue.length) {
+        return;
+    }
+    var across = fl(width / CELL), down = fl(height / CELL), i, k;
+    var batch = spriteQueue.splice(0, across * down);
+    background(0, 0, 0, 0);
+    for (i = 0; i < batch.length; i++) {
+        pushMatrix();
+        translate((i % across) * CELL, fl(i / across) * CELL);
+        scale(2);
+        translate(SPRITE_PAD, SPRITE_PAD);
+        paintKey(batch[i]);
+        popMatrix();
+    }
+    var sheet = get(0, 0, across * CELL, down * CELL);
+    for (i = 0; i < batch.length; i++) {
+        k = batch[i];
+        sprites[k] = sheet.get((i % across) * CELL, fl(i / across) * CELL, CELL, CELL);
+    }
+};
+var bakeTheme = function(name) {
+    var i;
+    if (loadedTheme === name) {
+        return;
+    }
+    loadedTheme = name;
+    for (i = 0; i < 3; i++) {
+        background(0, 0, 0, 0);
+        pushMatrix();
+        scale(U);
+        if (i === 0) {
+            translate(OX, OY);
+            paintSky(name);
+        } else {
+            paintScenery(name, i - 1);
+        }
+        popMatrix();
+        // The scenery repeats every 600 units, so only one square of it is kept
+        themeImages[i] = i === 0 ? get(0, 0, width, height) : get(0, 0, Math.round(600 * U), Math.round(600 * U));
+    }
+};
+var bakePreview = function(name) {
+    background(0, 0, 0, 0);
+    pushMatrix();
+    scale(0.4);
+    paintSky(name);
+    paintScenery(name, 0);
+    paintScenery(name, 1);
+    popMatrix();
+    themePreviews[name] = get(0, 72, 240, 160);
+};
+
+
+// ============================= 3. BLOCKS ==============================
+
+/*  Every block and the letter it uses in MAP.
+    Want to make your own? Add it here, add a painter with the same letter to
+    "paint" above, and add what it does to "touchBlock" in section 6.          */
+var BLOCKS = {
+    r: {name: "Ground", tip: "Solid. Its color matches the background", solid: true, sides: true},
+    b: {name: "Dark gray", tip: "Solid", solid: true, sides: true},
+    g: {name: "Light gray", tip: "Solid", solid: true, sides: true},
+    i: {name: "Ice", tip: "Slippery", solid: true, sides: true},
+    z: {name: "Slime", tip: "Sticky. Jump off its sides", solid: true, sides: true},
+    B: {name: "Crumbly", tip: "Breaks if you stand on it too long", solid: true},
+    o: {name: "Plank", tip: "Jump up through it. Press down to drop"},
+    x: {name: "Trampoline", tip: "Launches you up"},
+    "(": {name: "Belt left", tip: "Carries you left", solid: true, sides: true},
+    ")": {name: "Belt right", tip: "Carries you right", solid: true, sides: true},
+    L: {name: "Ladder", tip: "Up and down to climb"},
+    P: {name: "Lift, side", tip: "Moves sideways until it hits a block"},
+    v: {name: "Lift, up", tip: "Moves up and down until it hits a block"},
+    t: {name: "Teleporter", tip: "Takes you to the next teleporter"},
+    "^": {name: "Fan", tip: "Blows you and crates up", solid: true, sides: true},
+    "!": {name: "Switch", tip: "Touch it to swap red and blue blocks"},
+    1: {name: "Red block", tip: "Solid until you touch a switch", solid: true},
+    2: {name: "Blue block", tip: "Not solid until you touch a switch", solid: true},
+    3: {name: "Red block", tip: "Off"},
+    4: {name: "Blue block", tip: "Off"},
+    D: {name: "Coin door", tip: "Opens when you have every coin", solid: true},
+    O: {name: "Jump ring", tip: "Press jump when you touch it in the air"},
+    X: {name: "Crate", tip: "Push it, stack it, drop it on enemies"},
+    l: {name: "Lava", tip: "Deadly", sides: true},
+    s: {name: "Spike", tip: "Deadly"},
+    E: {name: "Enemy", tip: "Stomp on it"},
+    c: {name: "Cannon", tip: "Shoots when you are near", solid: true},
+    a: {name: "Saw", tip: "Deadly. Slides sideways, and can't be stomped"},
+    w: {name: "Water", tip: "Swim by holding up", sides: true},
+    $: {name: "Coin", tip: "Collect them"},
+    k: {name: "Key", tip: "Opens one door"},
+    K: {name: "Door", tip: "Needs a key", solid: true, sides: true},
+    j: {name: "Super jump", tip: "Press space to use it"},
+    S: {name: "Speed", tip: "Hold shift to use it"},
+    h: {name: "Shield", tip: "Protects you for a while"},
+    C: {name: "Checkpoint", tip: "You respawn here"},
+    "@": {name: "Player", tip: "Where the level starts. One per level"},
+    p: {name: "Portal", tip: "Goes to the next level"},
+    "?": {name: "Sign", tip: "Shows a message. Click one again to edit it"},
+    "-": {name: "Eraser", tip: "Right click works too"}
+};
+var inventoryRows = [
+    ["Ground", ["r", "b", "g", "i", "z", "B", "o"]],
+    ["Motion", ["x", "(", ")", "L", "P", "v", "X"]],
+    ["Danger", ["l", "s", "a", "E", "c", "w"]],
+    ["Items", ["$", "k", "j", "S", "h", "O", "C"]],
+    ["Puzzle", ["K", "D", "!", "1", "2", "t", "^"]],
+    ["Level", ["@", "p", "?", "-"]]
+];
+var hotbar = ["r", "b", "g", "l", "s", "x", "p", "@", "-"];
+var selectedSlot = 0;
+
+// The starting points offered when you make a new level
+var templates = [
+    {name: "Blank", map: [
+        "r-@---pr",
+        "rrrrrrrr"
+    ]},
+    {name: "Playground", map: [
+        "r------------------------------b--------------r",
+        "r------------------------------b--------------r",
+        "r------------------------------b--------------r",
+        "r------------------------------b--------------r",
+        "r-------------------------$k---b--------------r",
+        "r--------------$-$------Loooo--b--------------r",
+        "r-------------------C---L------b--------------r",
+        "r-----------bbBBBBBbb---L------b--------------r",
+        "r-----------bb-----bb---L------K-----$--------r",
+        "r-@--$-X----bb-----bb---L---E--K-------------pr",
+        "rrrrrrrrrrrrrrlllllrrrrrrrrrrrrrrr-P-----r))rrr",
+        "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrlllllllrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    ]},
+    {name: "Tower", map: [
+        "rrrrrrrrrrrrrrrrrrr",
+        "r-----------------r",
+        "r-----------------r",
+        "r-----------------r",
+        "r----------------pr",
+        "r--rrrrrrrrrrrrrrrr",
+        "r-----------------r",
+        "r-----------------r",
+        "r-----------------r",
+        "r-----------------r",
+        "rxxrrrrrrrrrrrrr--r",
+        "r-----------------r",
+        "r-----------------r",
+        "r-----------------r",
+        "r-----------------r",
+        "r--rrrrrrrrrrrrrxxr",
+        "r-----------------r",
+        "r-----------------r",
+        "r-----------------r",
+        "r-----------------r",
+        "rxxrrrrrrrrrrrrr--r",
+        "r-----------------r",
+        "r-----------------r",
+        "r-@---------------r",
+        "r-----------------r",
+        "rrrrrrrrrrrrrrrrxxr"
+    ]},
+    {name: "Large box", map: [
+        "rrrrrrrrrrrrrrrrrrrrrrrrrrr",
+        "r@------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r-------------------------r",
+        "r------------------------pr",
+        "rrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    ]},
+    {name: "Island", map: [
+        "--------b--------------",
+        "-----------------------",
+        "-----------------------",
+        "-------b---------------",
+        "-----------------------",
+        "-----------------------",
+        "--------b--------------",
+        "-----------------------",
+        "-------b---------------",
+        "-----------------------",
+        "--------b-l------------",
+        "-------bblll-----------",
+        "-------blllll----------",
+        "-------lllllll---------",
+        "------llrrrrrll--------",
+        "-------rrrrrrr---------",
+        "-------rrrlrrr------p--",
+        "--@-x--rrrlrrr---------",
+        "ggggggggggggggggggggggg",
+        "bggbgbbbbggbbgbbggbbbg-",
+        "-ggbbbbbbbbbbbbbgbbbbg-",
+        "-bgbbbbbbbbbbbbbbbbbr--",
+        "--rbbbbbbbbbbbbbbbbbr--",
+        "--r--bbbbbbbbbbbbbb-r--",
+        "-----bbbbbbbbbbbbbb-r--",
+        "------rbbbbbbbbbb------",
+        "------r-bbbbbbbbr------",
+        "------r--bbbbbb-r------",
+        "------r---bbbb--r------",
+        "------r---bbb----------",
+        "------r----r-----------",
+        "------r----r-----------",
+        "------r----r-----------",
+        "------r----------------",
+        "------r----------------"
+    ]},
+    {name: "Volcano", map: [
+        "--------gg----------------------------------------",
+        "--------gggg--g------g-ggggg----------------------",
+        "-----g-bbbbbbbbbbbbbbbbbbbbbb---------------------",
+        "--------bbb-bbbbg-bb-bb-bbb-----------------------",
+        "---g------bbb-bbbb-bbbgbb-------------------------",
+        "-----------bbbgbbbbg-bbbb-------------------------",
+        "-----g-----bbbbb-bbbbb-b--------------------------",
+        "--g---------bb-bbbb-bbbb--g-----------------------",
+        "---g---------bb-bbbb-bg---------------------------",
+        "----g--------bbbbgbbbbb---------------------------",
+        "------g-g----bbbb-b-b--------g--------------------",
+        "--------------bgbbgb------------------------------",
+        "----------g----bbbbb-----g------------------------",
+        "--g-----g------llll-----------g-------------------",
+        "-------------llllllll-----------------------------",
+        "------g-----ll-lll--lll---------------------------",
+        "-----------l----ll-----ll-------g-----------------",
+        "-----g-----l----ll------ll------------------------",
+        "----------------ll---------g----------------------",
+        "--gg--------l---ll-----l--------------------------",
+        "----------------ll--------------------------------",
+        "----gg---l------ll--------l-----------------------",
+        "--------l------rrrr-------------------------------",
+        "--gg----------rrrrrr-----l------------------------",
+        "------------lrrrrrrrr---l-------------------------",
+        "g------l-----rrrrrrrrr-----l----------------------",
+        "-gg---------rrrrrrrrrrr---------------------------",
+        "--g--------rrrrrrrrrrrrr--------------------------",
+        "---g-------rrrrrrrrrrrrrr-------------------------",
+        "----gg----rrrrrrrrrrrrrrrr------------------------",
+        "-----gg---rrrrrrrrrrrrrrrr------------------------",
+        "--------r--rrrrrrrrrrrrrrrr-----------------------",
+        "--------rr---rrrrrrrrrrrrrr-----------------------",
+        "-------rrrrr--rrrrrrrrrrrrrr----------------------",
+        "-------rrrrrr--rrrrrrrrrrrrrr---------------------",
+        "------rrrrrrrr@-rrrrrrrrrrrrrr----------------p---",
+        "-----rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    ]},
+    {name: "Gadgets", map: [
+        "r-------------------------------r------------r",
+        "r-------------------------------r------------r",
+        "r-------------------------------r------------r",
+        "r-------------------------------r------------r",
+        "r----$--------------------------r------------r",
+        "r-------------------------------r------------r",
+        "r-------bb----------------------r-----$------r",
+        "r-------bb-------O-----$--$-----r------------r",
+        "r-------bb----------b--------b--r----ooo-----r",
+        "r-@-----bb----------b---a----b-tr-t---------pr",
+        "rrrrr^rrrrrrrrllllllrrrrrrrrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrllllllrrrrrrrrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    ]},
+    {name: "Switches", map: [
+        "r---------------------------D------r",
+        "r---------------------------D------r",
+        "r---------------------------D------r",
+        "r---------------------------D------r",
+        "r-----------------------$---D------r",
+        "r---------------------------D------r",
+        "r----------------------11---D------r",
+        "r---------------------------D------r",
+        "r---------$---------11------D------r",
+        "r-@---!--------$-!----------D-----pr",
+        "rrrrrrrr22222rrrrrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrlllllrrrrrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    ]}
+];
+
+
+// ========================== 4. LEVEL LOADING ==========================
+
+var level = 0;
+var grid = [];              // the level as saved: grid[row][column] is a letter
+var live = [];              // the copy being played, where coins vanish and crates break
+var cols = 0, rows = 0;
+var skins = [];             // which sprite each square uses, worked out once
+
+var editingMode = false;
+var keys = [];
+var won = false, dead = false, deathTimer = 0;
+var fade = 0;               // black flash between levels
+
+var platforms = [], crates = [], enemies = [], saws = [], cannons = [], cannonballs = [];
+var fans = [], warps = [], colorBlocks = [], coinDoors = [];    // where these blocks are: {c, r}
+var switched = false;       // true when the blue blocks are on
+var switchLook = 0;         // the same, but it moves smoothly
+var switchBusy = false;     // some blocks are waiting for someone to move out of the way
+var growing = [];           // crumbly blocks that are coming back
+var testSpot = null;        // {c, r} when playing from the mouse
+var bodies = [];            // everything a platform can carry
+var crumbling = [];
+var shake = 0;              // how much the screen is shaking
+var leaving = null;         // {t, full, x, y} while the player is going into a portal
+var particles = [], popups = [];
+var coinsFound = 0, coinsTotal = 0, keysHeld = 0;
+var superJumpCount = 0, superJumpActive = false, speedPowerUpCount = 0, shieldCount = 0;
+var checkpoint = null;      // {c, r, saved, coins, keys, jumps, speed, shield, switched, glow}
+var playTime = 0, deaths = 0;
+
+var cam = {x: 0, y: 0, tx: 0, ty: 0, zoom: 1.5, lead: 0};
+var editZoom = 1;
+
+var p = {
+    x: 0, y: 0, w: 30, h: 30,
+    xSpeed: 0, yVel: 0,
+    jump: false,            // can jump right now
+    jumpLock: false,        // jump must be let go of first
+    ride: null,             // the platform being stood on
+    drift: 0,               // speed kept after jumping off a platform or belt
+    climbing: false, onIce: false, onSlime: false, onTrampoline: false, inWater: false,
+    early: 0,               // steps left where a jump that was pressed too early still counts
+    late: 0,                // steps left where you can still jump after walking off a ledge
+    lateSlime: false, held: false,
+    inWind: false, onSwitch: 0, onWarp: 0, ring: 0,
+    lastSquash: 0,
+    squash: 0, bounce: 0,   // how squished they are, and how fast that is changing
+    age: 0,                 // time since they spawned
+    eyeX: 0, eyeY: 0, lean: 0,
+    mouth: 0, lastMouth: 0, mouthSpeed: 0
+};
+
+var tileAt = function(c, r) {
+    var row = live[r];
+    return (row && row[c]) || "-";
+};
+var isSolid = function(t) {
+    return BLOCKS[t] !== undefined && BLOCKS[t].solid === true;
+};
+var clearSkins = function() {
+    skins = [];
+    for (var r = 0; r < rows; r++) {
+        skins[r] = [];
+    }
+};
+var themeName = function() {
+    var name = levelBackgrounds[level] || defaultBackground;
+    return THEMES[name] ? name : "classic";
+};
+// Same-looking neighbours join up, so only sides facing something else get an edge
+var LONERS = {K: true, D: true, B: true, c: true, 1: true, 2: true};      // never join other blocks
+var joins = function(t, c, r) {
+    var n = tileAt(c, r);
+    return n === t || (t === "r" && (n === "l" || n === "w")) || (t !== "K" && isSolid(n) && !LONERS[n]);
+};
+var skinFor = function(t, c, r) {
+    var open = 0;
+    if (BLOCKS[t].sides) {
+        open = (joins(t, c, r - 1) ? 0 : 1) + (joins(t, c + 1, r) ? 0 : 2) +
+            (joins(t, c, r + 1) ? 0 : 4) + (joins(t, c - 1, r) ? 0 : 8);
+    }
+    return t + "|" + (t === "r" ? themeName() : t === "@" ? playerColor : "") + "|" + open + "|" + (t === "(" || t === ")" ? 1 : "");
+};
+var setLive = function(c, r, t) {
+    live[r][c] = t;
+    for (var i = r - 1; i <= r + 1; i++) {
+        for (var j = c - 1; j <= c + 1; j++) {
+            if (skins[i]) {
+                skins[i][j] = undefined;
+            }
+        }
+    }
+};
+var copyGrid = function(from) {
+    var out = [];
+    for (var r = 0; r < from.length; r++) {
+        out[r] = from[r].slice();
+    }
+    return out;
+};
+var signTextAt = function(c, r) {
+    for (var i = 0; i < signData.length; i++) {
+        var s = signData[i];
+        if (s.level === level && Math.round(s.sx / T) === c && Math.round(s.sy / T) === r) {
+            return s;
+        }
+    }
+    return null;
+};
+
+// Makes room so that (c, r) is inside the level, moving everything along if needed
+var growTo = function(c, r) {
+    var left = Math.max(0, -c), top = Math.max(0, -r), i, j;
+    if (left || top) {
+        for (i = 0; i < signData.length; i++) {
+            if (signData[i].level === level) {
+                signData[i].sx += left * T;
+                signData[i].sy += top * T;
+            }
+        }
+        cam.x += left * T;
+        cam.tx += left * T;
+        cam.y += top * T;
+        cam.ty += top * T;
+        grownLeft += left;
+        grownTop += top;
+    }
+    var newCols = Math.max(cols + left, c + left + 1), newRows = Math.max(rows + top, r + top + 1);
+    if (newCols !== cols || newRows !== rows) {
+        var bigger = [];
+        for (i = 0; i < newRows; i++) {
+            bigger[i] = [];
+            for (j = 0; j < newCols; j++) {
+                bigger[i][j] = (grid[i - top] && grid[i - top][j - left]) || "-";
+            }
+        }
+        grid = bigger;
+        rows = newRows;
+        cols = newCols;
+        live = grid;
+        clearSkins();
+    }
+    return {left: left, top: top};
+};
+var readLevel = function(n) {
+    var map = MAP[n] || ["@"], r, c, t, grew = false;
+    level = n;
+    grid = [];
+    rows = map.length;
+    cols = 0;
+    for (r = 0; r < rows; r++) {
+        cols = Math.max(cols, map[r].length);
+    }
+    for (r = 0; r < rows; r++) {
+        grid[r] = [];
+        for (c = 0; c < cols; c++) {
+            t = map[r].charAt(c);
+            grid[r][c] = BLOCKS[t] && t !== "?" && t !== "3" && t !== "4" ? t : "-";
+        }
+    }
+    live = grid;
+    for (var i = 0; i < signData.length; i++) {
+        if (signData[i].level === n) {
+            c = Math.round(signData[i].sx / T);
+            r = Math.round(signData[i].sy / T);
+            var moved = growTo(c, r);
+            grid[r + moved.top][c + moved.left] = "?";
+            grew = grew || moved.left > 0 || moved.top > 0;
+        }
+    }
+    clearSkins();
+    if (grew) {
+        saveLevel();        // the signs moved, so the map has to move with them
+    }
+};
+var saveLevel = function() {
+    var out = [];
+    for (var r = 0; r < rows; r++) {
+        out[r] = grid[r].join("").split("?").join("-");
+    }
+    MAP[level] = out;
+};
+var placePlayer = function(c, r) {
+    p.x = c * T + (T - p.w) / 2;
+    p.y = r * T + (T - p.h);
+    p.squash = p.lastSquash = p.bounce = p.lean = 0;
+    p.early = p.late = p.onSwitch = p.onWarp = p.ring = 0;
+    p.inWind = false;
+    p.lastX = p.x;
+    p.lastY = p.y;
+    p.xSpeed = p.yVel = p.drift = 0;
+    p.jump = p.climbing = p.onIce = p.onSlime = p.onTrampoline = p.inWater = false;
+    p.jumpLock = true;
+    p.ride = null;
+    p.rideX = null;
+};
+
+// Puts everything back where it starts. A checkpoint brings back what you had then.
+var startLevel = function() {
+    var r, c, t, spawnC = 0, spawnR = 0;
+    platforms = [];
+    crates = [];
+    enemies = [];
+    saws = [];
+    cannons = [];
+    fans = [];
+    warps = [];
+    colorBlocks = [];
+    coinDoors = [];
+    cannonballs = [];
+    crumbling = [];
+    growing = [];
+    switched = checkpoint !== null && checkpoint.switched;
+    switchLook = switched ? 1 : 0;
+    switchBusy = false;
+    leaving = null;
+    p.age = 0;
+    coinsTotal = 0;
+    // Power-ups from before the checkpoint are gone from the level, so give them back
+    superJumpCount = checkpoint ? checkpoint.jumps : 0;
+    speedPowerUpCount = checkpoint ? checkpoint.speed : 0;
+    shieldCount = checkpoint ? checkpoint.shield : 0;
+    superJumpActive = false;
+    dead = false;
+    deathTimer = 0;
+    live = editingMode ? grid : copyGrid(checkpoint ? checkpoint.saved : grid);
+    clearSkins();
+    for (r = 0; r < rows; r++) {
+        for (c = 0; c < cols; c++) {
+            t = grid[r][c];
+            if (t === "@") {
+                spawnC = c;
+                spawnR = r;
+            } else if (t === "$") {
+                coinsTotal++;
+            } else if (t === "c") {
+                cannons.push({c: c, r: r, timer: 0, angle: 180});
+            } else if (t === "^") {
+                fans.push({c: c, r: r});
+            } else if (t === "t") {
+                warps.push({c: c, r: r});
+            }
+            if (editingMode) {
+                continue;
+            }
+            if (t === "P" || t === "v") {
+                platforms.push({x: c * T + 1, y: r * T + 10, w: T * 2 - 2, h: 20,
+                    vx: t === "P" ? -1 : 0, vy: t === "v" ? -1 : 0});
+            } else if (t === "X") {
+                crates.push({x: c * T + 1, y: r * T, w: T - 2, h: T, yVel: 0, crate: true});
+            } else if (t === "E") {
+                enemies.push({x: c * T + 2.5, y: r * T + 2.5, w: 30, h: 30, xSpeed: -1, pusher: true});
+            } else if (t === "a") {
+                saws.push({x: c * T + 2.5, y: r * T + 2.5, w: 30, h: 30, xSpeed: -1.8});
+            } else if (t === "1" || t === "2") {
+                colorBlocks.push({c: c, r: r, t: t});
+                live[r][c] = (t === "1") === switched ? (t === "1" ? "3" : "4") : t;
+            } else if (t === "D" && live[r][c] === "D") {
+                coinDoors.push({c: c, r: r});
+            }
+            if (t === "P" || t === "v" || t === "X" || t === "E" || t === "a" || t === "@") {
+                live[r][c] = "-";
+            }
+        }
+    }
+    bodies = [p].concat(crates);
+    coinsFound = checkpoint ? checkpoint.coins : 0;
+    keysHeld = checkpoint ? checkpoint.keys : 0;
+    c = checkpoint || (editingMode ? null : testSpot) || {c: spawnC, r: spawnR};
+    placePlayer(c.c, c.r);
+};
+var centerCamera = function() {
+    cam.x = cam.tx = p.x + p.w / 2;
+    cam.y = cam.ty = p.y;
+};
+var goToLevel = function(n) {
+    checkpoint = testSpot = null;
+    particles = [];
+    popups = [];
+    readLevel(n);
+    startLevel();
+    centerCamera();
+    fade = 255;
+    levelAge = 0;
+    flyers = [];
+    bumps = [];
+};
+
+
+// ============================= 5. PHYSICS =============================
+
+/*  Everything moves sideways first, then up or down, and stops at whatever is
+    in the way. Only the squares right next to something are ever checked, so
+    a huge level runs just as fast as a small one.                              */
+
+var RUN_SPEED = 2.4, ICE_SPEED = 4.2;
+
+// Other people playing along (the website fills this in; on Khan Academy it stays empty).
+// Each one: {x, y, w, h, vx, vy, name, color, mouth}. You can stand on their heads.
+var others = [];
+var online = null;          // set by the website: {frame: function, visiting: false}
+var visiting = function() {
+    return online !== null && online.visiting === true;
+};
+// Where their head is, if b is landing on it
+var headUnder = function(b, ny, feet) {
+    var i, o, best = null;
+    for (i = 0; i < others.length; i++) {
+        o = others[i];
+        if (b.x < o.x + o.w - 2 && b.x + b.w > o.x + 2 && ny + b.h >= o.y && feet <= o.y + 8 + Math.max(0, -o.vy) &&
+                !b.dropping && (!best || o.y < best.y)) {
+            best = o;
+        }
+    }
+    return best;
+};
+
+var overlaps = function(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+};
+var tilesFree = function(b, x, y) {
+    var c1 = fl((x + b.w - 0.01) / T), r1 = fl((y + b.h - 0.01) / T);
+    for (var r = fl((y + 0.01) / T); r <= r1; r++) {
+        for (var c = fl((x + 0.01) / T); c <= c1; c++) {
+            if (isSolid(tileAt(c, r))) {
+                return false;
+            }
+        }
+    }
+    return true;
+};
+// Is there room for platform m to push b to (x, y)?
+var roomFor = function(b, x, y, m) {
+    var spot = {x: x, y: y, w: b.w, h: b.h};
+    if (!tilesFree(b, x, y)) {
+        return false;
+    }
+    for (var i = 0; i < bodies.length; i++) {
+        if (bodies[i] !== b && overlaps(spot, bodies[i])) {
+            return false;
+        }
+    }
+    for (i = 0; i < platforms.length; i++) {
+        if (platforms[i] !== m && overlaps(spot, platforms[i])) {
+            return false;
+        }
+    }
+    return true;
+};
+var standsOn = function(a, b) {
+    return a.yVel >= 0 && Math.abs(a.y + a.h - b.y) < 0.6 && a.x < b.x + b.w && a.x + a.w > b.x;
+};
+
+// Moves b sideways and returns how far it got. b.hitX is the letter of what stopped it.
+var moveX = function(b, dx, gentle) {
+    var from = b.x, nx = b.x + dx, dir = dx > 0 ? 1 : -1, i, o, r, t, edge;
+    b.hitX = "";
+    if (dx === 0) {
+        return 0;
+    }
+    var c = dir > 0 ? fl((nx + b.w - 0.01) / T) : fl(nx / T);
+    var r1 = fl((b.y + b.h - 0.01) / T);
+    for (r = fl((b.y + 0.01) / T); r <= r1; r++) {
+        t = tileAt(c, r);
+        if (isSolid(t)) {
+            edge = dir > 0 ? c * T - b.w : (c + 1) * T;
+            if ((edge - from) * dir >= -0.01) {
+                nx = edge;
+                b.hitX = t;
+                b.hitC = c;
+                b.hitR = r;
+            }
+        }
+    }
+    // A crate drops into a one-block gap, even if a whole step would have skipped it
+    if (b.crate && b.grounded) {
+        c = fl((nx + b.w / 2) / T);
+        r = fl((b.y + b.h + 1) / T);
+        edge = c * T + 1;
+        if (!b.standing && !isSolid(tileAt(c, r)) && tileAt(c, r) !== "o" && (edge - from) * dir >= 0 && (nx - edge) * dir >= 0) {
+            nx = edge;
+            b.hitX = "gap";
+        }
+    }
+    for (i = 0; i < platforms.length; i++) {
+        o = platforms[i];
+        if (nx < o.x + o.w && nx + b.w > o.x && b.y < o.y + o.h - 0.01 && b.y + b.h > o.y + 0.01) {
+            edge = dir > 0 ? o.x - b.w : o.x + o.w;
+            if ((edge - from) * dir >= -2.5) {
+                nx = edge;
+                b.hitX = "lift";
+            }
+        }
+    }
+    for (i = 0; i < bodies.length; i++) {
+        o = bodies[i];
+        if (o === b || !(nx < o.x + o.w && nx + b.w > o.x && b.y < o.y + o.h - 0.01 && b.y + b.h > o.y + 0.6)) {
+            continue;
+        }
+        edge = dir > 0 ? o.x - b.w : o.x + o.w;
+        if ((edge - from) * dir < -2.5 || (o === p && b.pusher)) {
+            continue;       // already overlapping, or an enemy reaching the player
+        }
+        // The player and enemies push crates, and a crate nudges the player
+        if (!gentle && (o === p || b === p || b.pusher)) {
+            moveX(o, nx - edge, o === p);
+            edge = dir > 0 ? o.x - b.w : o.x + o.w;
+            b.pushing = true;
+        }
+        if ((nx - edge) * dir > 0.001) {
+            nx = edge;
+            b.hitX = "crate";
+        }
+    }
+    b.x = nx;
+    return nx - from;
+};
+
+// Moves b up or down. Returns 1 if it landed, -1 if it bumped its head, or 0.
+var moveY = function(b, dy) {
+    var ny = b.y + dy, hit = 0, i, o, c, r, t, top;
+    var c0 = fl((b.x + 0.01) / T), c1 = fl((b.x + b.w - 0.01) / T), feet = b.y + b.h;
+    b.floorA = b.floorB = "";
+    b.standing = null;
+    if (dy >= 0) {
+        r = fl((ny + b.h - 0.01) / T);
+        top = r * T;
+        for (c = c0; c <= c1; c++) {
+            t = tileAt(c, r);
+            var thin = t === "o" || (t === "L" && tileAt(c, r - 1) !== "L");
+            if ((isSolid(t) || (thin && !b.dropping)) && feet <= top + 0.5) {
+                ny = Math.min(ny, top - b.h);
+                hit = 1;
+                b.floorR = r;
+                b.floorC = c0;
+                if (c === c0) {
+                    b.floorA = t;
+                } else {
+                    b.floorB = t;
+                }
+            }
+        }
+    } else {
+        r = fl(ny / T);
+        for (c = c0; c <= c1; c++) {
+            if (isSolid(tileAt(c, r)) && b.y >= (r + 1) * T - 0.5) {
+                ny = (r + 1) * T;
+                hit = -1;
+                b.hitC = c;
+                b.hitR = r;
+                b.hitTop = tileAt(c, r);
+            }
+        }
+    }
+    var others = platforms.length + bodies.length;
+    for (i = 0; i < others; i++) {
+        o = i < platforms.length ? platforms[i] : bodies[i - platforms.length];
+        if (o === b || !(b.x < o.x + o.w - 0.01 && b.x + b.w > o.x + 0.01 && ny < o.y + o.h && ny + b.h > o.y)) {
+            continue;
+        }
+        if (dy >= 0 && feet <= o.y + 1) {
+            ny = o.y - b.h;
+            hit = 1;
+            b.standing = o;
+        } else if (dy < 0 && b.y >= o.y + o.h - 1) {
+            if (o.crate && b === p) {       // jumping lifts a crate on your head
+                moveY(o, ny - (o.y + o.h));
+                o.yVel = Math.min(o.yVel, 0);
+            }
+            if (ny < o.y + o.h) {
+                ny = o.y + o.h;
+                hit = -1;
+                b.hitTop = "";
+            }
+        }
+    }
+    if (dy >= 0 && b === p) {
+        o = headUnder(b, ny, feet);
+        if (o && tilesFree(b, b.x, o.y - b.h)) {
+            ny = o.y - b.h;
+            hit = 1;
+            b.standing = o;
+        }
+    }
+    b.y = ny;
+    return hit;
+};
+
+// Can platform m lift b, and everything stacked on b, by dy?
+var canRise = function(b, dy, m) {
+    var i, spot = {x: b.x, y: b.y + dy, w: b.w, h: b.h};
+    if (!tilesFree(b, b.x, b.y + dy)) {
+        return false;
+    }
+    for (i = 0; i < platforms.length; i++) {
+        if (platforms[i] !== m && overlaps(spot, platforms[i])) {
+            return false;
+        }
+    }
+    for (i = 0; i < bodies.length; i++) {
+        if (bodies[i] !== b && standsOn(bodies[i], b) && !canRise(bodies[i], dy, m)) {
+            return false;
+        }
+    }
+    return true;
+};
+// Moves b, and everything stacked on it, along with a platform
+var carry = function(b, dx, dy) {
+    var above = [], i;
+    for (i = 0; i < bodies.length; i++) {
+        if (bodies[i] !== b && standsOn(bodies[i], b)) {
+            above.push(bodies[i]);
+        }
+    }
+    if (dy && tilesFree(b, b.x, b.y + dy)) {
+        b.y += dy;
+    }
+    if (dx) {
+        dx = moveX(b, dx, true);
+    }
+    for (i = 0; i < above.length; i++) {
+        carry(above[i], dx, dy);
+    }
+};
+
+/*  Moving platforms
+    A platform looks before it moves. It turns around at walls, at the edge of
+    the level, and when moving would squash someone. Then it takes everyone
+    standing on it along, and pushes anyone in front of it.                     */
+var platformCanMove = function(m, nx, ny) {
+    if (nx < 0 || ny < 0 || nx + m.w > cols * T || ny + m.h > rows * T || !tilesFree(m, nx, ny)) {
+        return false;
+    }
+    var spot = {x: nx, y: ny, w: m.w, h: m.h}, i, b;
+    for (i = 0; i < platforms.length; i++) {
+        if (platforms[i] !== m && overlaps(spot, platforms[i])) {
+            return false;
+        }
+    }
+    for (i = 0; i < bodies.length; i++) {
+        b = bodies[i];
+        if (standsOn(b, m)) {
+            if (m.vy < 0 && !canRise(b, m.vy, m)) {
+                return false;
+            }
+        } else if (overlaps(spot, b)) {
+            if (m.vx && !roomFor(b, m.vx > 0 ? nx + m.w : nx - b.w, b.y, m)) {
+                return false;
+            }
+            if (m.vy && !roomFor(b, b.x, m.vy > 0 ? ny + m.h : ny - b.h, m)) {
+                return false;
+            }
+        }
+    }
+    return true;
+};
+var stepPlatforms = function() {
+    var i, j, m, b, nx, ny, riders;
+    for (i = 0; i < platforms.length; i++) {
+        m = platforms[i];
+        nx = m.x + m.vx;
+        ny = m.y + m.vy;
+        if (!platformCanMove(m, nx, ny)) {
+            m.vx *= -1;
+            m.vy *= -1;
+            continue;
+        }
+        riders = [];
+        for (j = 0; j < bodies.length; j++) {
+            if (standsOn(bodies[j], m)) {
+                riders.push(bodies[j]);
+            }
+        }
+        m.x = nx;
+        m.y = ny;
+        for (j = 0; j < riders.length; j++) {
+            carry(riders[j], m.vx, m.vy);
+        }
+        for (j = 0; j < bodies.length; j++) {
+            b = bodies[j];
+            if (riders.indexOf(b) < 0 && overlaps(b, m)) {
+                if (m.vx) {
+                    b.x = m.vx > 0 ? m.x + m.w : m.x - b.w;
+                } else if (m.vy > 0) {
+                    b.y = m.y + m.h;
+                    b.yVel = Math.max(b.yVel, m.vy);
+                } else {
+                    b.y = m.y - b.h;
+                    b.yVel = 0;
+                }
+            }
+        }
+    }
+};
+var stepCrates = function() {
+    var i, j, o, e, hit, t;
+    for (i = crates.length - 1; i >= 0; i--) {
+        o = crates[i];
+        if (o.yVel < 6) {
+            o.yVel += 0.2;
+        }
+        if (inWind(o) && o.yVel > -2.6) {
+            o.yVel = Math.max(o.yVel - 0.42, -2.6);
+        }
+        // Crates float up to the surface of water
+        t = tileAt(fl((o.x + o.w / 2) / T), fl((o.y + o.h * 0.6) / T));
+        if (t === "w") {
+            o.yVel = Math.max(o.yVel * 0.8 - 0.35, -1.2);
+        }
+        hit = moveY(o, o.yVel);
+        o.grounded = hit === 1;
+        if (hit) {
+            if (hit === 1 && o.yVel > 3) {
+                dust(o.x + o.w / 2, o.y + o.h, 6);
+                o.squash = Math.min(5, o.yVel);
+            }
+            o.yVel = 0;
+        }
+        if (beltUnder(o)) {
+            moveX(o, beltUnder(o) * BELT_SPEED, true);
+        }
+        for (j = enemies.length - 1; j >= 0; j--) {
+            e = enemies[j];
+            if (o.yVel > 0.6 && overlaps(o, e) && o.y + o.h < e.y + e.h * 0.7) {
+                popEnemy(j);
+                o.yVel = -3;
+            }
+        }
+        if (o.y > rows * T + 300) {
+            crates.splice(i, 1);
+            bodies.splice(bodies.indexOf(o), 1);
+        }
+    }
+};
+// Enemies patrol back and forth.
+var stepEnemies = function() {
+    var i, e, want;
+    for (i = 0; i < enemies.length; i++) {
+        e = enemies[i];
+        want = e.xSpeed;
+        if (Math.abs(moveX(e, want) - want) > 0.01 || e.x < 0 || e.x + e.w > cols * T) {
+            e.x = limit(e.x, 0, cols * T - e.w);
+            e.xSpeed *= -1;
+        }
+    }
+    // Saws slide through everything except blocks
+    for (i = 0; i < saws.length; i++) {
+        e = saws[i];
+        if (e.x + e.xSpeed < 0 || e.x + e.w + e.xSpeed > cols * T || !tilesFree(e, e.x + e.xSpeed, e.y)) {
+            e.xSpeed *= -1;
+        } else {
+            e.x += e.xSpeed;
+        }
+    }
+};
+// Is there a fan below this, with nothing in the way?
+var WIND = 7;               // how many blocks high fans blow
+var inWind = function(o) {
+    var c = fl((o.x + o.w / 2) / T), r = fl((o.y + o.h - 0.01) / T), i, t;
+    for (i = 0; i <= WIND && fans.length > 0; i++) {
+        t = tileAt(c, r + i);
+        if (t === "^") {
+            return true;
+        }
+        if (isSolid(t)) {
+            return false;
+        }
+    }
+    return false;
+};
+
+
+// ============================= 6. GAMEPLAY ============================
+
+var spray = function(x, y, count, speed, lift, life, colors) {
+    count = Math.ceil(count * settings.particles);
+    for (var i = 0; i < count && particles.length < 160; i++) {
+        particles.push({
+            x: x, y: y, vx: random(-speed, speed), vy: random(-speed, speed) - lift,
+            life: life, full: life, size: random(3, 6), col: colors[i % colors.length], g: 0.25
+        });
+    }
+};
+// Breaks a square into its 2 right triangles
+var split = function(x, y, size, tones, speed) {
+    for (var i = 1; i > -2 && settings.particles > 0 && particles.length < 160; i -= 2) {
+        particles.push({
+            x: x - i * size / 6, y: y - i * size / 6, vx: -i * speed + random(-0.6, 0.6), vy: -speed - random(0, 1.5),
+            life: 40, full: 40, size: size, col: tones[i > 0 ? 0 : 1], g: 0.3, half: i, turn: 0, spin: random(4, 11) * -i
+        });
+    }
+};
+var splitTile = function(c, r, t) {
+    split((c + 0.5) * T, (r + 0.5) * T, T, tonesOf(t), 1.6);
+};
+var puff = function(x, y, size) {
+    if (settings.particles > 0) {
+        particles.push({x: x, y: y, vx: 0, vy: 0, life: 25, full: 25, size: size, col: [200, 200, 200], g: 0, puff: true});
+    }
+};
+var dust = function(x, y, count) {
+    count = Math.ceil(count * settings.particles);
+    for (var i = 0; i < count && particles.length < 160; i++) {
+        particles.push({
+            x: x + random(-10, 10), y: y - 2, vx: random(-1.4, 1.4), vy: random(-0.8, 0),
+            life: 20, full: 20, size: random(4, 8), col: [255, 255, 255], g: 0, puff: true
+        });
+    }
+};
+var shakeScreen = function(amount) {
+    if (settings.shake) {
+        shake = Math.max(shake, amount);
+    }
+};
+var popup = function(x, y, s) {
+    popups.push({x: x, y: y, s: s, life: 50});
+};
+var popEnemy = function(i) {
+    var e = enemies[i];
+    spray(e.x + e.w / 2, e.y + e.h / 2, 18, 2.4, 1.5, 32, TONES.E);
+    split(e.x + e.w / 2, e.y + e.h / 2, 30, TONES.E, 2);
+    shakeScreen(3);
+    enemies.splice(i, 1);
+};
+var die = function() {
+    if (deathTimer > 0 || dead) {
+        return;
+    }
+    var col = heroColor();
+    split(p.x + p.w / 2, Math.min(p.y + p.h / 2, rows * T), 30, [col, shade(col, -0.25)], 2.4);
+    shakeScreen(8);
+    spray(p.x + p.w / 2, Math.min(p.y + p.h / 2, rows * T), 26, 3, 2.5, 40, [col, shade(col, -0.2), [0, 0, 0]]);
+    cannonballs = [];
+    deaths++;
+    deathTimer = 32;        // a short pause, so you can see what happened
+};
+var nextLevel = function() {
+    if (level + 1 >= MAP.length) {
+        won = true;
+        fade = 255;
+    } else {
+        goToLevel(level + 1);
+    }
+};
+// One key opens the whole door, however tall it is
+var openDoor = function(c, r) {
+    var todo = [[c, r]], at;
+    keysHeld--;
+    while (todo.length) {
+        at = todo.pop();
+        if (tileAt(at[0], at[1]) === "K") {
+            setLive(at[0], at[1], "-");
+            splitTile(at[0], at[1], "K");
+            todo.push([at[0] + 1, at[1]], [at[0] - 1, at[1]], [at[0], at[1] + 1], [at[0], at[1] - 1]);
+        }
+    }
+};
+// WingFeather's triangular collision detection
+var touchesSpike = function(a, x, y) {
+    var leftTri = a.y + a.h - y > T - 2 * (a.x + a.w - x);
+    var rightTri = a.y + a.h - y > -T + 2 * (a.x - x);
+    return leftTri && rightTri;
+};
+
+// Is anything that moves inside this square?
+var squareBusy = function(c, r) {
+    var spot = {x: c * T, y: r * T, w: T, h: T}, all = movers();
+    for (var i = 0; i < all.length; i++) {
+        if (all[i].w && overlaps(all[i], spot)) {
+            return true;
+        }
+    }
+    return false;
+};
+// Turns the red and blue blocks on and off. One with something inside waits for it to leave.
+var stepColorBlocks = function() {
+    var i, b, on, now;
+    if (!switchBusy) {
+        return;
+    }
+    switchBusy = false;
+    for (i = 0; i < colorBlocks.length; i++) {
+        b = colorBlocks[i];
+        on = (b.t === "1") !== switched;
+        now = tileAt(b.c, b.r) === b.t;
+        if (on && !now) {
+            if (squareBusy(b.c, b.r)) {
+                switchBusy = true;
+            } else {
+                setLive(b.c, b.r, b.t);
+                bump(b.c, b.r, 0);
+            }
+        } else if (!on && now) {
+            setLive(b.c, b.r, b.t === "1" ? "3" : "4");
+        }
+    }
+};
+var stepCoinDoors = function() {
+    if (coinDoors.length > 0 && coinsFound >= coinsTotal) {
+        for (var i = 0; i < coinDoors.length; i++) {
+            setLive(coinDoors[i].c, coinDoors[i].r, "-");
+            splitTile(coinDoors[i].c, coinDoors[i].r, "D");
+        }
+        coinDoors = [];
+        shakeScreen(4);
+    }
+};
+// Goes to the next teleporter that has room
+var teleport = function(c, r) {
+    var i, at = 0, to, x, y;
+    for (i = 0; i < warps.length; i++) {
+        if (warps[i].c === c && warps[i].r === r) {
+            at = i;
+        }
+    }
+    for (i = 1; i < warps.length; i++) {
+        to = warps[(at + i) % warps.length];
+        x = to.c * T + (T - p.w) / 2;
+        y = to.r * T + T - p.h;
+        if (roomFor(p, x, y, null)) {
+            spray(p.x + p.w / 2, p.y + p.h / 2, 10, 2.4, 0, 24, [[0, 190, 200], [110, 240, 235]]);
+            p.x = p.lastX = x;
+            p.y = p.lastY = y;
+            p.age = 4;              // pop into view
+            p.late = 0;
+            spray(x + p.w / 2, y + p.h / 2, 10, 2.4, 0, 24, [[0, 190, 200], [110, 240, 235]]);
+            return true;
+        }
+    }
+    return false;
+};
+
+// What happens when the player touches a block they can walk into
+var touchBlock = function(t, c, r) {
+    var x = c * T, y = r * T, midX = x + T / 2;
+    if (t === "l" || (t === "s" && touchesSpike(p, x, y))) {
+        if (shieldCount <= 0) {
+            die();
+        }
+    } else if (t === "x") {
+        if (p.yVel > -9) {
+            bump(c, r, 0.55);
+            p.squash = -9;
+        }
+        p.yVel = -10;
+        p.late = 0;
+        p.onTrampoline = true;
+        p.jump = false;
+    } else if (t === "w") {
+        p.inWater = true;
+    } else if (t === "O") {
+        p.ring = 5;
+        p.ringC = c;
+        p.ringR = r;
+    } else if (t === "!") {
+        if (p.onSwitch === 0) {
+            switched = !switched;
+            switchBusy = true;
+            shakeScreen(2);
+            spray(midX, y + 14, 8, 2, 1, 24, TONES[switched ? 2 : 1]);
+        }
+        p.onSwitch = 3;             // it only works again after letting go
+    } else if (t === "t") {
+        if (Math.abs(p.x + p.w / 2 - midX) < 14 && Math.abs(p.y + p.h / 2 - y - T / 2) < 18) {
+            if (p.onWarp === 0) {
+                p.warped = teleport(c, r);
+            }
+            p.onWarp = 3;
+        } else if (p.onWarp > 0) {
+            p.onWarp = 3;
+        }
+    } else if (t === "p") {
+        leaving = {t: 22, full: 22, x: x + (T - p.w) / 2, y: y + (T - p.h) / 2};
+    } else if (t === "C") {
+        if (!checkpoint || checkpoint.c !== c || checkpoint.r !== r) {
+            checkpoint = {c: c, r: r, coins: coinsFound, keys: keysHeld, glow: 0, saved: copyGrid(live),
+                jumps: superJumpCount, speed: speedPowerUpCount, shield: shieldCount, switched: switched};
+            // Broken blocks come back when you respawn
+            for (var i = 0; i < rows; i++) {
+                for (var j = 0; j < cols; j++) {
+                    if (grid[i][j] === "B") {
+                        checkpoint.saved[i][j] = "B";
+                    }
+                }
+            }
+            popup(midX, y - 24, "Checkpoint!");
+            spray(midX, y, 14, 2, 1.5, 30, [[0, 200, 0], [255, 255, 0], [255, 255, 255]]);
+        }
+    } else if (t === "$" || t === "k" || t === "j" || t === "S" || t === "h") {
+        if (t === "S" && speedPowerUpCount >= 100) {
+            return;
+        }
+        setLive(c, r, "-");
+        if (t === "$") {
+            coinsFound++;
+            spray(midX, y + T / 2, 6, 1.6, 0.8, 22, [[255, 220, 40], [255, 245, 150]]);
+            flyers.push({t: "$", x: midX, y: y + T / 2, age: 0});
+        } else if (t === "k") {
+            keysHeld++;
+            flyers.push({t: "k", x: midX, y: y + T / 2, age: 0});
+            popup(midX, y, "Key!");
+        } else if (t === "j") {
+            superJumpCount++;
+            popup(midX, y, "+1 super jump");
+        } else if (t === "S") {
+            popup(midX, y, "+" + Math.min(20, 100 - speedPowerUpCount) + " speed");
+            speedPowerUpCount = Math.min(100, speedPowerUpCount + 20);
+        } else {
+            shieldCount = 500;
+            popup(midX, y, "Shield!");
+        }
+    }
+};
+
+// Which way a belt carries something that is standing on it: -1, 0 or 1
+var BELT_SPEED = 1.1;
+var beltTime = 0;           // steps the belts have been moving for
+var beltUnder = function(o) {
+    var left = o.floorA === "(" || o.floorB === "(", right = o.floorA === ")" || o.floorB === ")";
+    return (right ? 1 : 0) - (left ? 1 : 0);
+};
+var stepPlayer = function() {
+    var up = keys[UP] || keys[87], down = keys[DOWN] || keys[83];
+    var left = keys[LEFT] || keys[65], right = keys[RIGHT] || keys[68];
+    var c, r, hit, midC, speed, wasFalling;
+
+    if (!up) {
+        p.jumpLock = false;
+    }
+    p.early = up && !p.held ? 7 : Math.max(0, p.early - 1);
+    p.held = up;
+    p.onSwitch = Math.max(0, p.onSwitch - 1);
+    p.onWarp = Math.max(0, p.onWarp - 1);
+    p.ring = Math.max(0, p.ring - 1);
+    p.inWind = inWind(p);
+    if (shieldCount > 0) {
+        shieldCount--;
+    }
+    // Squishes like a spring
+    p.lastSquash = p.squash;
+    p.bounce = (p.bounce - p.squash * 0.24) * 0.76;
+    p.squash += p.bounce;
+    p.age++;
+
+    // --- Ladders ---
+    midC = fl((p.x + p.w / 2) / T);
+    var onLadder = tileAt(midC, fl((p.y + p.h / 2) / T)) === "L" || tileAt(midC, fl((p.y + p.h - 0.5) / T)) === "L";
+    var ladderBelow = p.jump && tileAt(midC, fl((p.y + p.h + 2) / T)) === "L";
+    if ((onLadder && (up || (down && !p.jump))) || (ladderBelow && down)) {
+        p.climbing = true;
+        superJumpActive = p.onTrampoline = false;
+    } else if (p.climbing && !onLadder) {
+        p.climbing = false;
+        p.yVel = Math.max(p.yVel, 0);
+    }
+
+    // --- Jumping ---
+    if (p.climbing) {
+        p.yVel = up ? -2.25 : down ? 2.5 : 0;
+        p.jumpLock = true;
+        p.drift = p.late = p.early = 0;
+    } else {
+        if (p.jump) {
+            p.late = 6;
+            p.lateSlime = p.onSlime;
+        } else {
+            p.late = Math.max(0, p.late - 1);
+        }
+        if (p.ring > 0 && !p.jump && p.late === 0 && p.early > 0) {
+            // Jump again in the air
+            p.yVel = -5.2;
+            p.squash = -5;
+            p.early = 0;
+            superJumpActive = p.onTrampoline = false;
+            rings.push({c: p.ringC, r: p.ringR, age: 0});
+            puff(p.x + p.w / 2, p.y + p.h, 34);
+        } else if (!p.jumpLock && ((up && p.jump) || (p.early > 0 && p.late > 0))) {
+            p.yVel = p.lateSlime ? -2.5 : -5;
+            p.early = p.late = 0;
+            p.squash = -3;
+            if (p.ride && p.ride.vx) {
+                p.drift = p.ride.vx;        // keep the platform's speed when jumping off
+            }
+        }
+        // Hold jump to go higher
+        if (!superJumpActive && !p.onTrampoline && !p.inWind && p.yVel < 0) {
+            if (!up) {
+                p.yVel /= 1.15;
+            } else if (!p.onSlime) {
+                p.yVel *= 1.017;
+            }
+        }
+        if (p.yVel <= 5.8) {
+            p.yVel += 0.2;
+        }
+        if (p.inWind && p.yVel > -3.4) {
+            p.yVel = Math.max(p.yVel - 0.42, -3.4);
+        }
+    }
+    if (p.inWater && !p.climbing) {
+        if (p.yVel >= 1) {
+            p.yVel *= 0.82;
+        } else {
+            p.yVel += 0.1;
+        }
+        if (up) {
+            p.yVel = -1.5;
+        }
+        p.drift = 0;
+    }
+    if (keys[32] && superJumpCount > 0) {
+        keys[32] = false;           // one press, one jump
+        superJumpActive = true;
+        p.climbing = false;
+        p.late = 0;
+        p.yVel = -11;
+        p.squash = -7;
+        superJumpCount--;
+        puff(p.x + p.w / 2, p.y + p.h, 40);
+        popup(p.x + p.w / 2, p.y, "-1");
+        dust(p.x + p.w / 2, p.y + p.h, 12);
+    }
+
+    // --- Walking ---
+    // Faster than running means you got up speed on ice. You keep it in the air
+    // and lose it quickly once your feet are on anything else
+    var before = Math.abs(p.xSpeed);
+    var carrying = before > RUN_SPEED && !p.onIce && !p.onSlime && !p.climbing && !p.inWater;
+    speed = p.onIce ? 0.1 : carrying ? 0.15 : 0.5;
+    if (left) {
+        p.xSpeed -= speed;
+    } else if (right) {
+        p.xSpeed += speed;
+    } else {
+        p.xSpeed /= p.onIce ? 1.02 : carrying && !p.jump ? 1.004 : 1.1;
+    }
+    speed = p.onIce ? ICE_SPEED : p.pushing ? 1.4 : p.climbing ? 1.2 :
+        carrying ? Math.max(RUN_SPEED, before - (p.jump ? 0.25 : 0)) : RUN_SPEED;
+    p.xSpeed = limit(p.xSpeed, -speed, speed);
+    if (p.onSlime) {
+        p.xSpeed *= 0.6;
+    }
+    speed = p.xSpeed;
+    if (keys[SHIFT] && speedPowerUpCount > 0 && Math.abs(speed) > 0.3) {
+        speed *= 2;
+        speedPowerUpCount--;
+        particles.push({x: p.x + p.w / 2, y: p.y + p.h / 2, vx: 0, vy: 0, life: 12, full: 24, size: 26, g: 0,
+            col: heroColor(), box: true});
+    }
+
+    // --- Move sideways ---
+    p.pushing = false;
+    p.dropping = down;
+    // Riding on someone's head takes you where they go
+    if (p.ride && p.ride.head && others.indexOf(p.ride) !== -1) {
+        if (p.rideX !== null) {
+            moveX(p, limit(p.ride.x - p.rideX, -8, 8), true);
+        }
+        p.rideX = p.ride.x;
+    }
+    moveX(p, speed + p.drift);
+    var wallSlime = p.hitX === "z";
+    if (p.hitX === "K" && keysHeld > 0) {
+        openDoor(p.hitC, p.hitR);
+    } else if (p.hitX && p.hitX !== "gap") {
+        p.xSpeed = p.drift = 0;
+    }
+
+    // Clipping a corner with your head nudges you around it
+    if (p.yVel < 0 && !p.climbing && !tilesFree(p, p.x, p.y + p.yVel)) {
+        for (c = 1; c < 15; c++) {
+            r = p.x + Math.ceil(c / 2) * (c % 2 ? 1 : -1);
+            if (roomFor(p, r, p.y + p.yVel, null)) {
+                p.x = r;
+                break;
+            }
+        }
+    }
+
+    // --- Move up and down ---
+    wasFalling = p.yVel;
+    hit = moveY(p, p.yVel);
+    var rode = p.ride;
+    p.jump = p.onIce = p.onSlime = false;
+    p.ride = null;
+    if (hit === 1) {
+        p.yVel = 0;
+        p.jump = true;
+        p.climbing = p.climbing && !down;
+        if (p.standing !== rode) {
+            p.rideX = null;
+        }
+        p.ride = p.standing;
+        if (p.ride && p.ride.head && wasFalling > 1.5) {
+            p.squash = Math.min(8, wasFalling * 1.3);
+            dust(p.x + p.w / 2, p.y + p.h, 5);
+        }
+        superJumpActive = p.onTrampoline = false;
+        p.drift = beltUnder(p) * BELT_SPEED;
+        p.onSlime = p.floorA === "z" || p.floorB === "z";
+        p.onIce = !p.onSlime && (p.floorA === "i" || p.floorB === "i");
+        if (wasFalling > 3) {
+            p.squash = Math.min(8, wasFalling * 1.3);
+            dust(p.x + p.w / 2, p.y + p.h, 5);
+            for (c = 0; c < 2; c++) {
+                var under = c ? p.floorB : p.floorA;
+                if (under === "z" || under === "o" || under === "B") {
+                    bump(p.floorC + c, p.floorR, under === "z" ? 0.3 : 0.15);
+                }
+            }
+        }
+        for (c = 0; c < 2; c++) {
+            if ((c ? p.floorB : p.floorA) === "B") {
+                crumble(p.floorC + c, p.floorR);
+            }
+            if ((c ? p.floorB : p.floorA) === "K" && keysHeld > 0) {
+                openDoor(p.floorC + c, p.floorR);
+            }
+        }
+    } else if (hit === -1) {
+        p.yVel = 0;
+        if (p.hitTop === "K" && keysHeld > 0) {
+            openDoor(p.hitC, p.hitR);
+        }
+    }
+    if (wallSlime && p.yVel > -2 && !p.climbing) {
+        p.jump = true;
+        p.yVel = Math.min(p.yVel, 1.3);
+    }
+
+    // --- Touch things ---
+    var wasWet = p.inWater;
+    p.inWater = p.warped = false;
+    var here = level, c1 = fl((p.x + p.w - 0.01) / T), r1 = fl((p.y + p.h - 0.01) / T);
+    for (r = fl(p.y / T); r <= r1; r++) {
+        for (c = fl(p.x / T); c <= c1; c++) {
+            var t = tileAt(c, r);
+            if (t !== "-" && !isSolid(t)) {
+                touchBlock(t, c, r);
+                if (won || leaving || p.warped || here !== level) {
+                    return;
+                }
+            }
+        }
+    }
+    if (wasWet && !p.inWater && up && p.yVel < 0 && !p.jump) {
+        p.yVel = Math.min(p.yVel, -4.4);        // hop out of the water
+    }
+    for (c = enemies.length - 1; c >= 0; c--) {
+        var e = enemies[c];
+        if (overlaps(p, e)) {
+            if (p.y + p.h < e.y + e.h / 2) {
+                popEnemy(c);
+                p.yVel = -4;
+                p.squash = -4;
+            } else if (shieldCount <= 0) {
+                die();
+            }
+        }
+    }
+    for (c = 0; c < saws.length; c++) {
+        if (shieldCount <= 0 && overlaps(p, {x: saws[c].x + 5, y: saws[c].y + 5, w: 20, h: 20})) {
+            die();
+        }
+    }
+    if (p.y > rows * T + 35) {
+        die();
+    }
+};
+
+// Crumbly blocks: standing on one starts it off, stepping away pauses it
+var crumble = function(c, r) {
+    for (var i = 0; i < crumbling.length; i++) {
+        if (crumbling[i].c === c && crumbling[i].r === r) {
+            crumbling[i].t++;
+            return;
+        }
+    }
+    crumbling.push({c: c, r: r, t: 1});
+};
+var stepCrumbling = function() {
+    var i, b;
+    for (i = crumbling.length - 1; i >= 0; i--) {
+        b = crumbling[i];
+        skins[b.r][b.c] = "B||0|" + Math.min(2, fl(b.t / 15));
+        if (b.t > 44) {
+            setLive(b.c, b.r, "-");
+            splitTile(b.c, b.r, "B");
+            spray((b.c + 0.5) * T, (b.r + 0.5) * T, 8, 2, 0.5, 34, TONES.B);
+            shakeScreen(2);
+            crumbling.splice(i, 1);
+            growing.push({c: b.c, r: b.r, t: 0});
+        }
+    }
+    // They grow back after 4 seconds, once nothing is in the way
+    for (i = growing.length - 1; i >= 0; i--) {
+        b = growing[i];
+        b.t++;
+        if (b.t > 240 && !squareBusy(b.c, b.r)) {
+            setLive(b.c, b.r, "B");
+            bump(b.c, b.r, 0);
+            growing.splice(i, 1);
+        }
+    }
+};
+var stepCannons = function() {
+    var i, o, x, y, dx, dy, t, far;
+    for (i = 0; i < cannons.length; i++) {
+        o = cannons[i];
+        x = (o.c + 0.5) * T;
+        y = (o.r + 0.5) * T;
+        dx = p.x + p.w / 2 - x;
+        dy = p.y + p.h / 2 - y;
+        far = Math.sqrt(dx * dx + dy * dy);
+        if (far < 250 && far > 0) {
+            o.angle = Math.atan2(dy, dx) * 180 / Math.PI;
+            o.timer++;
+            if (o.timer >= 90) {
+                o.timer = 0;
+                o.shot = true;
+                shakeScreen(2);
+                cannonballs.push({x: x + dx / far * 18, y: y + dy / far * 18, vx: dx / far * 6, vy: dy / far * 6});
+                dust(x + dx / far * 24, y + dy / far * 24, 5);
+            }
+        }
+    }
+    for (i = cannonballs.length - 1; i >= 0; i--) {
+        o = cannonballs[i];
+        o.x += o.vx;
+        o.y += o.vy;
+        t = tileAt(fl(o.x / T), fl(o.y / T));
+        var gone = (isSolid(t) && t !== "c") || t === "l" || t === "s" || t === "x";
+        gone = gone || o.x < -300 || o.y < -300 || o.x > cols * T + 300 || o.y > rows * T + 300;
+        for (var j = 0; j < crates.length; j++) {
+            gone = gone || overlaps({x: o.x - 3, y: o.y - 3, w: 6, h: 6}, crates[j]);
+        }
+        if (overlaps({x: o.x - 2, y: o.y - 2, w: 4, h: 4}, {x: p.x + 5, y: p.y + 5, w: p.w - 10, h: p.h - 10})) {
+            if (shieldCount <= 0) {
+                die();
+                return;
+            }
+            gone = true;
+        }
+        if (gone) {
+            spray(o.x, o.y, 9, 2.4, 0, 20, [[0, 0, 0], [255, 120, 0]]);
+            cannonballs.splice(i, 1);
+        }
+    }
+};
+// His mouth opens the faster he falls, and when there's a coin to eat
+var stepMouth = function() {
+    var c = fl((p.x + p.w / 2) / T), r = fl((p.y + p.h / 2) / T), i, open = 0;
+    if (leaving) {
+        open = 1;
+    } else if (!p.jump && !p.climbing && !p.inWater) {
+        open = p.yVel < 0 ? 0.3 : limit(p.yVel / 5, 0.3, 1);
+    }
+    for (i = 0; i < 9 && !leaving; i++) {
+        if (tileAt(c - 1 + i % 3, r - 1 + fl(i / 3)) === "$") {
+            open = 1;
+        }
+    }
+    p.lastMouth = p.mouth;
+    p.mouthSpeed = (p.mouthSpeed + (open - p.mouth) * 0.1) * 0.68;
+    p.mouth += p.mouthSpeed;
+};
+var stepEffects = function() {
+    beltTime++;
+    stepMouth();
+    var i, o;
+    for (i = particles.length - 1; i >= 0; i--) {
+        o = particles[i];
+        o.x += o.vx;
+        o.y += o.vy;
+        o.vy += o.g;
+        o.life--;
+        if (o.half) {
+            o.turn += o.spin;
+        }
+        if (o.life <= 0) {
+            particles.splice(i, 1);
+        }
+    }
+    for (i = popups.length - 1; i >= 0; i--) {
+        popups[i].y -= 0.7;
+        popups[i].life--;
+        if (popups[i].life <= 0) {
+            popups.splice(i, 1);
+        }
+    }
+    if (checkpoint && checkpoint.glow < 1) {
+        checkpoint.glow = Math.min(1, checkpoint.glow + 0.03);
+    }
+};
+// Bubbles pop out of the lava now and then
+var bubble = function() {
+    var c = fl((cam.x + random(-1, 1) * MIDX / cam.zoom) / T), r = fl((cam.y + random(-1, 1) * MIDY / cam.zoom) / T);
+    if (settings.particles > 0 && tileAt(c, r) === "l" && tileAt(c, r - 1) === "-") {
+        particles.push({x: (c + random(0.1, 0.9)) * T, y: r * T + 4, vx: random(-0.4, 0.4), vy: random(-2.6, -1),
+            life: 34, full: 34, size: random(3, 7), col: [255, 160, 0], g: 0.12});
+    }
+};
+// One frame of the game
+var stepGame = function() {
+    var moving = movers();
+    for (var i = 0; i < moving.length; i++) {
+        moving[i].lastX = moving[i].x;
+        moving[i].lastY = moving[i].y;
+    }
+    stepEffects();
+    if (deathTimer > 0) {
+        deathTimer--;
+        if (deathTimer === 0) {
+            if (instantRespawn) {
+                startLevel();
+            } else {
+                dead = true;
+            }
+        }
+        return;
+    }
+    if (dead || won) {
+        return;
+    }
+    if (leaving) {
+        p.x += (leaving.x - p.x) * 0.2;
+        p.y += (leaving.y - p.y) * 0.2;
+        leaving.t--;
+        if (leaving.t <= 0) {
+            leaving = null;
+            nextLevel();
+        }
+        return;
+    }
+    playTime++;
+    bubble();
+    stepPlatforms();
+    stepCrates();
+    stepEnemies();
+    stepPlayer();
+    if (deathTimer > 0 || won) {
+        return;
+    }
+    stepCannons();
+    stepCrumbling();
+    stepColorBlocks();
+    stepCoinDoors();
+};
+
+
+// ============================= 7. DRAWING =============================
+
+// The dots in the background, which connect when they are close
+var dots = [];
+for (var dotI = 0; dotI < (VW + VH) / 34; dotI++) {
+    dots.push({x: VW * fixedRandom(dotI), y: VH * fixedRandom(dotI + 50),
+        vx: fixedRandom(dotI + 90) - 0.5, vy: fixedRandom(dotI + 130) - 0.5, sx: 0, sy: 0});
+}
+var wrapTo = function(v, size) {
+    return v - fl(v / size) * size;
+};
+// The dots connect when they are close
+var drawDots = function(camX, camY, col) {
+    var i, j, a, b, x, y, far, reach = 95, fall = loadedTheme === "snow" ? 0.9 : loadedTheme === "volcano" ? -0.7 : 0;
+    for (i = 0; i < dots.length; i++) {
+        a = dots[i];
+        a.x += a.vx * dt;
+        a.y += (a.vy + fall) * dt;
+        a.sx = wrapTo(a.x - camX, VW);
+        a.sy = wrapTo(a.y - camY, VH);
+        for (j = 0; j < i; j++) {
+            b = dots[j];
+            x = a.sx - b.sx;
+            y = a.sy - b.sy;
+            if (x < reach && x > -reach && y < reach && y > -reach) {
+                far = 1 - Math.sqrt(x * x + y * y) / reach;
+                if (far > 0.08) {           // or it's too faint to see
+                    pen(col, 1, 110 * far);
+                    line(a.sx, a.sy, b.sx, b.sy);
+                }
+            }
+        }
+    }
+    noStroke();
+    ink(col, 170);
+    for (i = 0; i < dots.length; i++) {
+        j = 2 + i % 3;
+        ellipse(dots[i].sx, dots[i].sy, j, j);
+    }
+};
+var drawBackground = function(camX, camY) {
+    var i, x, th = THEMES[loadedTheme], drop;
+    image(themeImages[0], 0, 0, VW, VH);
+    if (delag) {
+        return;
+    }
+    if (th.shape !== "none") {
+        for (i = 1; i < 3; i++) {
+            x = -wrapTo(camX * (i === 1 ? 0.12 : 0.3), 600);
+            drop = OY * 2 - 30 - limit(camY * (i === 1 ? 0.03 : 0.07), -30, 30);
+            for (; x < VW; x += 600) {
+                image(themeImages[i], x, drop, 601, 662);
+            }
+            if (th.shape === "cave" && drop > 0) {
+                noStroke();
+                ink(i === 1 ? th.far : th.near);
+                rect(0, 0, VW, drop + 1);
+            }
+        }
+    }
+    if (settings.dots) {
+        drawDots(camX * 0.25, camY * 0.25, th.dots);
+    }
+};
+
+// Things that float and bob up and down
+var FLOATS = {$: true, k: true, j: true, S: true, h: true};
+
+var rings = [];             // jump rings that were just used: {c, r, age}
+// Blocks that are wobbling. power 0 means it was just placed, and pops in.
+var bumps = [];
+var bump = function(c, r, power) {
+    for (var i = bumps.length - 1; i >= 0; i--) {
+        if (bumps[i].c === c && bumps[i].r === r) {
+            bumps.splice(i, 1);
+        }
+    }
+    if (bumps.length < 60) {
+        bumps.push({c: c, r: r, power: power, age: 0});
+    }
+};
+var stepBumps = function() {
+    for (var i = bumps.length - 1; i >= 0; i--) {
+        bumps[i].age += dt;
+        if (bumps[i].age > (bumps[i].power ? 50 : 14)) {
+            bumps.splice(i, 1);
+        }
+    }
+    for (i = rings.length - 1; i >= 0; i--) {
+        rings[i].age += dt;
+        if (rings[i].age > 24) {
+            rings.splice(i, 1);
+        }
+    }
+};
+var bumpAt = function(c, r) {
+    for (var i = 0; i < bumps.length; i++) {
+        if (bumps[i].c === c && bumps[i].r === r) {
+            return bumps[i];
+        }
+    }
+    return null;
+};
+var levelAge = 99;          // time since the level opened. Blocks pop in at the start
+
+// The arrows on the belts. A whole row of belts is one long belt, so the arrows
+// slide across all of it, and shrink away at the ends.
+var ARROW_GAP = T / 2;
+var drawBelts = function(c0, c1, r0, r1) {
+    var r, c, t, from, to, x, y, k, dir, move = (beltTime + Math.min(1, stepClock)) * BELT_SPEED;
+    noStroke();
+    fill(255, 214, 60);
+    for (r = r0; r <= r1; r++) {
+        for (c = c0; c <= c1; c++) {
+            t = live[r][c];
+            if (t !== "(" && t !== ")") {
+                continue;
+            }
+            for (from = c; live[r][from - 1] === t; from--) {}
+            for (to = c; live[r][to + 1] === t; to++) {}
+            dir = t === ")" ? 1 : -1;
+            y = r * T + 19.5;
+            for (x = from * T + wrapTo(move * dir, ARROW_GAP); x < (to + 1) * T; x += ARROW_GAP) {
+                k = Math.min(1, (x - from * T) / 7, ((to + 1) * T - x) / 7);
+                if (levelAge < 60 && !editingMode && settings.wobble) {
+                    k *= limit((levelAge - 12 - (Math.abs(x - p.x) + Math.abs(y - p.y)) / T * 1.7) / 10, 0, 1);
+                }
+                if (k > 0.05 && x > c0 * T - 9 && x < (c1 + 1) * T + 9) {
+                    paintArrow(x, y, 4.5 * k, dir);
+                }
+            }
+            c = to;
+        }
+    }
+};
+// Light triangles that float up from the fans
+var drawWind = function() {
+    var i, j, k, f, high, x, y;
+    noStroke();
+    for (i = 0; i < fans.length; i++) {
+        f = fans[i];
+        x = f.c * T;
+        y = f.r * T;
+        if (Math.abs(x - cam.x) > MIDX / cam.zoom + T || Math.abs(y - WIND * T / 2 - cam.y) > VH * 0.55 / cam.zoom + WIND * T) {
+            continue;
+        }
+        if (editingMode || levelAge > 40) {
+            paintFan(x, y, time);
+        }
+        for (high = 0; high < WIND && !isSolid(tileAt(f.c, f.r - 1 - high)); high++) {}
+        for (j = 0; j < high && settings.waves; j++) {
+            k = wrapTo(time / 40 + j / high * 3 + fixedRandom(j + f.c), 1);
+            ink([190, 232, 255], 130 * Math.sin(k * Math.PI));
+            paintUp(x + 5 + 25 * fixedRandom(j * 7 + f.c), y - 6 - k * (high * T - 10), 3.5);
+        }
+    }
+};
+var paintUp = function(x, y, s) {
+    triangle(x - s, y + s, x, y - s, x + s, y + s);
+};
+/*  Blocks that are just a flat color, and liquids, are drawn as the biggest
+    rectangles that fit instead of one by one. It's faster, and leaves no lines
+    between them. skins remembers if the top is showing: 1 for no, 2 for yes.   */
+var PIECES = {r: true, b: true, g: true, l: true, w: true};
+var topShows = function(t, c, r) {
+    var k = skins[r][c];
+    if (!k) {
+        k = skins[r][c] = joins(t, c, r - 1) ? 1 : 2;
+    }
+    return k;
+};
+var drawPieces = function(c0, c1, r0, r1, water) {
+    var r, c, t, k, to, down, i, same, x, y, w, h, wide = c1 - c0 + 1, done = [], th = THEMES[loadedTheme] || THEMES.classic;
+    // blocks that are wobbling are drawn on their own
+    for (i = 0; i < bumps.length && settings.wobble; i++) {
+        c = bumps[i].c;
+        r = bumps[i].r;
+        if (c >= c0 && c <= c1 && r >= r0 && r <= r1) {
+            done[(r - r0) * wide + c - c0] = true;
+        }
+    }
+    noStroke();
+    for (r = r0; r <= r1; r++) {
+        for (c = c0; c <= c1; c++) {
+            t = live[r][c];
+            if (!PIECES[t] || (t === "w") !== water || done[(r - r0) * wide + c - c0]) {
+                continue;
+            }
+            k = topShows(t, c, r);
+            for (to = c + 1; to <= c1 && live[r][to] === t && !done[(r - r0) * wide + to - c0] && topShows(t, to, r) === k; to++) {}
+            for (down = r + 1, same = true; down <= r1 && same; down++) {
+                for (i = c; i < to && same; i++) {
+                    same = live[down][i] === t && !done[(down - r0) * wide + i - c0] && topShows(t, i, down) === 1;
+                }
+                if (!same) {
+                    break;
+                }
+                for (i = c; i < to; i++) {
+                    done[(down - r0) * wide + i - c0] = true;
+                }
+            }
+            x = c * T;
+            y = r * T;
+            w = (to - c) * T;
+            h = (down - r) * T;
+            if (LIQUIDS[t]) {
+                paintLiquid(x, y, w, h, k === 2, editingMode || !settings.waves ? 0 : time, LIQUIDS[t][0], LIQUIDS[t][1]);
+            } else {
+                ink(t === "r" ? th.body : TONES[t][0]);
+                rect(x - 0.25, y - 0.25, w + 0.5, h + 0.5);
+                if (k === 2) {
+                    ink(t === "r" ? th.cap : t === "g" ? [255, 255, 255] : shade(TONES.b[0], 0.3));
+                    rect(x - 0.25, y, w + 0.5, 4);
+                }
+            }
+            c = to - 1;
+        }
+    }
+};
+// Draws the blocks on screen. Water is drawn separately so it can go in front.
+var drawBlocks = function(water) {
+    var halfW = MIDX / cam.zoom, halfH = MIDY / cam.zoom;
+    var c0 = Math.max(0, fl((cam.x - halfW) / T) - 1), c1 = Math.min(cols - 1, fl((cam.x + halfW) / T) + 1);
+    var r0 = Math.max(0, fl((cam.y - halfH) / T) - 1), r1 = Math.min(rows - 1, fl((cam.y + halfH) / T) + 1);
+    var r, c, t, row, k, x, y, i, b, sx, sy, low, bent, opening = levelAge < 60 && !editingMode && settings.wobble;
+    if (!opening) {
+        drawPieces(c0, c1, r0, r1, water);
+    }
+    for (r = r0; r <= r1; r++) {
+        row = live[r];
+        for (c = c0; c <= c1; c++) {
+            t = row[c];
+            if (t === "-" || (t === "w") !== water) {
+                continue;
+            }
+            b = settings.wobble && bumps.length ? bumpAt(c, r) : null;
+            if (PIECES[t] && !opening && !b) {
+                continue;       // drawPieces did it
+            }
+            x = c * T;
+            y = r * T;
+            sx = sy = 1;
+            low = T / 2;
+            if (opening) {
+                k = Math.abs(x + 17 - p.x - 15) + Math.abs(y + 17 - p.y - 15);
+                k = (levelAge - k / T * 1.7) / 16;
+                if (k <= 0) {
+                    continue;
+                }
+                sx = sy = k < 1 ? pop(k) : 1;
+            }
+            if (b && b.power) {
+                k = Math.cos(b.age * 0.5) * Math.exp(-b.age / 10) * b.power;
+                sy = 1 - k;
+                sx = 1 + k * 0.3;
+                low = T;
+            } else if (b) {
+                sx = sy = pop(b.age / 12);
+            }
+            bent = sx !== 1 || sy !== 1;
+            if (bent) {
+                pushMatrix();
+                translate(x + T / 2, y + low);
+                scale(sx, sy);
+                translate(-x - T / 2, -y - low);
+            }
+            if (t === "C") {
+                paintFlag(x, y, !editingMode && checkpoint && checkpoint.c === c && checkpoint.r === r ? checkpoint.glow : 0);
+            } else if (t === "p") {
+                k = editingMode ? 255 : Math.min(255, (Math.abs(p.x - x) + Math.abs(p.y - y)) * 1.2);
+                paintPortal(x, y, time, k);
+            } else if (t === "@") {
+                // The spot where the player starts pulses, like it always has
+                k = Math.sin(time * 0.06);
+                fill(255, 40 + 40 * k, 0, 110);
+                ellipse(x + T / 2, y + T / 2, T + 8 + 4 * k, T + 8 + 4 * k);
+                stamp("@|" + playerColor + "|0|", x, y);
+            } else if (t === "P" || t === "v") {
+                paintPlatform(x + 1, y + 10, 68, 20, t === "P" ? -1 : 0, t === "v" ? -1 : 0);
+            } else if (t === "j" && !editingMode) {
+                y += Math.sin(time * 0.07 + c) * 2.5;
+                stamp("j||0|1", x, y);
+                paintSpin(x, y, -time * 6);
+            } else if (t === "t") {
+                paintWarp(x, y, time);
+            } else if (t === "!") {
+                paintSwitch(x, y, switchLook);
+            } else if (t === "O") {
+                for (k = 0, i = 0; i < rings.length; i++) {
+                    k = rings[i].c === c && rings[i].r === r ? 1 - rings[i].age / 24 : k;
+                }
+                paintRing(x, y + (editingMode || !settings.wobble ? 0 : Math.sin(time * 0.07 + c) * 2), k);
+            } else {
+                if (PIECES[t]) {
+                    k = skinFor(t, c, r);
+                } else {
+                    k = skins[r][c];
+                    if (!k) {
+                        k = skins[r][c] = skinFor(t, c, r);
+                    }
+                }
+                if (FLOATS[t] && !editingMode && settings.wobble) {
+                    y += Math.sin(time * 0.07 + c) * 2.5;
+                }
+                if (t === "$" && !editingMode && settings.wobble && sprites[k]) {
+                    i = 0.12 + 0.88 * Math.abs(Math.cos(time * 0.045 + c * 0.5));
+                    image(sprites[k], x + T / 2 - 22.5 * i, y - 5, 45 * i, 45);
+                } else {
+                    stamp(k, x, y);
+                }
+            }
+            if (bent) {
+                popMatrix();
+            }
+        }
+    }
+    if (!water) {
+        drawBelts(c0, c1, r0, r1);
+        drawWind();
+    }
+};
+var drawCannons = function() {
+    for (var i = 0; i < cannons.length; i++) {
+        var o = cannons[i];
+        if (Math.abs(o.c * T - cam.x) > MIDX / cam.zoom + 60 || Math.abs(o.r * T - cam.y) > MIDY / cam.zoom + 60) {
+            continue;
+        }
+        // Turns smoothly, the short way around
+        o.aim = o.aim === undefined ? o.angle : o.aim + (wrapTo(o.angle - o.aim + 180, 360) - 180) * ease(0.2);
+        var kick = !editingMode && o.shot ? Math.max(0, 14 - (o.timer || 0)) * 0.6 : 0;
+        var full = Math.max(0, o.timer - 60) / 30;
+        pushMatrix();
+        translate((o.c + 0.5) * T, (o.r + 0.5) * T);
+        if (full > 0) {
+            translate(random(-1, 1) * full, random(-1, 1) * full);
+        }
+        rotate(o.aim);
+        noStroke();
+        ink(mix([66, 70, 92], [255, 110, 40], limit(full, 0, 1)));
+        rect(-kick, -7 - full, 24, 14 + full * 2);
+        popMatrix();
+        if (levelAge > 30 || editingMode) {
+            stamp("c||0|", o.c * T, o.r * T);
+            paintCannonEye(o.c * T, o.r * T, Math.cos(o.aim * Math.PI / 180), Math.sin(o.aim * Math.PI / 180));
+        }
+    }
+};
+var drawPlayer = function() {
+    var part = Math.min(1, stepClock), s = (p.lastSquash + (p.squash - p.lastSquash) * part) * 0.8, k = 1, spin = 0, moving = Math.abs(p.xSpeed) > 0.3;
+    var x = p.x + p.w / 2, y = p.y + p.h, air = p.jump || p.climbing ? 0 : Math.min(3.5, Math.abs(p.yVel) * 0.5);
+    p.eyeX += (limit(p.xSpeed, -3.4, 3.4) - p.eyeX) * ease(0.25);
+    p.eyeY += ((p.climbing ? 0 : limit(p.yVel, -6, 6)) - p.eyeY) * ease(0.3);
+    p.lean += (limit(p.xSpeed, -3, 3) * (p.jump ? 1.6 : 3) - p.lean) * ease(0.2);
+    if (leaving) {
+        // Swirl into the portal
+        k = limit((leaving.t + 1 - part) / leaving.full, 0, 1);
+        spin = (1 - k) * (1 - k) * 540;
+        y -= p.h / 2 * (1 - k);
+    } else if (p.age < 16) {
+        k = pop((p.age + part) / 16);
+    }
+    if (shieldCount > 0 && (shieldCount > 100 || shieldCount % 16 < 9)) {
+        pen([150, 210, 255], 2);
+        fill(70, 150, 255, 60);
+        ellipse(x, p.y + p.h / 2, 58 + Math.sin(time * 0.15) * 2, 58 - Math.sin(time * 0.15) * 2);
+        noStroke();
+    }
+    if (p.jump && !moving && !leaving) {
+        s += Math.sin(time * 0.08) * 0.5;       // breathing
+    }
+    s -= air;
+    pushMatrix();
+    translate(x, y - (k < 1 && !leaving ? p.h / 2 * (1 - k) : 0));
+    rotate(p.lean * (leaving ? 0 : 1) + spin);
+    scale(k);
+    paintHero(-(p.w + s) / 2, -p.h + s, p.w + s, p.h - s, p.eyeX, p.eyeY, heroColor(), blinkNow(190),
+        p.lastMouth + (p.mouth - p.lastMouth) * part);
+    popMatrix();
+};
+var drawEffects = function() {
+    var i, o, k, s, x, y, back = 1 - Math.min(1, stepClock);
+    noStroke();
+    for (i = 0; i < particles.length; i++) {
+        o = particles[i];
+        // part of the way back to where it was a step ago
+        x = o.x - o.vx * back;
+        y = o.y - (o.vy - o.g) * back;
+        k = Math.min(1, (o.life + back) / o.full);
+        s = o.size;
+        ink(o.col, 255 * Math.min(1, k * 2));
+        if (o.half) {
+            // half of a block, spinning away
+            pushMatrix();
+            translate(x, y);
+            rotate(o.turn - o.spin * back);
+            triangle(-s * o.half / 3, -s * o.half / 3, s * 2 / 3 * o.half, -s * o.half / 3, -s * o.half / 3, s * 2 / 3 * o.half);
+            popMatrix();
+        } else if (o.box) {
+            ink(o.col, 110 * k);
+            s *= 0.5 + k / 2;
+            rect(x - s / 2, y - s / 2, s, s, s / 10);
+        } else if (o.puff) {
+            ink(o.col, 200 * k);
+            ellipse(x, y, s * (2.2 - k * 1.4), s * (2.2 - k * 1.4));
+        } else {
+            ellipse(x, y, s, s * 0.8);
+        }
+    }
+    for (i = 0; i < cannonballs.length; i++) {
+        o = cannonballs[i];
+        for (k = 3; k > 0; k--) {
+            fill(255, 120, 40, 120 - k * 30);
+            ellipse(o.x - o.vx * k * 0.9, o.y - o.vy * k * 0.9, 10 - k * 1.8, 10 - k * 1.8);
+        }
+        fill(255);
+        ellipse(o.x, o.y, 10, 10);
+        fill(240, 50, 50);
+        ellipse(o.x, o.y, 6, 6);
+    }
+};
+var drawPopups = function() {
+    textAlign(CENTER, CENTER);
+    for (var i = 0; i < popups.length; i++) {
+        var o = popups[i];
+        var left = o.life + 1 - Math.min(1, stepClock);
+        write(o.s, o.x, o.y + (left - o.life) * 0.7, 12 * pop((50 - left) / 12), UI.cream, true, Math.min(255, left * 10));
+    }
+};
+// Between two steps, moving things are drawn part of the way along. This keeps
+// motion smooth when the frame rate isn't exactly 60.
+var movers = function() {
+    return bodies.concat(platforms, enemies, saws, cannonballs);
+};
+var glided = [];
+var glide = function(k) {
+    glided = movers();
+    for (var i = 0; i < glided.length; i++) {
+        var o = glided[i];
+        o.realX = o.x;
+        o.realY = o.y;
+        if (o.lastX !== undefined) {
+            o.x = o.lastX + (o.x - o.lastX) * k;
+            o.y = o.lastY + (o.y - o.lastY) * k;
+        }
+    }
+};
+var unglide = function() {
+    for (var i = 0; i < glided.length; i++) {
+        glided[i].x = glided[i].realX;
+        glided[i].y = glided[i].realY;
+    }
+    glided = [];
+};
+var drawOthers = function() {
+    var i, o, col;
+    textAlign(CENTER, CENTER);
+    for (i = 0; i < others.length; i++) {
+        o = others[i];
+        col = HERO_COLORS[o.color] || HERO_COLORS.blue;
+        // They squash when someone lands on them
+        if (p.ride === o && !o.stoodOn) {
+            o.squash = 7;
+        }
+        o.stoodOn = p.ride === o;
+        o.squash = (o.squash || 0) * (1 - ease(0.15));
+        paintHero(o.x - o.squash / 2, o.y + o.squash, o.w + o.squash, o.h - o.squash, limit(o.vx, -3.4, 3.4),
+            limit(o.vy, -6, 6), col, 0, o.mouth || 0);
+        // the name goes above the whole stack when you're standing on them
+        var top = p.x < o.x + o.w && p.x + p.w > o.x && p.y < o.y && p.y + p.h > o.y - 20 ? p.y : o.y;
+        write(o.name, o.x + o.w / 2, top - 9, 11, UI.cream, true);
+    }
+};
+var drawWorld = function() {
+    var i, o, sx = 0, sy = 0;
+    if (shake > 0.2) {
+        sx = Math.sin(time * 1.9) * shake;
+        sy = Math.sin(time * 2.7 + 1) * shake;
+        shake *= Math.pow(0.86, dt);
+    }
+    pushMatrix();
+    translate(MIDX + sx, MIDY + sy);
+    scale(cam.zoom);
+    i = cam.zoom * U;           // real pixels, so blocks stay sharp
+    translate(-Math.round(cam.x * i) / i, -Math.round(cam.y * i) / i);
+    switchLook += ((switched ? 1 : 0) - switchLook) * ease(0.25);
+    drawBlocks(false);
+    if (!editingMode && levelAge > 14) {
+        for (i = 0; i < platforms.length; i++) {
+            o = platforms[i];
+            o.faceX = o.faceX === undefined ? o.vx : o.faceX + (o.vx - o.faceX) * ease(0.15);
+            o.faceY = o.faceY === undefined ? o.vy : o.faceY + (o.vy - o.faceY) * ease(0.15);
+            paintPlatform(o.x, o.y, o.w, o.h, o.faceX, o.faceY);
+        }
+        for (i = 0; i < crates.length; i++) {
+            o = crates[i];
+            o.squash = (o.squash || 0) * (1 - ease(0.2));
+            if (o.squash > 0.1) {
+                pushMatrix();
+                translate(o.x + o.w / 2, o.y + o.h);
+                scale(1 + o.squash * 0.025, 1 - o.squash * 0.035);
+                stamp("X||0|", -T / 2, -T);
+                popMatrix();
+            } else {
+                stamp("X||0|", o.x - 1, o.y);
+            }
+        }
+        for (i = 0; i < saws.length; i++) {
+            o = saws[i];
+            o.turn = (o.turn || 0) + o.xSpeed * 6 * dt;
+            pushMatrix();
+            translate(o.x + 15, o.y + 15);
+            rotate(o.turn);
+            stamp("a||0|", -T / 2, -T / 2);
+            popMatrix();
+        }
+        for (i = 0; i < enemies.length; i++) {
+            o = enemies[i];
+            o.face = o.face === undefined ? o.xSpeed : o.face + (o.xSpeed - o.face) * ease(0.15);
+            pushMatrix();
+            translate(o.x + 15, o.y + 32.5);
+            rotate(Math.sin(time * 0.22 + i) * 4);
+            sy = Math.abs(Math.sin(time * 0.22 + i)) * 2;
+            paintEnemy(-15, -30 - sy, 30, 30 + sy, o.face);
+            popMatrix();
+        }
+    }
+    drawCannons();
+    if (!editingMode) {
+        drawOthers();
+    }
+    if (!editingMode && deathTimer === 0 && !dead) {
+        drawPlayer();
+    }
+    drawBlocks(true);
+    drawEffects();
+    drawPopups();
+    popMatrix();
+};
+
+
+// ============================== 8. EDITOR =============================
+
+var panel = "";             // "", "blocks", "new", "style", "settings", "help" or "sign"
+var brush = "r";
+var painting = 0;           // 1 while placing, 2 while erasing
+var lastCell = null;
+var undoStack = [];
+var grownLeft = 0, grownTop = 0;     // squares added on the left and top so far
+var typingSign = null;
+var notice = "", noticeTime = 0;
+var tourStep = -1;          // -1 when the tour isn't running
+var debugMode = false;
+var thumbnailMode = false;
+
+var say = function(s) {
+    notice = s;
+    noticeTime = 150;
+};
+var cellAt = function(x, y) {
+    return {
+        c: fl(((x - MIDX) / cam.zoom + cam.x) / T),
+        r: fl(((y - MIDY) / cam.zoom + cam.y) / T)
+    };
+};
+var levelSigns = function() {
+    var out = [];
+    for (var i = 0; i < signData.length; i++) {
+        var s = signData[i];
+        if (s.level === level) {
+            out.push({sx: s.sx, sy: s.sy, sText: s.sText, level: level});
+        }
+    }
+    return out;
+};
+var setLevelSigns = function(signs) {
+    for (var i = signData.length - 1; i >= 0; i--) {
+        if (signData[i].level === level) {
+            signData.splice(i, 1);
+        }
+    }
+    for (i = 0; i < signs.length; i++) {
+        signData.push(signs[i]);
+    }
+};
+var redoStack = [];
+var snapshot = function() {
+    return {grid: copyGrid(grid), signs: levelSigns(), left: grownLeft, top: grownTop};
+};
+var remember = function() {
+    undoStack.push(snapshot());
+    redoStack = [];
+    if (undoStack.length > 40) {
+        undoStack.shift();
+    }
+};
+// Goes back to a snapshot, and saves how things are now in the other stack
+var timeTravel = function(from, to, what) {
+    var u = from.pop();
+    if (!u) {
+        say("Nothing to " + what);
+        return;
+    }
+    to.push(snapshot());
+    grid = live = u.grid;
+    rows = grid.length;
+    cols = grid[0].length;
+    setLevelSigns(u.signs);
+    // keep the view still if the level shrinks
+    cam.x -= (grownLeft - u.left) * T;
+    cam.tx -= (grownLeft - u.left) * T;
+    cam.y -= (grownTop - u.top) * T;
+    cam.ty -= (grownTop - u.top) * T;
+    grownLeft = u.left;
+    grownTop = u.top;
+    clearSkins();
+    refreshCannons();
+};
+var undo = function() {
+    timeTravel(undoStack, redoStack, "undo");
+};
+var redo = function() {
+    timeTravel(redoStack, undoStack, "redo");
+};
+var refreshCannons = function() {
+    cannons = [];
+    fans = [];
+    for (var r = 0; r < rows; r++) {
+        for (var c = 0; c < cols; c++) {
+            if (grid[r][c] === "c") {
+                cannons.push({c: c, r: r, timer: 0, angle: 180});
+            } else if (grid[r][c] === "^") {
+                fans.push({c: c, r: r});
+            }
+        }
+    }
+};
+var removeSign = function(c, r) {
+    var s = signTextAt(c, r);
+    if (s) {
+        signData.splice(signData.indexOf(s), 1);
+    }
+};
+var setTile = function(c, r, t) {
+    if (grid[r][c] === "?" && t !== "?") {
+        removeSign(c, r);
+    }
+    grid[r][c] = t;
+    setLive(c, r, t);
+};
+// Places a block, following the rules: one player, and lifts are two blocks wide
+var placeBlock = function(c, r, t) {
+    var i, j, moved, outside = c < 0 || r < 0 || c >= cols || r >= rows;
+    if (outside && t === "-") {
+        return null;
+    }
+    if (c < -80 || r < -80 || c > 400 || r > 400) {
+        return null;
+    }
+    moved = growTo(t === "P" || t === "v" ? c + 1 : c, r);
+    if (c + moved.left < 0) {
+        i = growTo(c + moved.left, r + moved.top);
+        moved = {left: moved.left + i.left, top: moved.top + i.top};
+    }
+    c += moved.left;
+    r += moved.top;
+    var old = grid[r][c];
+    if (old === "@" || (old === t && t !== "?")) {
+        return moved;       // the player can be moved, but never erased
+    }
+    if (t === "P" || t === "v") {
+        if (grid[r][c + 1] === "@") {
+            return moved;
+        }
+        setTile(c + 1, r, "-");
+    }
+    if (c > 0 && (grid[r][c - 1] === "P" || grid[r][c - 1] === "v") && t !== "-") {
+        setTile(c - 1, r, "-");
+    }
+    if (t === "@") {
+        for (i = 0; i < rows; i++) {
+            for (j = 0; j < cols; j++) {
+                if (grid[i][j] === "@") {
+                    setTile(j, i, "-");
+                }
+            }
+        }
+    }
+    if (t === "?") {
+        typingSign = signTextAt(c, r);
+        if (!typingSign) {
+            typingSign = {sx: c * T, sy: r * T, sText: "", level: level};
+            signData.push(typingSign);
+        }
+        panel = "sign";
+        painting = 0;
+        keys = [];
+    }
+    setTile(c, r, t);
+    if (t === "-") {
+        splitTile(c, r, old);
+    } else {
+        bump(c, r, 0);
+    }
+    if (t === "c" || old === "c" || t === "^" || old === "^" || moved.left || moved.top) {
+        refreshCannons();
+    }
+    return moved;
+};
+// Fills in every square between two mouse positions, so fast strokes leave no gaps
+var paintLine = function(from, to, t) {
+    var steps = Math.max(Math.abs(to.c - from.c), Math.abs(to.r - from.r), 1), i, moved, c, r, left = 0, top = 0;
+    for (i = from === to ? steps : 1; i <= steps; i++) {
+        c = Math.round(from.c + (to.c - from.c) * i / steps) + left;
+        r = Math.round(from.r + (to.r - from.r) * i / steps) + top;
+        moved = placeBlock(c, r, t);
+        if (moved) {
+            left += moved.left;
+            top += moved.top;
+        }
+    }
+    lastCell = {c: to.c + left, r: to.r + top};
+};
+// Fills a whole box, for when Shift is held
+var fillBox = function(a, b, t) {
+    var c0 = Math.max(-80, Math.min(a.c, b.c)), c1 = Math.min(400, Math.max(a.c, b.c));
+    var r0 = Math.max(-80, Math.min(a.r, b.r)), r1 = Math.min(400, Math.max(a.r, b.r)), c, r, moved;
+    if (t === "-") {
+        c0 = Math.max(0, c0);
+        r0 = Math.max(0, r0);
+        c1 = Math.min(cols - 1, c1);
+        r1 = Math.min(rows - 1, r1);
+    } else {
+        moved = growTo(c0, r0);
+        c0 += moved.left;
+        c1 += moved.left;
+        r0 += moved.top;
+        r1 += moved.top;
+        growTo(c1, r1);
+    }
+    for (r = r0; r <= r1; r++) {
+        for (c = c0; c <= c1; c += t === "P" || t === "v" ? 2 : 1) {
+            placeBlock(c, r, t);
+        }
+    }
+};
+var boxFrom = null;         // the corner a box was started from
+// Tries the level starting at the mouse
+var playFromMouse = function() {
+    var at = cellAt(mx, my);
+    if (isSolid(tileAt(at.c, at.r)) || at.r >= rows) {
+        say("There's no room to start there");
+        return;
+    }
+    setEditing(false);
+    testSpot = at;
+    startLevel();
+    centerCamera();
+};
+// Picks the block under the mouse
+var pickBlock = function() {
+    var at = cellAt(mx, my), t = tileAt(at.c, at.r), left = tileAt(at.c - 1, at.r);
+    chooseBlock(t === "-" && (left === "P" || left === "v") ? left : t);
+};
+var chooseBlock = function(t) {
+    var i = hotbar.indexOf(t);
+    if (i < 0) {
+        hotbar[selectedSlot] = t;       // new blocks go in the selected slot
+        i = selectedSlot;
+    }
+    selectedSlot = i;
+    brush = t;
+};
+var setEditing = function(on) {
+    if (on && visiting()) {
+        say("This is the host's level. Leave the party to edit yours");
+        return;
+    }
+    if (editingMode) {
+        saveLevel();
+    }
+    editingMode = on;
+    panel = "";
+    checkpoint = testSpot = boxFrom = null;
+    playTime = deaths = 0;
+    won = false;
+    keys = [];
+    particles = [];
+    popups = [];
+    painting = 0;
+    startLevel();
+    if (!on) {
+        centerCamera();
+        levelAge = 0;
+    } else {
+        cam.tx = cam.x;
+        cam.ty = cam.y;
+    }
+};
+var openLevel = function(n) {
+    saveLevel();
+    undoStack = [];
+    redoStack = [];
+    goToLevel(n);
+};
+var addLevel = function(rowsOfMap, name) {
+    saveLevel();
+    undoStack = [];
+    redoStack = [];
+    MAP.push(rowsOfMap.slice());
+    levelBackgrounds[MAP.length - 1] = themeName();
+    goToLevel(MAP.length - 1);
+    panel = "";
+    say(name + " added as level " + MAP.length);
+};
+var duplicateLevel = function() {
+    var signs = levelSigns(), i;
+    saveLevel();
+    addLevel(MAP[level], "Copy");
+    for (i = 0; i < signs.length; i++) {
+        signs[i].level = level;
+        signData.push(signs[i]);
+    }
+    goToLevel(level);
+};
+var deleteLevel = function() {
+    var i;
+    MAP.splice(level, 1);
+    for (i = 0; i < MAP.length + 1; i++) {
+        levelBackgrounds[i] = levelBackgrounds[i] || defaultBackground;
+    }
+    levelBackgrounds.splice(level, 1);
+    for (i = signData.length - 1; i >= 0; i--) {
+        if (signData[i].level === level) {
+            signData.splice(i, 1);
+        } else if (signData[i].level > level) {
+            signData[i].level--;
+        }
+    }
+    undoStack = [];
+    redoStack = [];
+    goToLevel(Math.min(level, MAP.length - 1));
+};
+// Prints everything that goes at the top of the code
+var printGame = function() {
+    var i, r, names = [];
+    saveLevel();
+    _clearLogs();
+    println("=== 1. PASTE THESE LEVELS INTO MAP ===");
+    for (i = 0; i < MAP.length; i++) {
+        println("[");
+        for (r = 0; r < MAP[i].length; r++) {
+            println('   "' + MAP[i][r] + '",');
+        }
+        println("],");
+        names.push(levelBackgrounds[i] || defaultBackground);
+    }
+    println("=== 2. REPLACE THESE VARIABLES ===");
+    println("var signData = [");
+    for (i = 0; i < signData.length; i++) {
+        println("    {sx: " + signData[i].sx + ", sy: " + signData[i].sy + ", sText: " +
+            JSON.stringify(signData[i].sText) + ", level: " + signData[i].level + "},");
+    }
+    println("];");
+    println("var levelBackgrounds = " + JSON.stringify(names) + ";");
+    println('var playerColor = "' + playerColor + '";');
+    println("var settings = " + JSON.stringify(settings) + ";");
+    println("var targetFPS = " + targetFPS + ";");
+    println("var delag = " + delag + ";");
+    println("var instantRespawn = " + instantRespawn + ";");
+    println("=== END ===");
+    say("Printed! Copy it from the console");
+};
+
+
+// ================================ 9. UI ===============================
+
+var uiOn = true;            // false while something is covering the buttons
+var pointer = false;        // show the hand cursor this frame
+
+var over = function(x, y, w, h) {
+    return mx >= x && mx < x + w && my >= y && my < y + h;
+};
+// Draws a button, and returns true on the frame it's clicked.
+// The cut slides across them when the mouse is there.
+var button = function(x, y, w, h, text0, main) {
+    var hot = uiOn && over(x, y, w, h), id = "button" + text0 + x + "," + y;
+    var glow = glideTo(id + "c", hot ? 1 : 0, 0.22), col = main ? UI.greenLow : UI.blue;
+    var sink = glideTo(id, hot && mouseIsPressed ? 2 : 0, 0.4), cutX = x + w - glow * (w * 0.5 + h * 0.5);
+    x += sink;
+    y += sink;
+    w -= sink * 2;
+    h -= sink * 2;
+    noStroke();
+    ink(col);
+    rect(x, y, w, h);
+    if (glow > 0.02) {
+        ink(main ? UI.green : UI.blueHi);
+        quad(Math.min(x + w, cutX + h * glow), y, x + w, y, x + w, y + h, cutX, y + h);
+    }
+    textAlign(CENTER, CENTER);
+    write(text0, x + w / 2, y + h / 2, Math.min(18, h * 0.5, (w - 14) / text0.length / 0.6), UI.cream, true);
+    if (hot) {
+        pointer = true;
+    }
+    return hot && clicked;
+};
+var paintGear = function(x, y, s, angle) {
+    pushMatrix();
+    translate(x, y);
+    rotate(angle);
+    noStroke();
+    fill(255);
+    for (var i = 0; i < 4; i++) {
+        rect(-s * 0.13, -s / 2, s * 0.26, s, 1);
+        rotate(45);
+    }
+    ellipse(0, 0, s * 0.72, s * 0.72);
+    ink(UI.slot);
+    ellipse(0, 0, s * 0.3, s * 0.3);
+    popMatrix();
+};
+// The glorious help button, and its friend the settings button
+var roundButton = function(x, y, size, what) {
+    var hot = uiOn && over(x - size / 2, y - size / 2, size, size);
+    var s = size * glideTo("round" + what + x, hot ? 1.2 : 1, 0.15);
+    noStroke();
+    ink(mix(UI.panel, UI.blue, limit((s / size - 1) * 5, 0, 1)), 235);
+    ellipse(x, y, s, s);
+    if (what === "?") {
+        textAlign(CENTER, CENTER);
+        write("?", x, y, s / 1.6, UI.cream, true);
+    } else {
+        paintGear(x, y, s * 0.6, (s / size - 1) * 450);
+    }
+    if (hot) {
+        pointer = true;
+    }
+    return hot && clicked;
+};
+// A slot like the ones in the hotbar. Returns true while the mouse is on it.
+var slot = function(x, y, w, h, chosen) {
+    var hot = uiOn && over(x, y, w, h);
+    noStroke();
+    ink(hot ? shade(UI.slot, 0.12) : UI.slot);
+    rect(x, y, w, h);
+    if (chosen) {
+        noFill();
+        pen(UI.select, 3);
+        rect(x, y, w, h);
+    }
+    noStroke();
+    if (hot) {
+        pointer = true;
+    }
+    return hot;
+};
+var closePanel = function() {
+    panel = "";
+    typingSign = null;
+    clicked = false;
+};
+// A little keyboard key. Returns how wide it is.
+var keyCap = function(s, x, y) {
+    var w = Math.max(22, s.length * 8 + 12);
+    noStroke();
+    ink(UI.slot);
+    rect(x, y - 10, w, 20);
+    textAlign(CENTER, CENTER);
+    write(s, x + w / 2, y, 13, UI.cream, true);
+    textAlign(LEFT, CENTER);
+    return w;
+};
+var card = function(x, y, w, h, title, closeKey) {
+    noStroke();
+    ink(UI.panel);
+    // One corner is cut off
+    beginShape();
+    vertex(x, y);
+    vertex(x + w, y);
+    vertex(x + w, y + h - 34);
+    vertex(x + w - 34, y + h);
+    vertex(x, y + h);
+    endShape(CLOSE);
+    blockText(title, x + 22, y + 18, 3.2, UI.cream);
+    if (closeKey) {
+        keyCap(closeKey, x + w - 82, y + 28);
+    }
+    if (button(x + w - 50, y + 13, 30, 30, "X")) {
+        closePanel();
+    }
+};
+var icon = function(t, x, y, size) {
+    var wide = t === "P" || t === "v" ? 0.5 : 1;
+    pushMatrix();
+    translate(x, y + (wide < 1 ? size / 4 : 0));
+    scale(size / T * wide);
+    if (wide < 1) {
+        paint[t]();
+    } else {
+        stamp(t + "|" + (t === "r" ? themeName() : t === "@" ? playerColor : "") + "|" + (BLOCKS[t].sides ? 15 : 0) + "|" + "", 0, 0);
+    }
+    popMatrix();
+};
+var levelName = function() {
+    return "Level: " + (level < tutorialLevelCount ? "Tutorial" : level + 1 - tutorialLevelCount);
+};
+var wrapWords = function(s, w) {
+    var out = [], paragraphs = s.split("\n"), i, j, words, now;
+    for (i = 0; i < paragraphs.length; i++) {
+        words = paragraphs[i].split(" ");
+        now = words[0];
+        for (j = 1; j < words.length; j++) {
+            if (textWidth(now + " " + words[j]) > w) {
+                out.push(now);
+                now = words[j];
+            } else {
+                now += " " + words[j];
+            }
+        }
+        out.push(now);
+    }
+    return out;
+};
+// typed: how many letters to show, for the typing effect
+var writeWrapped = function(s, x, y, w, size, col, bold, typed) {
+    textFont(bold ? FONT_BOLD : FONT);
+    textSize(size);
+    var lines = wrapWords(s, w), left = typed === undefined ? 9999 : typed;
+    for (var i = 0; i < lines.length && left > 0; i++) {
+        write(lines[i].substring(0, left), x, y + i * size * 1.3, size, col, bold);
+        left -= lines[i].length;
+    }
+    return lines.length * size * 1.3;
+};
+
+
+// Colours that are different on the little maps
+var MAP_COLORS = {
+    r: [160, 140, 220], w: [40, 150, 255], "@": [255, 34, 34], p: [255, 190, 40], L: [192, 124, 66], k: [255, 214, 50], c: [220, 20, 40],
+    t: [0, 190, 200], "^": [90, 170, 235], O: [255, 220, 90], a: [186, 190, 210], "!": [220, 224, 236]
+};
+var drawMiniMap = function(map, x, y, w, h) {
+    var r, c, start, t, wide = 0;
+    for (r = 0; r < map.length; r++) {
+        wide = Math.max(wide, map[r].length);
+    }
+    var s = Math.min(w / wide, h / map.length, 9);
+    x += (w - wide * s) / 2;
+    y += (h - map.length * s) / 2;
+    noStroke();
+    for (r = 0; r < map.length; r++) {
+        for (c = 0; c < map[r].length; c++) {
+            t = map[r][c];
+            start = c;
+            while (map[r][c + 1] === t) {
+                c++;
+            }
+            if (t !== "-") {
+                ink(MAP_COLORS[t] || (TONES[t] ? TONES[t][0] : UI.cream));
+                rect(x + start * s, y + r * s, (c - start + 1) * s + 0.3, s + 0.3);
+            }
+        }
+    }
+};
+
+var drawBlocksPanel = function() {
+    var i, j, x, y, t, tip = brush, s;
+    card(60, 66, 480, 468, "Inventory", "E");
+    for (i = 0; i < inventoryRows.length; i++) {
+        y = 118 + i * 56;
+        textAlign(LEFT, CENTER);
+        write(inventoryRows[i][0], 78, y + 25, 15, UI.cream, true);
+        for (j = 0; j < inventoryRows[i][1].length; j++) {
+            t = inventoryRows[i][1][j];
+            x = 150 + j * 54;
+            var hot = slot(x, y, 48, 48, t === brush);
+            s = 30 * glideTo("inv" + t, hot ? 1.3 : 1, 0.25);
+            icon(t, x + 24 - s / 2, y + 24 - s / 2, s);
+            if (hot) {
+                tip = t;
+                if (clicked) {
+                    chooseBlock(t);
+                    closePanel();
+                }
+            }
+        }
+    }
+    textAlign(LEFT, CENTER);
+    write(BLOCKS[tip].name, 78, 474, 20, UI.cream, true);
+    write(BLOCKS[tip].tip, 78, 501, 15, UI.mute, true);
+};
+var drawNewPanel = function() {
+    var i, x, y, copy;
+    card(50, 40, 500, 520, "New level", "N");
+    for (i = 0; i <= templates.length; i++) {
+        copy = i === templates.length;          // the last one copies this level
+        x = 70 + (i % 3) * 157;
+        y = 98 + fl(i / 3) * 148;
+        var hot = slot(x, y, 146, 138), k = glideTo("map" + i, hot ? 1 : 0, 0.2);
+        drawMiniMap(copy ? grid : templates[i].map, x + 12 - k * 5, y + 10 - k * 4, 122 + k * 10, 94 + k * 8);
+        textAlign(CENTER, CENTER);
+        write(copy ? "Copy this one" : templates[i].name, x + 73, y + 122, 16, UI.cream, true);
+        if (hot && clicked) {
+            if (copy) {
+                duplicateLevel();
+            } else {
+                addLevel(templates[i].map, templates[i].name);
+            }
+            closePanel();
+            return;
+        }
+    }
+};
+var deleteAsked = false;
+var drawStylePanel = function() {
+    var i, x, y, t, c, k;
+    card(50, 60, 500, 480, "Style", "B");
+    textAlign(LEFT, CENTER);
+    write("Background", 70, 118, 17, UI.cream, true);
+    for (i = 0; i < themeOrder.length; i++) {
+        t = themeOrder[i];
+        x = 70 + (i % 4) * 117;
+        y = 134 + fl(i / 4) * 104;
+        var hot = slot(x, y, 109, 94, themeName() === t);
+        image(themePreviews[t], x + 4, y + 4, 101, 66);
+        textAlign(CENTER, CENTER);
+        write(THEMES[t].name, x + 54, y + 82, 15, UI.cream, true);
+        if (hot && clicked) {
+            levelBackgrounds[level] = t;
+            clearSkins();
+        }
+    }
+    textAlign(LEFT, CENTER);
+    write("Player", 70, 360, 17, UI.cream, true);
+    for (i = 0; i < heroColorOrder.length; i++) {
+        c = heroColorOrder[i];
+        x = 70 + i * 66;
+        k = slot(x, 378, 58, 58, playerColor === c);
+        var hop = glideTo("hop" + c, k ? 1 : 0, 0.2);
+        paintHero(x + 13, 391 - hop * Math.abs(Math.sin(time * 0.12)) * 9, 32, 32, limit((mx - x - 29) / 60, -3, 3), limit((my - 407) / 50, -4, 4), HERO_COLORS[c], 0, hop);
+        if (k && clicked) {
+            playerColor = c;
+            clearSkins();
+        }
+    }
+    if (button(70, 470, 160, 38, "Duplicate level")) {
+        duplicateLevel();
+        closePanel();
+        return;
+    }
+    if (MAP.length > 1 && button(250, 470, deleteAsked ? 270 : 160, 38, deleteAsked ? "Really? You can't undo it" : "Delete level", deleteAsked)) {
+        if (deleteAsked) {
+            deleteLevel();
+            closePanel();
+        }
+        deleteAsked = !deleteAsked;
+    }
+};
+
+// --- Settings ---
+var defaultSettings = JSON.stringify([settings, targetFPS, delag, instantRespawn]);
+var sliding = "";           // the slider being dragged
+var SETTING_X = 305;        // where the controls start
+
+// The little guy is the knob. He smiles when something is on.
+var toggle = function(y, id, on) {
+    var hot = uiOn && over(60, y - 16, 480, 32);
+    var k = glideTo("toggle" + id, on ? 1 : 0, 0.2), x = SETTING_X + 4 + k * 40;
+    noStroke();
+    ink(mix(UI.slot, UI.greenLow, k));
+    rect(SETTING_X, y - 13, 70, 26);
+    if (k > 0.5) {
+        paintHero(x, y - 11, 22, 22, 2, 0, heroColor(), 0, 0);
+    } else {
+        paintEnemy(x, y - 11, 22, 22, -0.6);
+    }
+    textAlign(LEFT, CENTER);
+    write(on ? "On" : "Off", SETTING_X + 82, y, 16, UI.cream, true);
+    if (hot) {
+        pointer = true;
+    }
+    return hot && clicked;
+};
+// shown (optional) is written instead of the number
+var slider = function(y, id, value, lo, hi, snap, shown) {
+    var w = 150, x = SETTING_X, hot = uiOn && over(x - 14, y - 16, w + 28, 32);
+    if (hot && clicked) {
+        sliding = id;
+    }
+    if (sliding === id) {
+        value = limit(Math.round((lo + (mx - x) / w * (hi - lo)) / snap) * snap, lo, hi);
+        value = Math.round(value * 100) / 100;
+        if (!mouseIsPressed) {
+            sliding = "";
+        }
+    }
+    var to = (value - lo) / (hi - lo) * w, at = glideTo("slide" + id, to, 0.35);
+    noStroke();
+    ink(UI.slot);
+    rect(x, y - 3, w, 6);
+    ink(UI.blue);
+    rect(x, y - 3, at, 6);
+    pushMatrix();
+    translate(x + at, y + 11);
+    rotate((to - at) * 1.5);
+    paintHero(-12, -24, 24, 24, limit((to - at) / 4, -3, 3), 0, heroColor(), 0, glideTo("bite" + id, sliding === id ? 1 : 0, 0.25));
+    popMatrix();
+    textAlign(LEFT, CENTER);
+    write(shown || String(value), x + w + 16, y, shown ? 14 : 16, UI.cream, true);
+    if (hot || sliding === id) {
+        pointer = true;
+    }
+    return value;
+};
+// A row of options. Returns the one that is picked.
+var choice = function(y, names, values, now) {
+    var w = 224 / names.length, i, x;
+    for (i = 0; i < names.length; i++) {
+        x = SETTING_X + i * w;
+        var hot = slot(x, y - 13, w - 6, 26, values[i] === now);
+        textAlign(CENTER, CENTER);
+        write(names[i], x + w / 2 - 3, y, 15 * glideTo("choice" + names[i] + y, hot ? 1.15 : 1, 0.2), values[i] === now ? UI.yellow : UI.cream, true);
+        if (hot && clicked) {
+            now = values[i];
+        }
+    }
+    return now;
+};
+var settingsTab = 0;
+var settingY = 0;
+var settingRow = function(name) {
+    settingY += 41;
+    textAlign(LEFT, CENTER);
+    write(name, 72, settingY, 16, UI.cream, true);
+    return settingY;
+};
+// An on/off setting
+var settingToggle = function(name, id) {
+    if (toggle(settingRow(name), id, settings[id])) {
+        settings[id] = !settings[id];
+        return true;
+    }
+    return false;
+};
+var drawGameSettings = function() {
+    var old = targetFPS, fps = targetFPS || 246;
+    // One notch past 240 is unlimited
+    fps = slider(settingRow("Frame rate"), "frames", fps, 30, 246, 6, fps > 240 ? "Unlimited" : fps + " FPS");
+    targetFPS = fps > 240 ? 0 : fps;
+    if (targetFPS !== old) {
+        applyFrameRate();
+    }
+    settingToggle("Show FPS", "showFPS");
+    settingToggle("Show timer", "timer");
+    settings.zoom = slider(settingRow("Camera zoom"), "zoom", settings.zoom, 0.8, 2.4, 0.1);
+    settings.cameraSpeed = slider(settingRow("Camera speed"), "speed", settings.cameraSpeed, 1, 10, 1);
+    if (settingToggle("Screen shake", "shake")) {
+        shake = settings.shake ? 6 : 0;
+    }
+    if (!gameComplete) {
+        settingToggle("Grid in the editor", "grid");
+        if (toggle(settingRow("Respawn right away"), "respawn", instantRespawn)) {
+            instantRespawn = !instantRespawn;
+        }
+    }
+};
+// What each quality changes: particles, dots, waves, wobble, simple backgrounds
+var QUALITY = [[0, false, false, false, true], [0.5, false, true, true, false], [1, true, true, true, false]];
+var drawGraphicsSettings = function() {
+    var i, now = -1, picked, q;
+    for (i = 0; i < 3; i++) {
+        q = QUALITY[i];
+        if (settings.particles === q[0] && settings.dots === q[1] && settings.waves === q[2] && settings.wobble === q[3] && delag === q[4]) {
+            now = i;
+        }
+    }
+    picked = choice(settingRow("Quality"), ["Low", "Medium", "High"], [0, 1, 2], now);
+    if (picked !== now) {
+        q = QUALITY[picked];
+        settings.particles = q[0];
+        settings.dots = q[1];
+        settings.waves = q[2];
+        settings.wobble = q[3];
+        delag = q[4];
+    }
+    settings.particles = choice(settingRow("Particles"), ["None", "Some", "Lots"], [0, 0.5, 1], settings.particles);
+    if (toggle(settingRow("Scenery"), "scenery", !delag)) {
+        delag = !delag;
+    }
+    settingToggle("Background dots", "dots");
+    settingToggle("Moving liquids", "waves");
+    settingToggle("Bouncy blocks", "wobble");
+};
+var drawSettingsPanel = function() {
+    var i, names = ["Game", "Graphics"];
+    card(50, 40, 500, 520, "Settings", "O");
+    for (i = 0; i < 2; i++) {
+        if (slot(72 + i * 120, 94, 112, 30, settingsTab === i) && clicked) {
+            settingsTab = i;
+            sliding = "";
+            clicked = false;
+        }
+        textAlign(CENTER, CENTER);
+        write(names[i], 128 + i * 120, 109, 16, settingsTab === i ? UI.yellow : UI.cream, true);
+    }
+    settingY = 118;
+    if (settingsTab) {
+        drawGraphicsSettings();
+    } else {
+        drawGameSettings();
+    }
+    if (!gameComplete) {
+        textAlign(LEFT, CENTER);
+        write("Print your game to", 72, 498, 14, UI.mute, true);
+        write("keep these settings.", 72, 516, 14, UI.mute, true);
+    }
+    if (button(SETTING_X, 488, 200, 38, "Reset settings")) {
+        var was = JSON.parse(defaultSettings);
+        settings = was[0];
+        targetFPS = was[1];
+        delag = was[2];
+        instantRespawn = was[3];
+        applyFrameRate();
+    }
+};
+
+var EDIT_HELP = [
+    ["Left click", "Place"], ["Right click", "Erase"], ["1 - 9", "Pick from the hotbar"], ["E", "Inventory"],
+    ["Arrows/WASD", "Move the camera"], ["[  and  ]", "Zoom out and in"], ["R", "Camera to the player"], ["Q", "Pick the block under the mouse"],
+    ["Shift+Drag", "Fill a box"], ["Z  Shift+Z", "Undo and redo"], ["F", "Play from the mouse"],
+    ["Enter", "Play the level"], ["-  and  +", "Switch level"], ["N", "New level"], ["B", "Style"], ["O", "Settings"],
+    ["P", "Print your game"], ["T", "Thumbnail"], ["L", "Simple backgrounds"], ["Y", "Debug info"]
+];
+var PLAY_HELP = [
+    ["A/Left", "Move left"], ["D/Right", "Move right"], ["W/Up", "Jump, swim, climb"],
+    ["S/Down", "Climb down, drop through planks"], ["Space", "Use a super jump"], ["Shift", "Use speed"],
+    ["R", "Restart the level"], ["O", "Settings"], ["L", "Simple backgrounds"], ["Y", "Debug info"]
+];
+var drawHelpPanel = function() {
+    var list = editingMode ? EDIT_HELP : PLAY_HELP, i, k, gap = Math.min(27, 470 / list.length), h = 84 + list.length * gap, y = 300 - h / 2;
+    card(50, y, 500, h, "Controls", "");
+    for (i = 0; i < list.length; i++) {
+        // The rows slide in one after another
+        k = 1 - pop((panelAge - i * 1.5) / 18);
+        if (k < 1) {
+            keyCap(list[i][0], 72 - k * 60, y + 80 + i * gap);
+            write(list[i][1], 222 + k * 60, y + 80 + i * gap, 16, UI.mute, true, 255 * limit(1 - k, 0, 1));
+        }
+    }
+};
+var shownSign = {sText: ""};
+var drawSignPanel = function() {
+    shownSign = typingSign || shownSign;
+    var text0 = shownSign.sText, i;
+    blockText("Write a sign", 300 - blockWidth("Write a sign", 4.4) / 2, 92, 4.4, UI.cream);
+    noStroke();
+    ink(shade(TONES.o[0], -0.3));
+    rect(284, 420, 32, 300);
+    twoTone(40, 150, 520, 290, TONES.o[0], TONES.o[1]);
+    textAlign(CENTER, CENTER);
+    i = Math.max(16, Math.min(26, 26 - (text0.length - 120) / 12));
+    writeWrapped(text0 + (time % 50 < 25 ? "|" : " "), 300, 190, 450, i, UI.ink, true);
+    if (button(225, 480, 150, 44, "Done", true)) {
+        closePanel();
+    }
+};
+
+// Opens and closes the panels
+var PANELS = {
+    blocks: drawBlocksPanel, new: drawNewPanel, style: drawStylePanel,
+    settings: drawSettingsPanel, help: drawHelpPanel, sign: drawSignPanel
+};
+var panelShown = "", panelOpen = 0, panelAge = 0;
+var drawPanels = function() {
+    var k, oldX = mx, oldY = my, closing;
+    if (panel && panel !== panelShown) {
+        panelShown = panel;
+        panelOpen = panelAge = 0;
+    }
+    if (!panelShown) {
+        return;
+    }
+    panelAge += dt;
+    panelOpen = limit(panelOpen + dt * (panel ? 1 / 16 : -1 / 8), 0, 1);
+    if (!panel && panelOpen === 0) {
+        panelShown = "";
+        return;
+    }
+    noStroke();
+    fill(0, 0, 0, 140 * panelOpen);
+    rect(0, 0, VW, VH);
+    closing = !panel;
+    k = closing ? panelOpen : 0.5 + 0.5 * pop(panelOpen);
+    uiOn = !closing;
+    pushMatrix();
+    translate(VW / 2, VH / 2);
+    scale(k);
+    translate(-VW / 2, -VH / 2);
+    mx = closing ? -9999 : (mx - VW / 2) / k + VW / 2;
+    my = (my - VH / 2) / k + VH / 2;
+    centered(PANELS[panelShown]);
+    mx = oldX;
+    my = oldY;
+    popMatrix();
+    uiOn = true;
+};
+var openPanel = function(name) {
+    panel = panel === name ? "" : name;
+    deleteAsked = false;
+    clicked = false;
+    sliding = "";
+};
+
+var drawEditorBars = function() {
+    var i, x, hot, s;
+    noStroke();
+    ink(UI.panel);
+    rect(0, 0, VW, 46);
+
+    if (level > 0 && button(8, 8, 26, 30, "<")) {
+        openLevel(level - 1);
+    }
+    textAlign(CENTER, CENTER);
+    write(level < tutorialLevelCount ? "Tutorial" : "Level: " + (level + 1 - tutorialLevelCount), 82, 23, 14, UI.cream, true);
+    if (level < MAP.length - 1 && button(130, 8, 26, 30, ">")) {
+        openLevel(level + 1);
+    }
+    if (button(166, 8, 48, 30, "New")) {
+        openPanel("new");
+    }
+    if (button(220, 8, 56, 30, "Style")) {
+        openPanel("style");
+    }
+    if (button(282, 8, 48, 30, "Undo")) {
+        undo();
+    }
+    if (!online && button(336, 8, 56, 30, "Print")) {
+        printGame();
+    }
+    if (roundButton(VW - 178, 23, 32, "?")) {
+        openPanel("help");
+    }
+    if (roundButton(VW - 138, 23, 32, "gear")) {
+        openPanel("settings");
+    }
+    if (button(VW - 112, 8, 102, 30, "Play", true)) {
+        setEditing(false);
+        clicked = false;
+        return;
+    }
+
+    noStroke();
+    ink(UI.panel);
+    rect(OX + 18, VH - 66, 564, 66);
+    for (i = 0; i < 10; i++) {
+        x = OX + 25 + i * 55;
+        hot = uiOn && over(x, VH - 60, 55, 53);
+        s = glideTo("hot" + i, hot ? 1.2 : 1, 0.25);
+        noStroke();
+        ink(hot ? shade(UI.slot, 0.12) : UI.slot);
+        rect(x + 3, VH - 58, 49, 50);
+        if (i < 9) {
+            icon(hotbar[i], x + 27 - 15 * s, VH - 34 - 15 * s, 30 * s);
+        } else {
+            fill(255);
+            for (var j = 0; j < 3; j++) {
+                ellipse(x + 13 + j * 14.5, VH - 34 - (hot ? Math.sin(time * 0.2 - j) * 4 : 0), 10, 10);
+            }
+        }
+        textAlign(RIGHT, BOTTOM);
+        write((i + 1) % 10, x + 49, VH - 9, 11, UI.mute, true);
+        if (hot) {
+            pointer = true;
+            if (clicked) {
+                if (i < 9) {
+                    chooseBlock(hotbar[i]);
+                } else {
+                    openPanel("blocks");
+                }
+            }
+        }
+    }
+    // The outline slides to the block you picked
+    x = OX + 25 + glideTo("picked", selectedSlot, 0.3) * 55;
+    noFill();
+    pen(UI.select, 3);
+    rect(x + 3, VH - 58, 49, 50);
+    noStroke();
+    textFont(FONT_BOLD);
+    textSize(15);
+    s = textWidth(BLOCKS[brush].name);
+    textSize(13);
+    ink(UI.panel);
+    rect(OX + 18, VH - 90, s + textWidth(BLOCKS[brush].tip) + 34, 24);
+    textAlign(LEFT, CENTER);
+    write(BLOCKS[brush].name, OX + 26, VH - 77, 15, UI.cream, true);
+    write(BLOCKS[brush].tip, OX + 38 + s, VH - 77, 13, UI.mute, true);
+};
+var drawBlueprint = function() {
+    var z = T * cam.zoom, x, y, a = 70 * glideTo("grid", settings.grid ? 1 : 0, 0.15);
+    background(UI.blueprint[0], UI.blueprint[1], UI.blueprint[2]);
+    // the area that is part of the level
+    noStroke();
+    ink(shade(UI.blueprint, 0.07));
+    rect(MIDX - cam.x * cam.zoom, MIDY - cam.y * cam.zoom, cols * z, rows * z);
+    if (a < 2) {
+        return;
+    }
+    // A thicker line every 5 blocks makes it easy to count
+    var c = Math.floor(cam.x / T - MIDX / z), r = Math.floor(cam.y / T - MIDY / z);
+    for (x = MIDX + (c * T - cam.x) * cam.zoom; x < VW; x += z) {
+        pen(UI.line, c % 5 ? 1 : 2, a);
+        line(x, 0, x, VH);
+        c++;
+    }
+    for (y = MIDY + (r * T - cam.y) * cam.zoom; y < VH; y += z) {
+        pen(UI.line, r % 5 ? 1 : 2, a);
+        line(0, y, VW, y);
+        r++;
+    }
+    noStroke();
+};
+var runEditor = function() {
+    var cell, k, z = T * cam.zoom, x, y, speed = 11 * dt / cam.zoom, free = !panel && tourStep < 0;
+    if (panel !== "sign") {
+        if (keys[UP] || keys[87]) { cam.ty -= speed; }
+        if (keys[DOWN] || keys[83]) { cam.ty += speed; }
+        if (keys[LEFT] || keys[65]) { cam.tx -= speed; }
+        if (keys[RIGHT] || keys[68]) { cam.tx += speed; }
+    }
+    cam.x += (cam.tx - cam.x) * ease(0.2);
+    cam.y += (cam.ty - cam.y) * ease(0.2);
+    cam.zoom += (editZoom - cam.zoom) * ease(0.2);
+    levelAge = 99;
+    for (stepClock = Math.min(6, stepClock + dt); stepClock >= 1; stepClock--) {
+        stepEffects();
+    }
+    drawBlueprint();
+    drawWorld();
+
+    if (free && my > 46 && my < VH - 63) {
+        cell = cellAt(mx, my);
+        if (clicked && pressY > 46 && pressY < VH - 63 && keys[SHIFT] && brush !== "@" && brush !== "?") {
+            boxFrom = cellAt(pressX, pressY);
+            boxFrom.t = mouseButton === LEFT ? brush : "-";
+        } else if (clicked && pressY > 46 && pressY < VH - 63) {
+            painting = mouseButton === LEFT ? 1 : 2;
+            lastCell = cellAt(pressX, pressY);
+            remember();
+            paintLine(lastCell, lastCell, painting === 1 ? brush : "-");
+            cell = cellAt(mx, my);
+        }
+        // Even a tap that is over before this frame draws its whole stroke
+        if (painting && !panel && (cell.c !== lastCell.c || cell.r !== lastCell.r)) {
+            paintLine(lastCell, cell, painting === 1 ? brush : "-");
+            cell = cellAt(mx, my);
+        }
+        // ghost of the block about to be placed
+        if (!panel) {
+            x = MIDX + (glideTo("cursorX", cell.c, 0.45) * T - cam.x) * cam.zoom;
+            y = MIDY + (glideTo("cursorY", cell.r, 0.45) * T - cam.y) * cam.zoom;
+            if (!painting && brush !== "-") {
+                k = z * (0.55 + 0.05 * Math.sin(time * 0.1));
+                icon(brush, x + (z - k) / 2, y + (z - k) / 2, k);
+            }
+            noFill();
+            if (boxFrom) {
+                pen(boxFrom.t === "-" ? UI.redHi : UI.select, 4);
+                rect(MIDX + (Math.min(boxFrom.c, cell.c) * T - cam.x) * cam.zoom, MIDY + (Math.min(boxFrom.r, cell.r) * T - cam.y) * cam.zoom,
+                    (Math.abs(boxFrom.c - cell.c) + 1) * z, (Math.abs(boxFrom.r - cell.r) + 1) * z);
+            } else {
+                pen(brush === "-" || painting === 2 ? UI.redHi : UI.select, 4);
+                rect(x, y, z * (brush === "P" || brush === "v" ? 2 : 1), z);
+            }
+            noStroke();
+        }
+    }
+    if (!mouseIsPressed) {
+        painting = 0;
+        if (boxFrom && free) {
+            remember();
+            fillBox(boxFrom, cellAt(mx, my), boxFrom.t);
+        }
+        boxFrom = null;
+    }
+    uiOn = free;
+    drawEditorBars();
+};
+
+// --- Things on the screen while playing ---
+
+// Coins and keys fly up to the counter
+var flyers = [];
+var drawFlyers = function(t, x, y) {
+    for (var i = flyers.length - 1; i >= 0; i--) {
+        var o = flyers[i];
+        if (o.t !== t) {
+            continue;
+        }
+        if (!o.age) {
+            o.sx = (o.x - cam.x) * cam.zoom + MIDX;
+            o.sy = (o.y - cam.y) * cam.zoom + MIDY;
+        }
+        o.age += dt;
+        var k = Math.min(1, o.age / 30);
+        k = k * k * (3 - 2 * k);
+        icon(t, o.sx + (x - o.sx) * k - 15, o.sy + (y - o.sy) * k - 15 - Math.sin(k * Math.PI) * 40, 40 - 10 * k);
+        if (o.age >= 30) {
+            flyers.splice(i, 1);
+            anims["count" + t] = 1.7;
+        }
+    }
+};
+var counter = function(t, y, s) {
+    var k = glideTo("count" + t, 1, 0.12);
+    icon(t, 25 - 15 * k, y - 15 * k, 30 * k);
+    textAlign(LEFT, CENTER);
+    write(s, 48, y, 20 * k, UI.cream, true);
+    drawFlyers(t, 25, y);
+};
+var meter = function(id, y, amount, col) {
+    var k = glideTo("meter" + id, amount, 0.2, 0);
+    noStroke();
+    ink(UI.panel, 200);
+    rect(44, y + 11, 120, 10);
+    ink(col);
+    rect(44, y + 11, 120 * k, 10);
+    icon(id, 10, y + 1, 30);
+};
+var signShown = "", signAge = 0;
+// Minutes, seconds and tenths
+var timeText = function() {
+    var tenths = fl(playTime / 6), sec = fl(tenths / 10) % 60;
+    return fl(tenths / 600) + ":" + (sec < 10 ? "0" : "") + sec + "." + tenths % 10;
+};
+var drawHud = function() {
+    var y = 62, i, lines, s = null, r, c, k;
+    textAlign(LEFT, CENTER);
+    blockText(levelName(), 14, 16, 2.6, UI.cream);
+    if (coinsTotal > 0) {
+        counter("$", y, coinsFound + "/" + coinsTotal);
+        y += 36;
+    }
+    if (keysHeld > 0) {
+        counter("k", y, "x" + keysHeld);
+        y += 36;
+    } else {
+        drawFlyers("k", 25, y);
+    }
+    if (superJumpCount > 0) {
+        for (i = Math.min(3, superJumpCount) - 1; i >= 0; i--) {
+            pushMatrix();
+            translate(6 + i * 26, y - 16);
+            scale(0.9);
+            stamp("j||0|1", 0, 0);
+            paintSpin(0, 0, -time * 6);
+            popMatrix();
+        }
+        textAlign(LEFT, CENTER);
+        write(superJumpCount + "x", 46 + Math.min(2, superJumpCount - 1) * 26, y, 20, UI.cream, true);
+        keyCap("Space", 86 + Math.min(2, superJumpCount - 1) * 26, y);
+        y += 36;
+    }
+    if (speedPowerUpCount > 0) {
+        meter("S", y - 8, speedPowerUpCount / 100, [255, 200, 0]);
+        y += 38;
+    }
+    if (shieldCount > 0) {
+        meter("h", y - 8, shieldCount / 500, [50, 130, 255]);
+    }
+    if (settings.timer) {
+        textAlign(CENTER, CENTER);
+        write(timeText(), MIDX, 26, 20, UI.cream, true);
+    }
+    if (roundButton(VW - 36, 36, 46, "?")) {
+        openPanel("help");
+    }
+    if (roundButton(VW - 94, 36, 46, "gear")) {
+        openPanel("settings");
+    }
+    if (!gameComplete && !visiting() && button(VW - 208, 19, 80, 34, "Edit")) {
+        setEditing(true);
+        clicked = false;
+        return;
+    }
+    // Sign text
+    for (r = fl(p.y / T); r <= fl((p.y + p.h - 0.01) / T); r++) {
+        for (c = fl(p.x / T); c <= fl((p.x + p.w - 0.01) / T); c++) {
+            if (tileAt(c, r) === "?") {
+                s = signTextAt(c, r) || s;
+            }
+        }
+    }
+    k = glideTo("sign", s && s.sText ? 1 : 0, 0.2);
+    if (s && s.sText) {
+        signAge = signShown === s.sText ? signAge + dt : 0;
+        signShown = s.sText;
+    }
+    if (k > 0.02) {
+        textFont(FONT_BOLD);
+        textSize(24);
+        lines = wrapWords(signShown, 500);
+        pushMatrix();
+        translate(0, (1 - pop(k)) * 200);
+        noStroke();
+        ink(UI.panel, 235);
+        rect(MIDX - 270, VH - 130 - lines.length * 16, 540, lines.length * 32 + 24);
+        textAlign(CENTER, CENTER);
+        writeWrapped(signShown, MIDX, VH - 101 - lines.length * 16, 500, 24, UI.cream, true, signAge * 1.5);
+        popMatrix();
+        if (!s) {
+            signAge = 0;
+        }
+    }
+};
+var drawDebug = function() {
+    var list = [
+        ["Debug Mode", UI.cream],
+        ["Player X: " + p.x.toFixed(2), UI.cream], ["Player Y: " + p.y.toFixed(2), UI.cream],
+        ["Speed X: " + p.xSpeed.toFixed(2), UI.cream], ["Speed Y: " + p.yVel.toFixed(2), UI.cream],
+        ["Size: " + cols + " x " + rows, UI.cream], ["Particles: " + particles.length, UI.cream],
+        ["Sprites: " + Object.keys(sprites).length, UI.cream], ["Delta time: " + dt.toFixed(2), UI.cream],
+        [Math.round(frameRateNow) + " FPS", UI.cream]
+    ];
+    noStroke();
+    fill(0, 0, 0, 170);
+    rect(VW - 200, 70, 190, 20 + list.length * 20, 8);
+    textAlign(LEFT, CENTER);
+    for (var i = 0; i < list.length; i++) {
+        write(list[i][0], VW - 190, 90 + i * 20, 13, list[i][1], true);
+    }
+};
+
+// The guided tour. Each step can point at part of the screen: [x, y, width, height].
+// "bar" spots move with the bar at the bottom, and "right" ones stick to the right.
+var TOUR = [
+    ["Alright! Let's start with controls. Use the arrow keys or WASD to move around your camera. If you ever get lost, press R.", null],
+    ["At the bottom of your screen is your hotbar. Press 1 to 9, or click, to pick a block. Left click to add it and right click to erase.", [20, 534, 505, 62], "bar"],
+    ["To access other blocks, press E or the 3 dots.", [518, 534, 62, 62], "bar"],
+    ["Switch levels here, or start a new one from a template.", [4, 3, 214, 40]],
+    ["Style changes the background of this level and the color of your player.", [217, 3, 62, 40]],
+    ["Made a mistake? Undo it, or press Z.", [279, 3, 54, 40]],
+    ["Press Play or Enter to test out your level. Press it again to go back to the level editor.", [485, 3, 112, 40], "right"],
+    ["This is the settings page. You can change the camera, frame rate, graphics and more.", [441, 3, 42, 40], "right"],
+    ["Once you are done with your game, press Print and follow the instructions at the top of the code.", [333, 3, 62, 40]],
+    ["That's all from me! All controls are listed under the ? button. Have fun making a platformer!", [401, 3, 42, 40], "right"]
+];
+var tourAge = 0;
+var tourSpot = [300, 300, 0, 0];
+var drawTour = function() {
+    var step = TOUR[tourStep], i, spot = step[1] ? step[1].slice() : [VW / 2, VH / 2, 0, 0], k = ease(0.18);
+    if (step[1]) {
+        spot[0] += step[2] === "bar" ? OX : step[2] === "right" ? OX * 2 : 0;
+        spot[1] += step[2] === "bar" ? OY * 2 : 0;
+    }
+    // The spotlight slides from one thing to the next
+    for (i = 0; i < 4; i++) {
+        tourSpot[i] += (spot[i] - tourSpot[i]) * k;
+    }
+    spot = tourSpot;
+    tourAge += dt;
+    noStroke();
+    fill(0, 0, 0, 150);
+    rect(0, 0, VW, spot[1]);
+    rect(0, spot[1], spot[0], spot[3]);
+    rect(spot[0] + spot[2], spot[1], VW - spot[0] - spot[2], spot[3]);
+    rect(0, spot[1] + spot[3], VW, VH - spot[1] - spot[3]);
+    if (step[1]) {
+        noFill();
+        pen(UI.yellow, 4 + Math.sin(time * 0.1) * 1.5);
+        rect(spot[0], spot[1], spot[2], spot[3], 4);
+        noStroke();
+    }
+    centered(drawTourCard);
+};
+var drawTourCard = function() {
+    var step = TOUR[tourStep], was = tourStep;
+    noStroke();
+    ink(UI.panel);
+    rect(90, 200, 420, 210);
+    paintHandD(100, 205 + Math.sin(time * 0.08) * 5, 0.75, -20 + Math.sin(time * 0.05) * 4);
+    textAlign(LEFT, CENTER);
+    writeWrapped(step[0], 150, 232, 345, 19, UI.cream, true, tourAge);
+    uiOn = true;
+    if (tourStep > 0 && button(115, 356, 90, 40, "Back")) {
+        tourStep--;
+    } else if (button(395, 356, 90, 40, tourStep === TOUR.length - 1 ? "Bye!" : "Next")) {
+        tourStep = tourStep === TOUR.length - 1 ? -1 : tourStep + 1;
+    } else if (tourStep < TOUR.length - 1 && button(255, 356, 90, 40, "Skip")) {
+        tourStep = -1;
+    }
+    if (was !== tourStep) {
+        tourAge = 0;
+        clicked = false;
+    }
+};
+
+
+// ============================ 10. THUMBNAIL ===========================
+
+// Digits & Kineto's hands building a level. Press T to show it, then save.
+var drawThumbnail = function() {
+    var i, s = 62, ground = THEMES.classic.body, logo = "Platformer";
+    var block = function(x, y, tones) {
+        twoTone(x, y, s, s, tones[0], tones[1]);
+    };
+    paintSky("classic");
+    cutCircle(300, 376, 320, [255, 196, 50]);
+    for (i = -1; i < 2; i++) {
+        paintPeak(70 + i * 600, 230, 190, THEMES.classic.far);
+        paintPeak(570 + i * 600, 270, 170, THEMES.classic.far);
+        paintPeak(180 + i * 600, 120, 150, THEMES.classic.near);
+        paintPeak(450 + i * 600, 130, 170, THEMES.classic.near);
+    }
+
+    noStroke();
+    ink(THEMES.classic.near);
+    rect(-OX - 5, 496, 610 + OX * 2, 110 + OY);
+
+    // --- The level: one dark shape, with a gap to jump over ---
+    noStroke();
+    ink(ground);
+    rect(-OX - 5, 520, OX + 195, 90 + OY);
+    rect(410, 520, OX + 195, 90 + OY);
+    rect(538, 458, OX + 70, 70);
+    ink(THEMES.classic.cap);
+    rect(-OX - 5, 520, OX + 195, 7);
+    rect(410, 520, 128, 7);
+    rect(538, 458, OX + 70, 7);
+    ink(TONES.l[1]);
+    rect(190, 556, 220, 50 + OY);
+    ink(TONES.l[0]);
+    rect(190, 563, 220, 45 + OY);
+    paintEnemy(448, 458, 62, 62, -1);
+
+    // --- The logo ---
+    i = "Digits & Kineto's";
+    blockText(i, 24, 36, 4, UI.cream);
+    i = 552 / blockWidth(logo, 1);
+    blockText(logo, 24, 80, i, UI.cream);
+    blockText("Engine", 24, 80 + i * 7 + 16, i * 0.62, UI.yellow);
+
+    // --- The hands, putting in the last blocks ---
+    block(28, 458, TONES.x);
+    paintHandD(66, 420, 1.15, 30);
+    block(538, 396, TONES.K);
+    paintHandK(556, 352, 1.05, -22);
+
+    // --- The star of the show ---
+    pushMatrix();
+    translate(300, 384);
+    rotate(9);
+    paintHero(-76, -76, 152, 152, 2, -2, HERO_COLORS.red, 0, 1);
+    popMatrix();
+};
+
+
+// ============================== 11. INTRO =============================
+
+// The Digitsofpi & Kineto intro. It's skipped once gameComplete is true.
+// frames of logo
+var logoFrames = 0;
+// the ...
+var logoDots = "";
+// barrel transformations
+var barrelX = 150;
+var barrelY = -1000;
+var barrelYac = 125;
+var barrelSize = 26; 
+
+// digitsofpi text x
+var digitsofpiTextX = 1060;
+var digitsofpiTextXac = 100;
+
+// Kineto text x
+var kinetoTextX = -850;
+var kinetoTextXac = 100;
+
+// the ampersand y 
+var andTextY = -900;
+var andTextYac = 100;
+
+// presents text
+var presentsTextX = -800;
+var presentsTextXac = 100;
+
+// the slide into the title screen
+var slideOut = 0;
+var slideOutac = 1;
+
+// fade into the title screen
+var fadeIntoGame = 255;
+var fadeIntoGameac = 1;
+
+// Pixel text for intro, just what is needed
+var drawText = function(txt, x, y, s, maxWidth) {
+    // Function to get the letter map for a given character
+    var getLetterMap = function(c) {
+        var letterMap = [];
+        switch (c) {
+                // Upcase [
+        case 'A':
+            letterMap = [
+                '  mmm  ',
+                ' mm mm ',
+                'mm   mm',
+                'mm   mm',
+                'mmmmmmm',
+                'mm   mm',
+                'mm   mm',
+                '      '
+            ];
+            break;
+
+        case 'D':
+            letterMap = [
+                'mmmmm  ',
+                'mm  mm  ',
+                'mm   mm ',
+                'mm   mm ',
+                'mm   mm ',
+                'mm  mm  ',
+                'mmmmm  ',
+                '      '
+            ];
+            break;
+        case 'E':
+            letterMap = [
+                'mmmmmmm',
+                'mm     ',
+                'mm     ',
+                'mmmmmm ',
+                'mm     ',
+                'mm     ',
+                'mmmmmmm',
+                '      '
+            ];
+            break;
+        case 'F':
+            letterMap = [
+                'mmmmmmm',
+                'mm     ',
+                'mm     ',
+                'mmmmmm ',
+                'mm     ',
+                'mm     ',
+                'mm     ',
+                '      '
+            ];
+            break;
+        case 'G':
+            letterMap = [
+                '  mmmmm',
+                ' mm    ',
+                'mm     ',
+                'mm mmmm',
+                'mm   mm',
+                ' mm  mm',
+                '  mmmmm',
+                '      '
+            ];
+            break;
+        case 'I':
+            letterMap = [
+                'mmmmmm ',
+                '  mm  ',
+                '  mm  ',
+                '  mm  ',
+                '  mm  ',
+                '  mm  ',
+                'mmmmmm ',
+                '      '
+            ];
+            break;
+        case 'K':
+            letterMap = [
+                'mm   mm',
+                'mm  mm ',
+                'mm mm  ',
+                'mmmm  ',
+                'mmmmm ',
+                'mm mmm ',
+                'mm  mmm',
+                '      '
+            ];
+            break;
+
+        case 'N':
+            letterMap = [
+                'mm   mm',
+                'mmm  mm',
+                'mmmm mm',
+                'mm mmmm',
+                'mm  mmm',
+                'mm   mm',
+                'mm   mm',
+                '      '
+            ];
+            break;
+        case 'O':
+            letterMap = [
+                ' mmmmm ',
+                'mm   mm',
+                'mm   mm',
+                'mm   mm',
+                'mm   mm',
+                'mm   mm',
+                ' mmmmm',
+                '      '
+            ];
+            break;
+        case 'P':
+            letterMap = [
+                'mmmmmm ',
+                'mm   mm',
+                'mm   mm',
+                'mm   mm',
+                'mmmmmm',
+                'mm     ',
+                'mm     ',
+                '      '
+            ];
+            break;
+
+        case 'R':
+            letterMap = [
+                'mmmmmm ',
+                'mm   mm',
+                'mm   mm',
+                'mm  mmm',
+                'mmmmm  ',
+                'mm mmm ',
+                'mm  mmm',
+                '      '
+            ];
+            break;
+        case 'S':
+            letterMap = [
+                ' mmmmm ',
+                'mm   mm',
+                'mm     ',
+                ' mmmmm  ',
+                '     mm',
+                'mm   mm',
+                ' mmmmm ',
+                '      '
+            ];
+            break;
+        case 'T':
+            letterMap = [
+                'mmmmmm',
+                '  mm  ',
+                '  mm  ',
+                '  mm  ',
+                '  mm  ',
+                '  mm  ',
+                '  mm  ',
+                '      '
+            ];
+            break;
+        case 'U':
+            letterMap = [
+                'mm   mm',
+                'mm   mm',
+                'mm   mm',
+                'mm   mm',
+                'mm   mm',
+                'mm   mm',
+                ' mmmmm '
+            ];
+            break;
+            case 'Y':
+            letterMap = [
+                'mm  mm',
+                'mm  mm',
+                'mm  mm',
+                ' mmmm ',
+                '  mm  ',
+                '  mm  ',
+                '  mm  ',
+                '      '
+            ];
+            break;
+            //]
+            
+            // Special [
+            
+            case ".":
+            letterMap = [
+                '    ',
+                '    ',
+                '    ',
+                '     ',
+                '     ',
+                '  mm    ',
+                '  mm  ',
+                '    '
+                
+            ];
+            
+            break;
+            case "&":
+            letterMap = [
+                ' mmm ',
+                'mm mm',
+                'mm mm',
+                ' mmm ',
+                'mm mm m',
+                'mm  mm',
+                ' mmmmmm',
+                '    '
+                
+            ];
+            
+            break;
+            //]
+            
+            
+        }
+        return letterMap;
+    };
+// Drawing It [
+    // Function to draw a character at a specific position
+    var drawChar = function(c, x, y, s) {
+        var letterMap = getLetterMap(c);
+        for (var col = 0; col < letterMap.length; col++) {
+            for (var row = 0; row < letterMap[col].length; row++) {
+                if (letterMap[col][row] !== ' ') {
+                    noStroke();
+                    rect((row * s) + x, (col * s) + y, s, s);  // Draw the character pixel
+                }
+            }
+        }
+    };
+
+    // Function to draw a line of text
+    var drawLine = function(line, x, y, s) {
+        var space = 0; // Horizontal position of the character in the line
+        for (var i = 0; i < line.length; i++) {
+            var c = line[i];
+            if (c !== ' ') { // Draw the character if it's not a space
+                drawChar(c, space + x, y, s);
+                space += 7 * s + s; // Move to the next character position
+            } else {
+                space += 7 * s + s; // Move to the next position for spaces
+            }
+        }
+    };
+
+    var charWidth = 7 * s;  // Width of each character
+    var charHeight = 9 * s; // Height of each character
+    var charSpacing = s;    // Space between characters
+    var spaceWidth = charWidth + charSpacing; // Width of a space character
+
+    var lines = txt.split('\n'); // Split text into lines by newline
+    var lineDis = 0; // Vertical position of the current line
+
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        var words = line.split(' '); // Split each line into words
+        var currentLine = '';
+        var cursorX = 0; // Horizontal position for drawing characters
+
+        for (var j = 0; j < words.length; j++) {
+            var word = words[j];
+            var wordWidth = word.length * charWidth + (word.length - 1) * charSpacing; // Width of the word
+            // If adding this word would exceed the maxWidth, wrap to the next line
+            if (cursorX + wordWidth > maxWidth) {
+                // Draw the current line
+                drawLine(currentLine, x, y + lineDis, s);
+                // Move to the next line
+                lineDis += charHeight;
+                cursorX = 0;
+                currentLine = '';
+            }
+            // Add the word to the current line
+            currentLine += (currentLine ? ' ' : '') + word;
+            cursorX += wordWidth + spaceWidth; // Move cursor to the right for next word
+        }
+        // Draw any remaining text in the last line
+        if (currentLine) {
+            drawLine(currentLine, x, y + lineDis, s);
+        }
+        // Move to the next line for the next piece of text
+        lineDis += charHeight;
+    }
+    //]
+};
+
+// Draw the art
+function drawBarrel(startX, startY, pixelSize) {
+    var canvasData = [
+            "----BBBBBBBBBBBBBBB----",
+            "---BgbbbbbbbbbbbbbgB---",
+            "---BgggggggggggggggB---",
+            "--BbbgggggggggggggbbB--",
+            "--BbbbbbbbbbbbbbbbbbB--",
+            "--BbbbbbbbbbbbbbbbbbB--",
+            "-BbbbbbbbbbbbbbbbbbbbB-",
+            "-BggbbbbbbbbbbbbbbbggB-",
+            "-BgggggggggggggggggggB-",
+            "-BbbgrrrgggggllgglgbbB-",
+            "BbbbbrrrrbbbbblbllbbbbB",
+            "BbbbbrrbrbbbbblblbbbbbB",
+            "BbbbbrrbrbbwbblllbbbbbB",
+            "BbbbbrrbrbwwwbllbbbbbbB",
+            "BbbbbrrbrbbwbblllbbbbbB",
+            "BbbbbrrbrbbbbblblbbbbbB",
+            "BgbbbrrrrbbbbblbllbbbgB",
+            "BgggbrrrbbbbbllbblbgggB",
+            "-BgggggggggggggggggggB-",
+            "-BbbgggggggggggggggbbB-",
+            "-BbbbbbbbbbbbbbbbbbbbB-",
+            "-BbbbbbbbbbbbbbbbbbbbB-",
+            "--BbbbbbbbbbbbbbbbbbB--",
+            "--BbbbbbbbbbbbbbbbbbB--",
+            "--BgbbbbbbbbbbbbbbbgB--",
+            "---BgggggggggggggggB---",
+            "---BgggggggggggggggB---",
+            "----BBBBBBBBBBBBBBB----",
+
+        ];
+    var colorMap = {
+        "b": color(143, 84, 17), 
+        "d": color(125, 72, 16),
+        "r": color(255, 0, 0), 
+        "g": color(59, 59, 59), 
+        "l": color(0, 200, 255),
+        "w": color(255),
+        "B": color(0),
+    };
+    for (var rowIndex = 0; rowIndex < canvasData.length; rowIndex++) {
+        for (var columnIndex = 0; columnIndex < canvasData[rowIndex].length; columnIndex++) {
+            // Get the specific character to draw
+            var currentChar = canvasData[rowIndex][columnIndex];
+
+            // Only draw the block if the character is not a -
+            if (currentChar !== "-") {
+                noStroke();
+                // Set the fill color based on the character's corresponding color in the color map
+                fill(colorMap[currentChar]);
+                // and the current row and column index
+                rect(startX + columnIndex * pixelSize, startY + rowIndex * pixelSize, pixelSize + 0.5, pixelSize + 0.5);
+            }
+        }
+    }
+    
+}
+var logoBridge = function(x, y){
+    
+    fill(240, 0, 60);
+    rect(x, y, 130, 10);
+    rect(x, y+40, 130, 10);
+    rect(x, y+30, 10, 10);
+    rect(x+10, y+20, 10, 10);
+    rect(x+20, y+10, 10, 10);
+    rect(x+30, y+20, 10, 10);
+    rect(x+40, y+30, 10, 10);
+    rect(x+50, y+20, 10, 10);
+    rect(x+60, y+10, 10, 10);
+    rect(x+70, y+20, 10, 10);
+    rect(x+80, y+30, 10, 10);
+    rect(x+90, y+20, 10, 10);
+    rect(x+100, y+10, 10, 10);
+    rect(x+110, y+20, 10, 10);
+    rect(x+120, y+30, 10, 10);
+    
+};
+var logoLadder = function(x, y, h){
+    
+    fill(0, 255, 255);
+    
+    //Poles
+    rect(x, y, 10, h*43);
+    rect(x+50, y, 10, h*43);
+    
+    for(var i = 0; i<h; i++){
+        
+        rect(x+10, y+20+i*40, 40, 10);
+        
+    }
+    
+};
+var logoBackground = function(){
+    
+    
+    background(0);
+    logoLadder(-40, 151, 3);
+    logoLadder(520, 160, 5.6);
+    
+    logoBridge(0, 101);
+    logoBridge(520, 110);
+    logoBridge(400, 110);
+    logoBridge(50, 330);
+    logoBridge(-80, 280);
+    logoBridge(330, 370);
+    logoBridge(500, 400);
+    logoBridge(20, 470);
+    
+    fill(255, 255, 255, 50);
+
+    rect(-OX, -OY, VW, VH);
+    
+};
+var logoTxt = function(x, y, s){
+    //Presents
+    textAlign(LEFT);
+    fill(200, 200, 200);
+    drawText("PRESENT TO YOU" + logoDots, x-150, y+440, s/1.8);
+};
+
+var endIntro = function() {
+    screenName = "title";
+    fade = 255;
+    titleAge = 0;
+};
+var introClock = 0;
+var stepIntro = function() {
+    logoFrames += 1;
+    // Make sure it stays from "" to "..."
+    logoDots = ["", ".", "..", "..."][fl(logoFrames / 60) % 4];
+    if (barrelYac > 0) {
+        barrelY += barrelYac;
+        barrelYac *= 0.9;
+        barrelSize -= barrelYac / 70;
+        barrelX += barrelYac / 35;
+    }
+    if (logoFrames > 20) {
+        andTextY += andTextYac;
+        andTextYac *= 0.9;
+        kinetoTextX += kinetoTextXac;
+        kinetoTextXac *= 0.9;
+        digitsofpiTextX -= digitsofpiTextXac;
+        digitsofpiTextXac *= 0.9;
+    }
+    if (logoFrames > 40) {
+        presentsTextX += presentsTextXac;
+        presentsTextXac *= 0.9;
+    }
+    if (logoFrames > 140) {
+        slideOut -= slideOutac;
+        slideOutac *= 1.1;
+    }
+};
+var drawIntro = function() {
+    for (introClock += dt; introClock >= 1; introClock--) {
+        stepIntro();
+    }
+    pushMatrix();
+    translate(0, slideOut);
+    logoBackground();
+    drawBarrel(barrelX, barrelY, barrelSize);
+    fill(255, 255, 255);
+    drawText("&", 276, andTextY, 7);
+    logoTxt(presentsTextX, 100, 7);
+    fill(0, 200, 255);
+    drawText("KINETO", kinetoTextX, 172, 6);
+    fill(255, 0, 0);
+    drawText("DIGITSOFPI", digitsofpiTextX, 42, 6);
+    popMatrix();
+    if (slideOut < -1000 - OY) {
+        endIntro();
+    }
+};
+
+
+// ========================= 12. SCREENS & INPUT ========================
+
+var screenName = "load";    // "load", "intro", "title" or "game"
+var loadStep = 0, loadEase = 0, loadWait = 0;
+var frameRateNow = 60, frameTime = 16.7, lastFrame = 0;
+var crash = "";
+
+// Little jobs done one per frame, so the loading bar can move
+var loadJobs = [];
+var queueLoadJobs = function() {
+    var i;
+    var previewJob = function(name) {
+        return function() {
+            bakePreview(name);
+        };
+    };
+    if (!gameComplete) {
+        for (i = 0; i < themeOrder.length; i++) {
+            loadJobs.push(previewJob(themeOrder[i]));
+        }
+    }
+    loadJobs.push(function() {
+        readLevel(0);
+        startLevel();
+        centerCamera();
+        bakeTheme(themeName());
+    });
+    // Work out every sprite the first level needs
+    loadJobs.push(function() {
+        for (var r = 0; r < rows; r++) {
+            for (var c = 0; c < cols; c++) {
+                var t = grid[r][c], k;
+                if (t !== "-" && t !== "P" && t !== "v" && !PIECES[t]) {
+                    k = skinFor(t, c, r);
+                    if (sprites[k] === undefined) {
+                        sprites[k] = null;
+                        spriteQueue.push(k);
+                    }
+                }
+            }
+        }
+        bakeSprites();
+    });
+};
+queueLoadJobs();
+
+var drawLoading = function() {
+    var i, k, r, left = loadJobs.length - loadStep;
+    if (left > 0) {
+        loadJobs[loadStep]();
+        loadStep++;
+    }
+    loadEase += (loadStep / loadJobs.length - loadEase) * ease(0.12);
+    if (left <= 0 && loadEase > 0.99) {
+        loadWait += dt;
+    }
+    // Zoom into the middle once it's done
+    k = limit((loadWait - 18) / 34, 0, 1);
+    k = k < 0.5 ? 8 * k * k * k * k : 1 - Math.pow(-2 * k + 2, 4) / 2;
+    background(UI.blueprint[0], UI.blueprint[1], UI.blueprint[2]);
+    pushMatrix();
+    scale(U);
+    translate(VW / 2, VH / 2);
+    scale(1 + 19 * k);
+    // The guy runs along while blocks land under him
+    for (i = 0; i < 10; i++) {
+        r = pop((loadEase * 10 - i) * 1.4);
+        pushMatrix();
+        translate(-250 + i * 50 + 25, 45 + (1 - r) * 60);
+        scale(50 / T * r);
+        translate(-T / 2, -T / 2);
+        if (r > 0.02) {
+            paint.r(THEMES.classic, 1 + (i === 9 ? 2 : 0) + 4 + (i ? 0 : 8), i % 3);
+        }
+        popMatrix();
+    }
+    i = Math.abs(Math.sin(time * 0.2));
+    paintHero(-250 + 440 * loadEase, -40 - i * 16, 60, 60, 2.4, 0, heroColor(), 0, limit(i * 1.6 - 0.5, 0, 1));
+    r = loadWait > 0 ? "Ready!" : Math.round(loadEase * 100) + "%";
+    blockText(r, -blockWidth(r, 7) / 2, -130, 7, loadWait > 0 ? UI.yellow : UI.cream);
+    popMatrix();
+    noStroke();
+    fill(0, 0, 0, 255 * k);
+    rect(0, 0, width, height);
+    if (k >= 1) {
+        screenName = gameComplete ? "title" : "intro";
+        fade = 255;
+        titleAge = 0;
+    }
+};
+
+// --- Title screen ---
+var titleAge = 0;
+var titleHop = 0, titleHopSpeed = 0;
+var startGame = function(tour) {
+    screenName = "game";
+    if (gameComplete) {
+        goToLevel(0);
+    } else {
+        setEditing(true);
+        tourStep = tour ? 0 : -1;
+        tourAge = 0;
+        fade = 255;
+    }
+    clicked = false;
+};
+// Block letters that jump one after another
+var waveText = function(s, x, y, size, col, height) {
+    blockText(s, x - blockWidth(s, size) / 2, y, size, col, function(i) {
+        var up = Math.max(0, Math.sin(time * 0.05 - i * 0.35));
+        return -up * up * height;
+    });
+};
+var drawTitle = function() {
+    var i, x, size, scroll = time * 1.6, first = fl(scroll / T), k, lookX, lookY, mouth;
+    titleAge += dt;
+    drawBackground(scroll, 0);
+    for (i = 0; i <= VW / T + 1; i++) {
+        x = i * T - wrapTo(scroll, T);
+        stamp("r|" + loadedTheme + "|1|" + (first + i) % 3, x, VH - T);
+    }
+    // The guy. He watches the mouse, and hops if you click him.
+    size = gameComplete ? 230 : 180;
+    x = MIDX - (gameComplete ? size / 2 : 250);
+    titleHop += titleHopSpeed * dt;
+    titleHopSpeed -= 0.9 * dt;
+    if (titleHop <= 0) {
+        if (titleHopSpeed < -6) {
+            anims.titleLand = 1;
+        }
+        titleHop = titleHopSpeed = 0;
+        if (time % 260 < dt * 1.5 || (clicked && !gameComplete && over(x, VH - T - size, size, size) && !panel)) {
+            titleHopSpeed = 13;
+        }
+    }
+    k = glideTo("titleLand", 0, 0.16) * 26 + Math.sin(time * 0.07) * 2 - Math.min(12, titleHop * 0.15);
+    lookX = glideTo("lookX", limit((mx - x - size / 2) / 90, -3, 3), 0.12);
+    lookY = glideTo("lookY", limit((my - VH + T + size / 2) / 70, -5, 5), 0.12);
+    mouth = glideTo("titleMouth", Math.max(limit(titleHop / 30, 0, 1), over(x, VH - T - size, size, size) && !panel ? 0.8 : 0), 0.2);
+    if (gameComplete) {
+        k += (1 - pop((titleAge - 10) / 26)) * size;
+    }
+    paintHero(x - k / 2, VH - T - size + k - titleHop, size + k, size - k, lookX, lookY, heroColor(), blinkNow(170), mouth);
+    centered(gameComplete ? drawGameTitle : drawTitleMenu);
+    if (panelShown || panel) {
+        drawPanels();
+    }
+};
+// The title of a finished game
+var drawGameTitle = function() {
+    var i, lines = gameName.split("\n"), size = 9;
+    uiOn = !panel;
+    for (i = 0; i < lines.length; i++) {
+        size = Math.min(size, 540 / Math.max(1, blockWidth(lines[i], 1)), 190 / lines.length / 9);
+    }
+    for (i = 0; i < lines.length; i++) {
+        waveText(lines[i], 300, 160 + (i - lines.length / 2) * size * 9, size, i % 2 ? UI.yellow : UI.cream, 12);
+    }
+    textAlign(CENTER, CENTER);
+    write("Click to begin", 300, 292, 26 + Math.sin(time * 0.07) * 1.5, UI.cream, true);
+    if (roundButton(560 + OX, 40 - OY, 46, "gear")) {
+        openPanel("settings");
+    }
+    if (clicked && !panel) {
+        startGame();
+    }
+};
+var drawTitleMenu = function() {
+    var k;
+    uiOn = !panel;
+    // The letters drop in, then jump one after another
+    var size = 540 / blockWidth("Platformer", 1);
+    var drop = function(i) {
+        var up = titleAge > 90 ? Math.max(0, Math.sin(time * 0.05 - i * 0.35)) : 0;
+        return -(1 - pop((titleAge - i * 3) / 26)) * 340 - up * up * 8;
+    };
+    blockText("Digits & Kineto's", 30, 44, 3.6, UI.cream);
+    blockText("Platformer", 30, 84, size, UI.cream, drop);
+    blockText("Engine", 30, 100 + size * 7, size * 0.62, UI.yellow, function(i) {
+        return drop(i + 6);
+    });
+
+    k = 1 - pop((titleAge - 30) / 24);
+    if (button(320 + k * 400, 330, 220, 56, "Start building", true)) {
+        startGame(false);
+    }
+    k = 1 - pop((titleAge - 38) / 24);
+    if (button(320 + k * 400, 402, 220, 56, "Take the tour")) {
+        startGame(true);
+    }
+    k = 1 - pop((titleAge - 46) / 24);
+    if (button(320 + k * 400, 474, 220, 56, "Settings")) {
+        openPanel("settings");
+    }
+};
+
+// --- Winning and dying ---
+var messageAge = 0;
+var drawWon = function() {
+    var i, k, x, y;
+    // Half blocks rain down
+    for (i = 0; i < 40; i++) {
+        x = -OX + VW * fixedRandom(i + 5) + Math.sin(time * 0.03 + i) * 20;
+        y = wrapTo(time * (1.5 + 2 * fixedRandom(i + 60)) + 900 * fixedRandom(i), VH + 60) - OY - 30;
+        pushMatrix();
+        translate(x, y);
+        rotate(time * (2 + 3 * fixedRandom(i + 20)) + i * 40);
+        ink(HERO_COLORS[heroColorOrder[i % 6]]);
+        triangle(-6, -6, 14, -6, -6, 14);
+        popMatrix();
+    }
+    waveText("You won!", 300, 130, 11 * pop(messageAge / 24), UI.cream, 24);
+    k = Math.abs(Math.sin(time * 0.09));
+    paintHero(240 - 6 * (1 - k), 300 - k * 60 + 10 * (1 - k), 120 + 12 * (1 - k), 120 - 10 * (1 - k), Math.sin(time * 0.045) * 3, -k * 4, heroColor(), 0, k);
+    textAlign(CENTER, CENTER);
+    write("Time " + timeText() + "   Deaths " + deaths, 300, 452 + 40 * (1 - pop(messageAge / 40)), 18, UI.cream, true, 255 * limit(messageAge / 40, 0, 1));
+    write(gameComplete ? "Click to play again" : "Click to return", 300, 500, 24, UI.cream, true);
+    return clicked && messageAge > 20;
+};
+var drawDied = function() {
+    var k = pop(messageAge / 18), i, x;
+    // A dark band, with the title broken in 2
+    noStroke();
+    fill(0, 0, 0, 190);
+    quad(-OX - 40, 300 - 70 * k, VW + 40, 300 - 90 * k, VW + 40, 300 + 80 * k, -OX - 40, 300 + 100 * k);
+    for (i = 0; i < 2; i++) {
+        x = i ? "died" : "You";
+        pushMatrix();
+        translate(300 + (i ? 118 : -118) * k, 292);
+        rotate((i ? 5 : -4) * k);
+        blockText(x, -blockWidth(x, 9 * k) / 2, -32 * k, 9 * k, UI.cream);
+        popMatrix();
+    }
+    textAlign(CENTER, CENTER);
+    write("Click to respawn", 300, 356, 18 * k, UI.cream, true);
+    return clicked && messageAge > 10;
+};
+var drawPlay = function() {
+    var here = level, k = ease(settings.cameraSpeed / 72);
+    if (!panel && !won && levelAge > 12) {
+        stepClock += dt;
+        while (stepClock >= 1 && !won && here === level) {
+            stepClock--;
+            stepGame();
+        }
+    }
+    levelAge += dt;
+    messageAge = won || dead ? messageAge + dt : 0;
+    if (themeName() !== loadedTheme) {
+        return;     // a new level just started. Its background is made next frame
+    }
+    glide(Math.min(1, stepClock));
+    // Look a little ahead of where the player is going
+    cam.lead += (limit(p.xSpeed, -4, 4) * 12 - cam.lead) * ease(0.04);
+    cam.x += (p.x + p.w / 2 + cam.lead - cam.x) * k;
+    cam.y += (Math.min(p.y, rows * T) - cam.y) * k;
+    cam.zoom += (settings.zoom - cam.zoom) * ease(1 / 8);
+    drawBackground(cam.x, cam.y);
+    if (!won) {
+        drawWorld();
+    }
+    unglide();
+    uiOn = !panel && !dead && !won;
+    if (won) {
+        if (centered(drawWon)) {
+            won = false;
+            clicked = false;
+            playTime = deaths = 0;
+            goToLevel(0);
+            if (!gameComplete && !visiting()) {
+                setEditing(true);
+            }
+        }
+    } else if (dead) {
+        if (centered(drawDied)) {
+            clicked = false;
+            startLevel();
+        }
+    } else {
+        drawHud();
+    }
+};
+var drawGame = function() {
+    if (editingMode) {
+        runEditor();
+    } else {
+        drawPlay();
+    }
+    uiOn = true;
+    drawPanels();
+    if (tourStep >= 0) {
+        drawTour();
+    }
+    if (debugMode) {
+        drawDebug();
+    } else if (settings.showFPS) {
+        textAlign(LEFT, CENTER);
+        write(Math.round(frameRateNow) + " FPS", 10, VH - (editingMode ? 106 : 18), 16, UI.yellow, true);
+    }
+    var k = glideTo("notice", noticeTime > 0 && !panel ? 1 : 0, 0.2, 0);
+    noticeTime = Math.max(0, noticeTime - (panel ? 0 : dt));
+    if (k > 0.02) {
+        var w = notice.length * 9.6 + 40;
+        noStroke();
+        ink(UI.panel, 235 * k);
+        rect(MIDX - w / 2, 10 + 52 * k, w, 34);
+        textAlign(CENTER, CENTER);
+        write(notice, MIDX, 27 + 52 * k, 16, UI.cream, true, 255 * k);
+    }
+};
+// Between screens, the screen is a giant block that splits into its 2 triangles
+var drawWipe = function(closed) {
+    var k = 1 - limit(closed, 0, 1), x, y;
+    if (k >= 1) {
+        return;
+    }
+    k = k * k * (3 - 2 * k) / 2;
+    x = k * VW;
+    y = k * VH;
+    noStroke();
+    ink(UI.panel);
+    triangle(-x - 2, -y - 2, VW - x + 4, -y - 2, -x - 2, VH - y + 4);
+    ink(shade(UI.panel, 0.05));
+    triangle(VW + x + 1, y - 1, VW + x + 1, VH + y + 1, x - 1, VH + y + 1);
+};
+
+draw = function() {
+    var now = millis();
+    var took = Math.max(1, now - lastFrame);
+    frameTime += (Math.min(took, 200) - frameTime) / 20;
+    frameRateNow = 1000 / frameTime;
+    // After a long pause (like switching tabs) carry on from where we were
+    dt = took > 1000 ? 1 : Math.min(took * 60 / 1000, 6);
+    lastFrame = now;
+    measureScreen();
+    mx = mouseX / U;
+    my = mouseY / U;
+    time += dt;
+    if (online && online.frame) {
+        online.frame();
+    }
+    stepBumps();
+    pointer = false;
+    if (crash) {
+        background(UI.ink[0], UI.ink[1], UI.ink[2]);
+        textAlign(CENTER, CENTER);
+        write("Something went wrong", width / 2, height / 2 - 30, 26, UI.redHi, true);
+        write(crash, width / 2, height / 2 + 10, 14, UI.cream);
+        write("Restart the program to try again", width / 2, height / 2 + 40, 14, UI.mute);
+        return;
+    }
+    try {
+        if (screenName === "load") {
+            drawLoading();
+            return;
+        }
+        // These use the canvas as scratch paper, so they have to go first
+        if (screenName !== "intro" && themeName() !== loadedTheme && !editingMode) {
+            bakeTheme(themeName());
+        }
+        bakeSprites();
+        pushMatrix();
+        scale(U);
+        if (thumbnailMode) {
+            centered(drawThumbnail);
+        } else if (screenName === "intro") {
+            centered(drawIntro);
+        } else if (screenName === "title") {
+            drawTitle();
+        } else {
+            drawGame();
+        }
+        if (!thumbnailMode) {
+            drawWipe(Math.max(fade / 255, leaving ? 1 - leaving.t / 14 : 0));
+            fade = Math.max(0, fade - 8 * dt);
+        }
+        popMatrix();
+    } catch (err) {
+        crash = String(err.message || err);
+        println("ERROR: " + crash);
+    }
+    cursor(pointer && !thumbnailMode ? HAND : ARROW);
+    clicked = false;
+};
+
+mousePressed = function() {
+    if (thumbnailMode) {
+        thumbnailMode = false;
+    } else if (screenName === "intro") {
+        endIntro();
+    } else {
+        clicked = true;
+        pressX = mouseX / U;
+        pressY = mouseY / U;
+    }
+};
+mouseReleased = function() {
+    painting = 0;
+};
+keyReleased = function() {
+    keys[keyCode] = false;
+};
+var typeOnSign = function() {
+    var s = key.toString(), code = s.charCodeAt(0);
+    if (keyCode === BACKSPACE) {
+        typingSign.sText = typingSign.sText.slice(0, -1);
+    } else if (keyCode === ENTER || keyCode === RETURN) {
+        panel = "";
+        typingSign = null;
+    } else if (s.length === 1 && code >= 32 && code !== 127 && code < 65535 && typingSign.sText.length < 160) {
+        typingSign.sText += s;
+    }
+};
+keyPressed = function() {
+    var k = keyCode, first = !keys[k];
+    if (panel === "sign") {
+        typeOnSign();
+        return;
+    }
+    keys[k] = true;
+    if (screenName === "intro") {
+        endIntro();
+        return;
+    }
+    if (!first) {
+        return;         // the key is being held down
+    }
+    if (k === 84 && !gameComplete && screenName !== "load") {       // T
+        thumbnailMode = !thumbnailMode;
+        return;
+    }
+    if (panel && k === 27) {                    // Escape
+        closePanel();
+        return;
+    }
+    if (k === 79 && tourStep < 0 && (screenName === "game" || screenName === "title")) {    // O
+        openPanel("settings");
+        return;
+    }
+    if (screenName === "title" && !panel && (k === ENTER || k === RETURN || k === 32)) {
+        keys = [];
+        startGame();
+        return;
+    }
+    if (screenName !== "game" || tourStep >= 0) {
+        return;
+    }
+    if ((dead || won) && (k === ENTER || k === RETURN || k === 32)) {
+        clicked = true;                         // same as clicking
+        keys[k] = false;
+        return;
+    }
+    // With a menu open, only the keys for menus do anything
+    if (panel && k !== 191 && k !== 47 && !(editingMode && (k === 69 || k === 78 || k === 66 || k === 48))) {
+        return;
+    }
+    if (k === 191 || k === 47) {                // ?
+        openPanel("help");
+    } else if (k === 89) {                      // Y
+        debugMode = !debugMode;
+    } else if (k === 76) {                      // L
+        delag = !delag;
+        say(delag ? "Simple backgrounds on" : "Simple backgrounds off");
+    } else if ((k === ENTER || k === RETURN) && !gameComplete) {
+        setEditing(!editingMode);
+    } else if (k === 82 && !editingMode) {      // R
+        checkpoint = null;
+        startLevel();
+    }
+    if (!editingMode) {
+        return;
+    }
+    if (k === 82) {
+        startLevel();
+        cam.tx = p.x;
+        cam.ty = p.y;
+    } else if (k === 69) {                      // E
+        openPanel("blocks");
+    } else if (k === 78) {                      // N
+        openPanel("new");
+    } else if (k === 66) {                      // B
+        openPanel("style");
+    } else if (k === 90) {                      // Z
+        if (keys[SHIFT]) {
+            redo();
+        } else {
+            undo();
+        }
+    } else if (k === 81) {                      // Q
+        pickBlock();
+    } else if (k === 70) {                      // F
+        playFromMouse();
+    } else if (k === 80 && !online) {           // P
+        printGame();
+    } else if (k === 219) {                     // [
+        editZoom = Math.max(0.4, editZoom - 0.2);
+    } else if (k === 221) {                     // ]
+        editZoom = Math.min(1.6, editZoom + 0.2);
+    } else if ((k === 187 || k === 61 || k === 107) && !panel) {    // +
+        if (level < MAP.length - 1) {
+            openLevel(level + 1);
+        } else {
+            panel = "new";
+        }
+    } else if ((k === 189 || k === 173 || k === 109) && level > 0 && !panel) {      // -
+        openLevel(level - 1);
+    } else if (k >= 49 && k <= 57) {            // 1 to 9
+        chooseBlock(hotbar[k - 49]);
+    } else if (k === 48) {                      // 0
+        openPanel("blocks");
+    }
+};
+
+// ----- the website's side door (not part of the Khan Academy program) -----
+var siteOthers = {};
+online = {visiting: false, frame: null};
+dkSketch.pe = {
+    online: online,
+    blocks: Object.keys(BLOCKS).join(""),
+    themes: Object.keys(THEMES),
+    colors: Object.keys(HERO_COLORS),
+    tile: T,
+    say: say,
+    ready: function() {
+        return screenName === "title" || screenName === "game";
+    },
+    exportGame: function() {
+        if (editingMode) {
+            saveLevel();
+        }
+        return {map: MAP, signs: signData, bgs: levelBackgrounds};
+    },
+    // game must already be checked (site.js cleanGame). play: start playing it, not editing
+    importGame: function(game, play) {
+        MAP = game.map.map(function(rowsOfMap) {
+            return rowsOfMap.slice();
+        });
+        signData = game.signs.map(function(s) {
+            return {sx: s.sx, sy: s.sy, sText: s.sText, level: s.level};
+        });
+        levelBackgrounds = game.bgs.slice();
+        undoStack = [];
+        redoStack = [];
+        panel = "";
+        typingSign = null;
+        tourStep = -1;
+        won = false;
+        keys = [];
+        playTime = deaths = 0;
+        screenName = "game";
+        editingMode = !play;
+        goToLevel(0);
+        if (!play) {
+            cam.tx = cam.x;
+            cam.ty = cam.y;
+        }
+    },
+    me: function() {
+        if (screenName !== "game" || editingMode || deathTimer > 0 || dead || won) {
+            return {on: 0, x: 0, y: 0, vx: 0, vy: 0, at: level, m: 0, c: playerColor};
+        }
+        return {on: 1, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+            vx: Math.round((p.x - p.lastX) * 10) / 10, vy: Math.round((p.y - p.lastY) * 10) / 10,
+            at: level, m: Math.round(p.mouth * 10) / 10, c: playerColor};
+    },
+    // list: [{id, name, x, y, vx, vy, m, c, at, on}], positions already smoothed
+    setOthers: function(list) {
+        var i, s, o, seen = {};
+        others.length = 0;
+        for (i = 0; i < list.length; i++) {
+            s = list[i];
+            if (!s.on || s.at !== level) {
+                continue;
+            }
+            o = siteOthers["p" + s.id] || {head: true, w: p.w, h: p.h};
+            o.x = s.x;
+            o.y = s.y;
+            o.vx = s.vx;
+            o.vy = s.vy;
+            o.mouth = s.m;
+            o.color = s.c;
+            o.name = s.name;
+            seen["p" + s.id] = o;
+            others.push(o);
+        }
+        siteOthers = seen;
+    }
+};
+}
+};
