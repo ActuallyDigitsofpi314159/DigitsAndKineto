@@ -13,13 +13,16 @@
 </head>
 <body>
     <header>
-        <a href="../">&larr; Test site</a>
+        <a href="../games/platformer/">&larr; Back</a>
+        <span class="beta">BETA</span>
         <button type="button" id="gamesBtn">My games</button>
         <button type="button" id="partyBtn">Play together</button>
         <span id="status" role="status"></span>
         <button type="button" id="accountBtn">Log in</button>
     </header>
     <main><canvas id="game" tabindex="0"></canvas></main>
+    <div id="dock" hidden></div>
+    <div id="party" hidden><div class="card"></div></div>
     <aside id="drawer" hidden></aside>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/processing.js/1.4.8/processing.min.js" integrity="sha384-IFMQ3jsa1T5/PsytPaLGxwQ6Z0c2fEjduoYZoD9BWJBFcdGpqX+tqdMYIDGS8yWY" crossorigin="anonymous"></script>
     <script src="../assets/dk-scores.js"></script>

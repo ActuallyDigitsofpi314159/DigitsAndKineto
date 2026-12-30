@@ -3528,7 +3528,13 @@ var drawOthers = function() {
             limit(o.vy, -6, 6), col, 0, o.mouth || 0);
         // the name goes above the whole stack when you're standing on them
         var top = p.x < o.x + o.w && p.x + p.w > o.x && p.y < o.y && p.y + p.h > o.y - 20 ? p.y : o.y;
-        write(o.name, o.x + o.w / 2, top - 9, 11, UI.cream, true);
+        var above = 0;
+        for (var j = 0; j < i; j++) {
+            if (Math.abs(others[j].x - o.x) < 40 && Math.abs(others[j].y - o.y) < 20) {
+                above++;
+            }
+        }
+        write(o.name, o.x + o.w / 2, top - 9 - above * 13, 11, UI.cream, true);
     }
 };
 var drawWorld = function() {
@@ -5948,6 +5954,18 @@ dkSketch.pe = {
     colors: Object.keys(HERO_COLORS),
     tile: T,
     say: say,
+    color: function() {
+        return playerColor;
+    },
+    setColor: function(c) {
+        if (HERO_COLORS.hasOwnProperty(c)) {
+            playerColor = c;
+        }
+    },
+    rgb: function(c) {
+        var a = HERO_COLORS[c] || HERO_COLORS.red;
+        return "rgb(" + a[0] + "," + a[1] + "," + a[2] + ")";
+    },
     ready: function() {
         return screenName === "title" || screenName === "game";
     },

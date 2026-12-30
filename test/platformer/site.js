@@ -248,6 +248,16 @@
             x: num(s.x, -500, 20000), y: num(s.y, -500, 20000), vx: num(s.vx, -15, 15), vy: num(s.vy, -15, 15),
             m: num(s.m, 0, 1), c: pe.colors.indexOf(s.c) >= 0 ? s.c : pe.colors[1] };
     }
+    // everyone in a party gets their own colour, the same on every screen
+    function slotColor(pl) { return pe.colors[pl.color % pe.colors.length]; }
+    var ownColor = '', seenAt = {};
+    function paintSelf() {
+        if (!mp || !mp.active()) return;
+        var me = mp.players().filter(function (p) { return p.me; })[0];
+        if (!me) return;
+        if (!ownColor) ownColor = pe.color();
+        pe.setColor(slotColor(me));
+    }
     function sendPositions() {
         if (!mp || !mp.active()) return;
         var list = [];
@@ -255,9 +265,9 @@
             if (pl.me) return;
             var s = mp.position(pl.id);
             if (!s) return;
-            var o = cleanPlayer(pl.id, pl.name, s), mine = pe.me().c;
-            // two of the same colour are hard to tell apart: give theirs another one
-            if (o.c === mine) o.c = pe.colors[(pe.colors.indexOf(mine) + 1 + pl.id % (pe.colors.length - 1)) % pe.colors.length];
+            var o = cleanPlayer(pl.id, pl.name, s);
+            o.c = slotColor(pl);
+            seenAt[pl.id] = o;
             list.push(o);
         });
         pe.setOthers(list);
@@ -287,10 +297,12 @@
         pe.importGame(game, true);
         drawer.hidden = true;
         drawerName = '';
-        canvas.focus();
+        closeParty();
     }
     function partyOver() {
         sent = '';
+        if (ownColor) { pe.setColor(ownColor); ownColor = ''; }
+        seenAt = {};
         pe.setOthers([]);
         if (pe.online.visiting) {
             pe.online.visiting = false;
@@ -305,100 +317,175 @@
             name: function () { return S && S.player ? S.player.name : 'Player'; },
             state: function () { return pe.me(); },
             on: function (ev, d) {
-                if (ev === 'connected') { sent = ''; if (mp.isHost()) shareGame(true); note(mp.isHost() ? 'Your party is open.' : 'Joined.'); }
+                if (ev === 'connected') { sent = ''; seenAt = {}; if (mp.isHost()) shareGame(true); paintSelf(); note(''); status(mp.isHost() ? 'Your party is open.' : 'Joined.'); if (mp.isHost()) openParty(); else closeParty(); }
                 else if (ev === 'disconnected') { partyOver(); note(d.reason || 'Left the party.'); }
                 else if (ev === 'screen' && d.name === 'game' && !mp.isHost()) visit(d.data);
-                else if (ev === 'players') renderParty();
+                else if (ev === 'players') { paintSelf(); renderParty(); }
                 else if (ev === 'left') { pe.say(d.name + ' left'); }
                 else if (ev === 'joined') { pe.say(d.name + ' joined'); }
                 else if (ev === 'toast') { note(String(d)); pe.say(String(d).slice(0, 60)); }
                 else if (ev === 'join') note(d.status === 'refused' ? d.error || 'They didn’t let you in.' : d.status === 'connected' ? '' : 'Joining…');
-                else if (ev === 'shareLink') openDrawer('party', d.party);
+                else if (ev === 'shareLink') openParty(d.party);
                 else if (ev === 'invite') note(cleanText(d.from, 16) + ' invited you to a party. Open Play together to join it.');
             }
         });
     }
-    var linked = '';
+    var linked = '', listing = false, listed = false, wantPass = false, passText = '', listKey = '';
+    var panel = document.getElementById('party');
+    var dock = document.getElementById('dock');
+    function partyOpen() { return !panel.hidden; }
     function refreshParties() {
-        mp.parties().then(function (list) { found = list || []; renderParty(); }, function (e) { note(e.message); });
+        if (listing || !mp || mp.active() || !S || !S.player || !mp.rulesOk()) return;
+        listing = true;
+        mp.parties().then(function (list) {
+            listing = false;
+            found = list || [];
+            var key = JSON.stringify(found.map(function (p) { return [p.id, p.n, p.max, p.name, p.priv]; }));
+            // (only redrawn when something changed, so typing is left alone)
+            if (key !== listKey || !listed) { listKey = key; listed = true; renderParty(); }
+        }, function (e) { listing = false; note(e.message); });
+    }
+    function swatch(color) {
+        var n = el('i', { 'class': 'swatch' });
+        n.style.background = pe.rgb(color);
+        return n;
+    }
+    function where(pl) {
+        if (pl.me) return 'you';
+        var s = seenAt[pl.id];
+        if (!s || !s.on) return 'away';
+        return s.at === pe.me().at ? '' : 'level ' + (s.at + 1);
+    }
+    function copyLink(btn) {
+        var link = mp.shareLink();
+        if (!link) return;
+        var done = function () { btn.textContent = 'Link copied'; };
+        var manual = function () { note('Copy this link: ' + link); openParty(); };
+        if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, manual);
+        else manual();
+    }
+    var dockKey = '';
+    function renderDock() {
+        var on = !!(mp && mp.active());
+        dock.hidden = !on;
+        if (!on) { dockKey = ''; return; }
+        var players = mp.players();
+        var key = JSON.stringify(players.map(function (p) { return [p.id, p.name, p.color, where(p)]; })) + mp.shareLink();
+        if (key === dockKey) return;
+        dockKey = key;
+        dock.textContent = '';
+        players.forEach(function (pl) {
+            var w = where(pl);
+            dock.appendChild(el('span', { 'class': 'chip' + (w === 'away' ? ' away' : '') }, [
+                swatch(slotColor(pl)), el('span', { text: cleanText(pl.name, 16) + (w ? ' · ' + w : '') })
+            ]));
+        });
+        if (mp.shareLink()) {
+            var b = button('Invite', function () { copyLink(b); canvas.focus(); }, 'go');
+            dock.appendChild(b);
+        }
     }
     function renderParty() {
-        if (drawerName !== 'party') return;
-        if (document.activeElement && drawer.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-        drawer.textContent = '';
-        drawer.appendChild(el('h2', { text: 'Play together' }));
-        if (partyNote) drawer.appendChild(el('p', { text: partyNote }));
+        renderDock();
+        if (!partyOpen()) return;
+        var typing = document.activeElement && panel.contains(document.activeElement) && document.activeElement.type === 'password';
+        var box = panel.firstChild;
+        box.textContent = '';
+        box.appendChild(el('div', { 'class': 'top' }, [
+            el('h2', { text: mp && mp.active() ? 'Your party' : 'Play together' }),
+            el('span', { 'class': 'beta', text: 'BETA' }),
+            button('✕', closeParty, 'quiet')
+        ]));
+        if (partyNote) box.appendChild(el('p', { 'class': 'note', text: partyNote }));
         if (!S || !S.player) {
-            drawer.appendChild(el('p', { text: 'Log in with your D&K account to play online.' }));
-            drawer.appendChild(button('Log in', logIn, 'go'));
+            box.appendChild(el('p', { text: 'Log in with your D&K account to play online.' }));
+            box.appendChild(button('Log in', logIn, 'go big'));
             return;
         }
         if (!mp.rulesOk()) {
-            drawer.appendChild(el('p', { 'class': 'rules', text: 'Before you play online:\n- No rude or hurtful names, levels or signs.\n- Never put personal info (real name, age, school, address, phone, email) in a sign or a party name.\n- No links.\n- Moderators can remove or ban players who break the rules.\nUnder 13? Ask a parent first.' }));
-            drawer.appendChild(el('p', {}, [el('a', { href: '../terms/', target: '_blank', rel: 'noopener', text: 'Terms & Rules' })]));
-            drawer.appendChild(button('I agree', function () { mp.agreeRules(); renderParty(); refreshParties(); }, 'go'));
+            box.appendChild(el('p', { 'class': 'rules', text: 'Before you play online:\n- No rude or hurtful names, levels or signs.\n- Never put personal info (real name, age, school, address, phone, email) in a sign or a party name.\n- No links.\n- Moderators can remove or ban players who break the rules.\nUnder 13? Ask a parent first.' }));
+            box.appendChild(el('p', {}, [el('a', { href: '../terms/', target: '_blank', rel: 'noopener', text: 'Terms & Rules' })]));
+            box.appendChild(button('I agree', function () { mp.agreeRules(); renderParty(); refreshParties(); }, 'go big'));
             return;
         }
         if (mp.active()) {
-            drawer.appendChild(el('p', { text: mp.isHost() ? 'Everyone plays your game. Jump on each other’s heads!' : 'You’re playing the host’s game. Jump on each other’s heads!' }));
+            box.appendChild(el('p', { text: (mp.isHost() ? 'Everyone plays your game.' : 'You’re playing the host’s game.') + ' Jump on each other’s heads!' }));
             mp.players().forEach(function (pl) {
-                drawer.appendChild(el('div', { 'class': 'row' }, [
-                    el('span', { 'class': 'grow', text: pl.name + (pl.me ? ' (you)' : '') + (pl.host ? ', host' : '') }),
+                box.appendChild(el('div', { 'class': 'row' }, [
+                    swatch(slotColor(pl)),
+                    el('span', { 'class': 'grow', text: cleanText(pl.name, 16) + (pl.me ? ' (you)' : '') + (pl.host ? ' · host' : '') }),
                     mp.isHost() && !pl.me ? button('Remove', function () { mp.kick(pl.id); }, 'quiet') : null
                 ]));
             });
-            var link = mp.shareLink();
-            if (link) {
-                var box = el('input', { 'class': 'grow', readonly: '', 'aria-label': 'Invite link' });
-                box.value = link;
-                box.addEventListener('focus', function () { box.select(); });
-                drawer.appendChild(el('div', { 'class': 'row' }, [box]));
+            if (mp.shareLink()) {
+                var copy = button('Copy invite link', function () { copyLink(copy); }, 'go big');
+                box.appendChild(copy);
             }
-            drawer.appendChild(button('Leave party', function () { mp.leave(); }));
+            box.appendChild(el('div', { 'class': 'row two' }, [button('Keep playing', closeParty), button('Leave party', function () { mp.leave(); }, 'quiet')]));
             return;
         }
-        var priv = el('input', { type: 'checkbox', id: 'priv' });
-        var pass = el('input', { 'class': 'grow', maxlength: '24', placeholder: 'Passcode, if private', 'aria-label': 'Passcode', autocomplete: 'off' });
-        drawer.appendChild(el('div', { 'class': 'row' }, [priv, el('label', { 'for': 'priv', text: 'Private' }), pass]));
-        drawer.appendChild(button('Host a party with this game', function () {
-            if (priv.checked && !pass.value) { note('A private party needs a passcode.'); return; }
+        var pass = el('input', { type: 'password', maxlength: '24', placeholder: 'Choose a passcode', 'aria-label': 'Passcode', autocomplete: 'off' });
+        pass.value = passText;
+        pass.addEventListener('input', function () { passText = pass.value; });
+        box.appendChild(el('div', { 'class': 'row two' }, [
+            button('Anyone can join', function () { wantPass = false; renderParty(); }, wantPass ? 'quiet' : 'picked'),
+            button('Passcode only', function () { wantPass = true; renderParty(); }, wantPass ? 'picked' : 'quiet')
+        ]));
+        if (wantPass) box.appendChild(pass);
+        box.appendChild(button('Start a party', function () {
+            if (wantPass && !passText) { note('Choose a passcode first.'); return; }
             capture();
             note('Making your party…');
-            mp.host({ name: S.player.name + '’s platformer', priv: priv.checked, pass: pass.value, max: 8 });
-        }, 'go'));
-        drawer.appendChild(el('h2', { text: 'Join one' }));
+            mp.host({ name: S.player.name + '’s platformer', priv: wantPass, pass: wantPass ? passText : '', max: 8 });
+        }, 'go big'));
+        box.appendChild(el('h3', { text: 'Or join one' }));
         var list = linked ? found.filter(function (p) { return p.id === linked; }) : found;
-        if (!list.length) drawer.appendChild(el('p', { text: 'No parties right now.' }));
+        if (!list.length) box.appendChild(el('p', { text: !listed ? 'Looking for parties…' : linked ? 'That party has closed.' : 'No parties yet. Start one and send your friend the link.' }));
         list.forEach(function (p) {
-            var code = p.priv ? el('input', { maxlength: '24', size: '9', placeholder: 'Passcode', 'aria-label': 'Passcode' }) : null;
-            drawer.appendChild(el('div', { 'class': 'row' }, [
-                el('span', { 'class': 'grow', text: cleanText(p.name, 24) + ' (' + num(p.n, 0, 99) + '/' + num(p.max, 0, 99) + ')' }),
+            var code = p.priv ? el('input', { type: 'password', maxlength: '24', size: '9', placeholder: 'Passcode', 'aria-label': 'Passcode', autocomplete: 'off' }) : null;
+            box.appendChild(el('div', { 'class': 'row party' }, [
+                el('span', { 'class': 'grow', text: cleanText(p.name, 24) }),
+                el('span', { 'class': 'count', text: num(p.n, 0, 99) + '/' + num(p.max, 0, 99) }),
                 code,
                 button('Join', function () { capture(); note('Joining…'); mp.join(p, code ? code.value : ''); }, 'go')
             ]));
         });
-        drawer.appendChild(button('Refresh the list', function () { linked = ''; refreshParties(); }, 'quiet'));
+        if (linked) box.appendChild(button('Show all parties', function () { linked = ''; renderParty(); }, 'quiet'));
+        if (typing && wantPass) pass.focus();
+    }
+    function openParty(party) {
+        if (!pe || !pe.ready()) return;
+        drawer.hidden = true;
+        drawerName = '';
+        if (typeof party === 'string') linked = party;
+        panel.hidden = false;
+        if (!window.DKMP) {
+            panel.firstChild.textContent = 'Multiplayer didn’t load. Reload the page to try again.';
+            return;
+        }
+        if (!mp) makeSession();
+        renderParty();
+        refreshParties();
+    }
+    function closeParty() {
+        panel.hidden = true;
+        partyNote = '';
+        canvas.focus();
     }
 
     // ------------------------------------------------ the page
     function logIn() {
         if (S) S.openNameBox({ onDone: accountChanged });
     }
-    function openDrawer(name, party) {
+    function openGames() {
         if (!pe || !pe.ready()) return;
-        if (drawerName === name && !party) { drawer.hidden = true; drawerName = ''; canvas.focus(); return; }
-        drawerName = name;
-        linked = party || '';
+        if (!drawer.hidden) { drawer.hidden = true; drawerName = ''; canvas.focus(); return; }
+        panel.hidden = true;
+        drawerName = 'games';
         drawer.hidden = false;
-        drawer.textContent = '';
-        if (name === 'games') { capture(); doomed = ''; renderGames(); }
-        else {
-            if (!window.DKMP) { drawer.appendChild(el('p', { text: 'Multiplayer didn’t load. Reload the page to try again.' })); return; }
-            if (!mp) makeSession();
-            partyNote = '';
-            renderParty();
-            if (S && S.player && mp.rulesOk() && !mp.active()) refreshParties();
-        }
+        capture();
+        doomed = '';
+        renderGames();
     }
     function size() {
         if (P) P.size(Math.max(200, window.innerWidth), Math.max(200, window.innerHeight - 44));
@@ -411,12 +498,13 @@
         pe.importGame(cur.game, true);
         lastJson = JSON.stringify(pe.exportGame());
         pe.online.frame = sendPositions;
-        setInterval(function () { capture(); shareGame(false); }, 1500);
+        setInterval(function () { capture(); shareGame(false); renderDock(); }, 1500);
+        setInterval(function () { if (partyOpen()) refreshParties(); }, 4000);
         window.addEventListener('pagehide', capture);
         if (S) S.on(accountChanged);
         accountChanged();
         startCloud();
-        if (/[?&]party=/.test(location.search)) openDrawer('party', (/[?&]party=([\w-]{1,32})/.exec(location.search) || [])[1]);
+        if (/[?&]party=/.test(location.search)) openParty((/[?&]party=([\w-]{1,32})/.exec(location.search) || [])[1]);
     }
 
     if (!window.Processing || !window.DKPlatformer) {
@@ -442,9 +530,12 @@
     // Khan Academy passes Backspace on; Processing.js 1.4.8 drops it
     canvas.addEventListener('keydown', function (e) { if (e.key === 'Backspace') { e.preventDefault(); P.keyCode = 8; P.keyPressed(); } });
     canvas.addEventListener('mousedown', function () { canvas.focus(); if (!drawer.hidden) { drawer.hidden = true; drawerName = ''; } });
+    // clicking outside the party panel, or Escape, closes it
+    panel.addEventListener('mousedown', function (e) { if (e.target === panel) closeParty(); });
+    panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeParty(); });
     window.addEventListener('resize', size);
-    document.getElementById('gamesBtn').addEventListener('click', function () { openDrawer('games'); });
-    document.getElementById('partyBtn').addEventListener('click', function () { openDrawer('party'); });
+    document.getElementById('gamesBtn').addEventListener('click', openGames);
+    document.getElementById('partyBtn').addEventListener('click', function () { openParty(); });
     document.getElementById('accountBtn').addEventListener('click', function () {
         if (S && S.player) window.open('../account/', '_blank', 'noopener'); else logIn();
     });

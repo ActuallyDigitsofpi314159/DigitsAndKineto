@@ -36,7 +36,8 @@ window.DK_GAMES = {
         'maze-man-2',
         'wumpus-hunt',
         'generic',
-        'fph'
+        'fph',
+        'platformer'
     ],
     // cards after the games in "All games" that aren't games
     more: [
