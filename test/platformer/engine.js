@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.15
+Current Version - 1.1.16
 
 Patch Notes
 [
@@ -367,6 +367,10 @@ v1.1.14
 v1.1.15
   - Wisps, chasers and cannons go for the nearest player; icicles, lava lines and
     bombs react to anyone; two people sink a cloud twice as fast
+
+v1.1.16
+  - Stacked slime wobbles no more than a single block
+  - Honey blocks join up without seams
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -4139,14 +4143,15 @@ paint["<"] = function() {
     oneWay(-1);
 };
 paint.n = function(theme, open) {
-    tile([240, 176, 40]);
-    fill(255, 220, 110);
-    if (open % 2) {
-        rect(0, 0, T, 7);
-        ellipse(8, 8, 9, 10);
-        ellipse(25, 7, 7, 8);
+    paintSolid(open, [240, 176, 40], [255, 220, 110]);
+    if (open & 1) {
+        ink([255, 220, 110]);
+        rect(-0.25, 0, T + 0.5, 7);
+        arc(8, 7, 9, 9, 0, 180);
+        arc(25, 7, 7, 6, 0, 180);
     }
-    ellipse(22, 22, 6, 6);
+    fill(255, 220, 110, 150);
+    ellipse(22, 22, 5, 5);
 };
 var CLOUD_TOP = 13;         // how far down its square you stand
 var cloudShape = function() {
@@ -5977,9 +5982,10 @@ var drawBlocks = function(water) {
             }
             if (b && b.power) {
                 k = Math.cos(b.age * 0.5) * Math.exp(-b.age / 10) * b.power;
+                low = b.base === undefined ? T : (b.base - r + 1) * T;
+                k *= T / low;       // (a tall stack moves no further than one block does)
                 sy = 1 - k;
                 sx = 1 + k * 0.3;
-                low = b.base === undefined ? T : (b.base - r + 1) * T;
             } else if (b) {
                 sx = sy = pop(b.age / 12);
             }
