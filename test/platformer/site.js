@@ -10,7 +10,8 @@
         { id: 'together', name: 'Together', blurb: 'One team: shared deaths, and everyone waits at the finish of each level.', min: 1 },
         { id: 'race', name: 'Race', blurb: 'Everyone for themselves. First to finish the game wins.', min: 2 },
         { id: 'relay', name: 'Relay', blurb: 'Teams of two, one runner each. At a checkpoint or a death, your teammate takes over.', min: 3 },
-        { id: 'freeze', name: 'Freeze', blurb: 'A race with red light, green light. Move on red and you go back.', min: 2 }
+        { id: 'freeze', name: 'Freeze', blurb: 'A race with red light, green light. Move on red and you go back.', min: 2 },
+        { id: 'build', name: 'Build together', blurb: 'Everyone edits one of your games. It saves to your games as you go.', min: 1 }
     ];
     var ADMIN = [['fly', 'Fly', '1'], ['noclip', 'Noclip', '2'], ['freecam', 'Freecam', '3'], ['invincible', 'Invincible', '4'], ['airJump', 'Air jump', '5'],
         ['invert', 'Flip gravity', '6'], ['strike', 'Orbital strike', '7'], ['teleport', 'Click to teleport', '8'], ['slowmo', 'Slow motion', '9'], ['rainbow', 'Rainbow trail', '0']];
@@ -190,7 +191,7 @@
                     combine(parseShelf(text));
                     if (!current() && alive().length) shelf.cur = alive()[0].id;
                     store.set(keyFor(owner), packed());
-                    if (editing && current() && current().at !== before) load(current().game, false);
+                    if (editing && !coop && current() && current().at !== before) load(current().game, false);
                     if (view === 'build') show('build');
                 },
                 signedOut: function () {}
@@ -224,6 +225,8 @@
         var o = pe.online;
         o.visiting = o.live = o.paused = o.still = o.worldStop = o.quick = false;
         o.follow = null;
+        o.coop = null;
+        coop = null;
         pe.noCheats();
         pe.release();
     }
@@ -567,8 +570,120 @@
         card('Your party', function () { if (round) close(); else mp.leave(); }, kids, true);
     }
 
+    // ------------------------------------------------ building together
+    // Each change is a square, sign or background. Squares are counted from where the level
+    // started (off: how far it has grown left and up since), so everyone means the same one.
+    // The host's copy decides: joiners send their changes to it, and it passes them on.
+    var coop = null;
+    function offset(lv) { return coop.off[lv] || (coop.off[lv] = { x: 0, y: 0 }); }
+    function signKey(lv, c, r) { return lv + ',' + c + ',' + r; }
+    function knownNow() {
+        coop.signs = {};
+        pe.signs().forEach(function (s) { var o = offset(s.level); coop.signs[signKey(s.level, s.c - o.x, s.r - o.y)] = s.text; });
+        coop.bgs = [];
+        for (var i = 0; i < pe.state().levels; i++) coop.bgs[i] = pe.background(i);
+    }
+    function startCoop(data) {
+        coop = { host: mp.isHost(), off: [], out: [], signOut: [], bgOut: [], signs: {}, bgs: [], levels: pe.state().levels,
+            used: {}, flushed: 0, shown: 0, dirty: false };
+        (Array.isArray(data.off) ? data.off.slice(0, LIMITS.levels) : []).forEach(function (o, i) {
+            if (o) coop.off[i] = { x: int(o.x, 0, 500), y: int(o.y, 0, 500) };
+        });
+        pe.online.coop = {
+            host: coop.host,
+            cell: function (lv, c, r, t) { var o = offset(lv); coop.out.push([lv, c - o.x, r - o.y, t]); },
+            grew: function (lv, left, top) { var o = offset(lv); o.x += left; o.y += top; }
+        };
+        knownNow();
+    }
+    // changes from someone else: returns the ones that were allowed
+    function applyEdit(m, theirs) {
+        var cells = [], signs = [], bgs = [], levels = pe.state().levels;
+        (Array.isArray(m.cells) ? m.cells.slice(0, 600) : []).forEach(function (x) {
+            if (!Array.isArray(x)) return;
+            var lv = int(x[0], 0, LIMITS.levels), c = int(x[1], -500, 500), r = int(x[2], -500, 500), t = x[3];
+            if (lv >= levels || typeof t !== 'string' || t.length !== 1 || pe.blocks.indexOf(t) < 0 || t === '3' || t === '4') return;
+            var o = offset(lv);
+            if (pe.putCell(lv, c + o.x, r + o.y, t)) cells.push([lv, c, r, t]);
+        });
+        (Array.isArray(m.signs) ? m.signs.slice(0, 20) : []).forEach(function (x) {
+            if (!Array.isArray(x)) return;
+            var lv = int(x[0], 0, LIMITS.levels), c = int(x[1], -500, 500), r = int(x[2], -500, 500), text = cleanText(x[3], LIMITS.signText);
+            if (lv >= levels) return;
+            var o = offset(lv), shownText = theirs ? rude(text) : text;
+            if (pe.putSign(lv, c + o.x, r + o.y, shownText)) { coop.signs[signKey(lv, c, r)] = shownText; signs.push([lv, c, r, text]); }
+        });
+        (Array.isArray(m.bgs) ? m.bgs.slice(0, LIMITS.levels) : []).forEach(function (x) {
+            if (!Array.isArray(x)) return;
+            var lv = int(x[0], 0, LIMITS.levels);
+            if (lv >= levels || pe.themes.indexOf(x[1]) < 0) return;
+            pe.putBackground(lv, x[1]);
+            coop.bgs[lv] = x[1];
+            bgs.push([lv, x[1]]);
+        });
+        coop.dirty = true;
+        return { cells: cells, signs: signs, bgs: bgs };
+    }
+    function heardEdit(from, m) {
+        if (!coop) return;
+        if (!coop.host) { if (from === 0) applyEdit(m, true); return; }
+        if (round.ids.indexOf(from) < 0 && !mp.players().some(function (p) { return p.id === from; })) return;
+        // (nobody gets to change squares faster than a person could)
+        var now = Date.now(), u = coop.used[from];
+        if (!u || now - u.at > 5000) u = coop.used[from] = { at: now, n: 0, msgs: 0 };
+        u.msgs++;
+        u.n += (Array.isArray(m.cells) ? m.cells.length : 0) + 10 * (Array.isArray(m.signs) ? m.signs.length : 0);
+        if (u.msgs > 40 || u.n > 3500) return;
+        var done = applyEdit(m, false);
+        say({ r: gameNo, k: 'edit', cells: done.cells, signs: done.signs, bgs: done.bgs });
+    }
+    // our own changes, a few times a second, in small pieces
+    function flushEdits() {
+        var now = Date.now();
+        if (now - coop.flushed < 200) return;
+        coop.flushed = now;
+        if (pe.state().levels !== coop.levels) {
+            // a level was added or removed (only the host can): everyone gets the game again
+            if (coop.host) { var at = pe.state().level; capture(); sendBuild(current().game, at); }
+            return;
+        }
+        pe.signs().forEach(function (s) {
+            var o = offset(s.level), k = signKey(s.level, s.c - o.x, s.r - o.y);
+            // (a new, empty sign needs no message: its square says it)
+            if ((coop.signs[k] || '') !== s.text) { coop.signs[k] = s.text; coop.signOut.push([s.level, s.c - o.x, s.r - o.y, cleanText(s.text, LIMITS.signText)]); }
+        });
+        for (var i = 0; i < coop.levels; i++) {
+            if (coop.bgs[i] !== pe.background(i)) { coop.bgs[i] = pe.background(i); coop.bgOut.push([i, coop.bgs[i]]); }
+        }
+        if (coop.out.length || coop.signOut.length || coop.bgOut.length) {
+            coop.dirty = true;
+            say({ r: gameNo, k: 'edit', cells: coop.out.splice(0, 100), signs: coop.signOut.splice(0, 6), bgs: coop.bgOut.splice(0, 30) });
+        }
+        // the host keeps the copy a late joiner gets up to date
+        if (coop.host && coop.dirty && now - coop.shown > 2000) {
+            coop.shown = now;
+            coop.dirty = false;
+            var game = cleanGame(pe.exportGame());
+            if (game) mp.screen('game', { v: 2, n: gameNo, mode: 'build', game: game, off: coop.off, at: pe.state().level, ids: round.ids }, false);
+        }
+    }
+    function sendBuild(game, at) {
+        var data = { v: 2, n: newId(), mode: 'build', game: game, off: [], at: at || 0, ids: mp.players().map(function (p) { return p.id; }) };
+        mp.screen('game', data, true);
+        begin(data);
+    }
+
     // the host picks a game and a mode, and everyone starts together
     function startRound() {
+        if (mode === 'build') {
+            if (pick.slice(0, 2) === 's:') { flash('Pick one of your own games to build.'); return; }
+            var mine = alive().filter(function (x) { return x.id === pick.slice(2); })[0] || current();
+            capture();
+            shelf.cur = mine.id;
+            editing = false;
+            sendBuild(mine.game, 0);
+            return;
+        }
         var go = function (game) {
             if (JSON.stringify(game).length > LIMITS.save) { flash('This game is too big to share.'); return; }
             var ids = mp.players().map(function (p) { return p.id; });
@@ -606,19 +721,31 @@
         capture();
         var ids = (Array.isArray(data.ids) ? data.ids.slice(0, 16) : []).map(function (i) { return int(i, 0, 99); });
         var m = modeInfo(data.mode).id;
-        round = { mode: m, go: Date.now() + 3000, done: {}, results: [], finished: false, red: false, lightAt: 0, redAt: 0, caught: false,
+        round = { mode: m, go: Date.now() + (m === 'build' ? 0 : 3000), done: {}, results: [], finished: false, red: false, lightAt: 0, redAt: 0, caught: false,
             ids: ids, teams: m === 'relay' ? teamsFor(ids) : null, turn: [0, 0, 0, 0, 0, 0, 0, 0], cp: null, heard: {} };
         quiet();
         editing = false;
         pe.online.visiting = pe.online.live = pe.online.quick = true;
         var mine = me();
         if (mine) pe.color(slotOf(mine));
+        if (m === 'build') {
+            // the host's changes are saved to their game; nobody else's copy is
+            editing = mp.isHost();
+            pe.online.visiting = pe.online.quick = false;
+            load(game, false);
+            if (int(data.at, 0, LIMITS.levels)) pe.goLevel(int(data.at, 0, LIMITS.levels));
+            startCoop(data);
+            close();
+            return;
+        }
         load(game, true);
         pe.begin();
         close();
         pe.online.still = true;
     }
     function partyOver(reason) {
+        capture();
+        editing = false;
         round = null;
         gameNo = '';
         seenAt = {};
@@ -667,6 +794,7 @@
     var KINDS = ['died', 'fin', 'go', 'won', 'result', 'light', 'pass'];
     function heard(from, m) {
         if (!round || !m || m.r !== gameNo) return;
+        if (m.k === 'edit') { if (round.mode === 'build') heardEdit(from, m); return; }
         var now = Date.now(), k = m.k;
         if (KINDS.indexOf(k) < 0 || now - (round.heard[from + k] || 0) < 250) return;           // no flooding
         round.heard[from + k] = now;
@@ -785,6 +913,7 @@
         });
         pe.setOthers(list);
         if (!round) return;
+        if (round.mode === 'build' && coop) flushEdits();
         var st = pe.state();
         var counting = now < round.go;
         if (!view) pe.online.still = counting;
@@ -792,7 +921,7 @@
             banner.hidden = false;
             banner.textContent = String(Math.ceil((round.go - now) / 1000));
         } else if (!round.finished && !banner.hidden) banner.hidden = true;
-        if (st.won && !round.sentWon && !counting) {
+        if (st.won && !round.sentWon && !counting && round.mode !== 'build') {
             round.sentWon = true;
             if (mp.isHost()) finishedGame(mp.myId());
             else say({ r: gameNo, k: 'won' });

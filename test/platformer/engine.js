@@ -299,7 +299,7 @@ v1.6.0
   - Graphics and particles are one Quality setting
   - No more camera settings, so everyone sees the same amount of the level
   - On the website: Build and Play menus, shared games, touch controls, a party with
-    modes and chat, and the frame rate follows your screen
+    modes (building levels together too) and chat, and the frame rate follows your screen
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -1852,6 +1852,9 @@ var growTo = function(c, r) {
         cam.ty += top * T;
         grownLeft += left;
         grownTop += top;
+        if (online && online.coop) {
+            online.coop.grew(level, left, top);
+        }
     }
     var newCols = Math.max(cols + left, c + left + 1), newRows = Math.max(rows + top, r + top + 1);
     if (newCols !== cols || newRows !== rows) {
@@ -3813,10 +3816,32 @@ var timeTravel = function(from, to, what) {
     clearSkins();
     refreshCannons();
 };
+// (undoing would take back other people's work too)
+var together = function() {
+    if (online && online.coop) {
+        say("Undo is off while building together");
+        return true;
+    }
+    return false;
+};
+// Only the host of a party adds or removes levels
+var notMyLevels = function() {
+    if (online && online.coop && !online.coop.host) {
+        say("Only the host adds or removes levels");
+        return true;
+    }
+    return false;
+};
 var undo = function() {
+    if (together()) {
+        return;
+    }
     timeTravel(undoStack, redoStack, "undo");
 };
 var redo = function() {
+    if (together()) {
+        return;
+    }
     timeTravel(redoStack, undoStack, "redo");
 };
 var refreshCannons = function() {
@@ -3844,6 +3869,9 @@ var setTile = function(c, r, t) {
     }
     grid[r][c] = t;
     setLive(c, r, t);
+    if (online && online.coop) {
+        online.coop.cell(level, c, r, t);
+    }
 };
 // Places a block, following the rules: one player, and lifts are two blocks wide
 var placeBlock = function(c, r, t) {
@@ -4001,6 +4029,9 @@ var openLevel = function(n) {
     goToLevel(n);
 };
 var addLevel = function(rowsOfMap, name) {
+    if (notMyLevels()) {
+        return;
+    }
     saveLevel();
     undoStack = [];
     redoStack = [];
@@ -4011,6 +4042,9 @@ var addLevel = function(rowsOfMap, name) {
     say(name + " added as level " + MAP.length);
 };
 var duplicateLevel = function() {
+    if (notMyLevels()) {
+        return;
+    }
     var signs = levelSigns(), i;
     saveLevel();
     addLevel(MAP[level], "Copy");
@@ -4022,6 +4056,9 @@ var duplicateLevel = function() {
 };
 var deleteLevel = function() {
     var i;
+    if (notMyLevels()) {
+        return;
+    }
     MAP.splice(level, 1);
     for (i = 0; i < MAP.length + 1; i++) {
         levelBackgrounds[i] = levelBackgrounds[i] || defaultBackground;
@@ -6217,6 +6254,10 @@ dkSketch.pe = {
     goLevel: function(lv) {
         if (lv >= 0 && lv < MAP.length) {
             goToLevel(lv);
+            if (editingMode) {
+                cam.tx = cam.x;
+                cam.ty = cam.y;
+            }
         }
     },
     skipIntro: function() {
@@ -6268,6 +6309,107 @@ dkSketch.pe = {
     },
     ready: function() {
         return screenName === "title" || screenName === "game";
+    },
+    // building together: someone else's change. c, r are this game's squares (they can be
+    // left of or above the level, which then grows). false: it would make the level too big
+    putCell: function(lv, c, r, t) {
+        var hook = online.coop, rowsOfMap, wide = 0, i, left, top, newW, newH, moved, line;
+        if (lv < 0 || lv >= MAP.length || c < -80 || r < -80 || c > 400 || r > 400) {
+            return false;
+        }
+        rowsOfMap = lv === level ? null : MAP[lv];
+        if (rowsOfMap) {
+            for (i = 0; i < rowsOfMap.length; i++) {
+                wide = Math.max(wide, rowsOfMap[i].length);
+            }
+        }
+        left = Math.max(0, -c);
+        top = Math.max(0, -r);
+        newW = Math.max((rowsOfMap ? wide : cols) + left, c + left + 1);
+        newH = Math.max((rowsOfMap ? rowsOfMap.length : rows) + top, r + top + 1);
+        if (t === "-" && (left || top || c >= (rowsOfMap ? wide : cols) || r >= (rowsOfMap ? rowsOfMap.length : rows))) {
+            return true;
+        }
+        if (newW > 300 || newH > 200 || newW * newH > 12000) {
+            return false;
+        }
+        online.coop = null;         // (don't send it back as our own change)
+        if (!rowsOfMap) {
+            moved = growTo(c, r);
+            if (moved.left || moved.top) {
+                hook.grew(lv, moved.left, moved.top);
+            }
+            c += moved.left;
+            r += moved.top;
+            if (grid[r][c] !== t) {
+                setTile(c, r, t);
+                if (t === "?" && !signTextAt(c, r)) {
+                    signData.push({sx: c * T, sy: r * T, sText: "", level: lv});
+                }
+                refreshCannons();
+            }
+            saveLevel();
+        } else {
+            if (left || top) {
+                for (i = 0; i < signData.length; i++) {
+                    if (signData[i].level === lv) {
+                        signData[i].sx += left * T;
+                        signData[i].sy += top * T;
+                    }
+                }
+                hook.grew(lv, left, top);
+            }
+            c += left;
+            r += top;
+            for (i = 0; i < newH; i++) {
+                line = i - top >= 0 && i - top < rowsOfMap.length ? rowsOfMap[i - top] : "";
+                line = new Array(left + 1).join("-") + line;
+                while (line.length < newW) {
+                    line += "-";
+                }
+                if (i === r) {
+                    line = line.substring(0, c) + (t === "?" ? "-" : t) + line.substring(c + 1);
+                }
+                MAP[lv][i] = line;
+            }
+            for (i = signData.length - 1; i >= 0; i--) {
+                if (signData[i].level === lv && Math.round(signData[i].sx / T) === c && Math.round(signData[i].sy / T) === r && t !== "?") {
+                    signData.splice(i, 1);
+                }
+            }
+            if (t === "?") {
+                for (i = 0; i < signData.length && !(signData[i].level === lv && Math.round(signData[i].sx / T) === c && Math.round(signData[i].sy / T) === r); i++) {}
+                if (i === signData.length) {
+                    signData.push({sx: c * T, sy: r * T, sText: "", level: lv});
+                }
+            }
+        }
+        online.coop = hook;
+        return true;
+    },
+    signs: function() {
+        return signData.map(function(s) {
+            return {level: s.level, c: Math.round(s.sx / T), r: Math.round(s.sy / T), text: s.sText};
+        });
+    },
+    putSign: function(lv, c, r, text) {
+        var i;
+        for (i = 0; i < signData.length; i++) {
+            if (signData[i].level === lv && Math.round(signData[i].sx / T) === c && Math.round(signData[i].sy / T) === r) {
+                signData[i].sText = text;
+                return true;
+            }
+        }
+        return false;
+    },
+    background: function(lv) {
+        return levelBackgrounds[lv];
+    },
+    putBackground: function(lv, name) {
+        if (lv >= 0 && lv < MAP.length && THEMES[name]) {
+            levelBackgrounds[lv] = name;
+            clearSkins();
+        }
     },
     exportGame: function() {
         if (editingMode) {
