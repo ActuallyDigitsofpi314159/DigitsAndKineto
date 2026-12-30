@@ -231,24 +231,27 @@
             if (!ed.selection.isEmpty()) return;
             var ln = s.getLine(c.row);
             if (c.column !== ln.length) return;
-            var t = ln.replace(/\s+$/, '');
-            if (!t || /[;{},:(\[+\-*\/=&|?<>!.\\]$/.test(t) || /^\s*(\/\/|\/\*|\*|if\b|else\b|for\b|while\b|do\b|function\b|switch\b|case\b|default\b|try\b|catch\b|finally\b|class\b|import\b|export\b|@)/.test(t) || /\b(else|do)$/.test(t) || /\*\/\s*$/.test(t)) return;
-            if (/^\s*\}/.test(t) && !/[)\]]$/.test(t)) return;
-            // the brackets and quotes must be closed (a line that goes on, or sits inside a call, gets no ;)
-            var depth = 0, q = '', esc = false, i, ch;
-            for (i = 0; i < t.length; i++) {
-                ch = t.charAt(i);
+            // (the code on the line, without a // comment after it; open brackets and quotes counted on the way)
+            var depth = 0, q = '', esc = false, i, ch, cut = ln.length;
+            for (i = 0; i < ln.length; i++) {
+                ch = ln.charAt(i);
                 if (q) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === q) q = ''; continue; }
                 if (ch === '"' || ch === "'" || ch === '`') q = ch;
-                else if (ch === '/' && t.charAt(i + 1) === '/') return;
+                else if (ch === '/' && ln.charAt(i + 1) === '/') { cut = i; break; }
                 else if ('([{'.indexOf(ch) >= 0) depth++;
                 else if (')]}'.indexOf(ch) >= 0) depth--;
             }
             if (q || depth !== 0) return;
+            var t = ln.slice(0, cut).replace(/\s+$/, '');
+            if (!t || /^\s*(\/\/|\/\*|\*|if\b|else\b|for\b|while\b|do\b|function\b|switch\b|case\b|default\b|try\b|catch\b|finally\b|class\b|import\b|export\b|@)/.test(t) || /\b(else|do)$/.test(t) || /\*\/$/.test(t)) return;
+            // (x++ and x-- are finished; a } is, when it closes an object or function that's being kept or given back)
+            if (/\}$/.test(t)) { if (!/^\s*(var\b|let\b|const\b|return\b|[\w$.\[\]]+\s*=(?!=))/.test(t)) return; }
+            else if (!/(\+\+|--)$/.test(t) && /[;{,:(\[+\-*\/=&|?<>!.\\]$/.test(t)) return;
+            if (/^\s*\}/.test(t) && !/[)\]]$/.test(t)) return;
             // (the line before ends in an open bracket, as in a chain or a call that goes on: leave it)
-            var prev = c.row > 0 ? s.getLine(c.row - 1).replace(/\s+$/, '') : '';
-            if (/[,(\[+\-*\/=&|?:.]$/.test(prev)) return;
-            s.insert({ row: c.row, column: ln.length }, ';');
+            var prev = c.row > 0 ? s.getLine(c.row - 1).replace(/\/\/.*$/, '').replace(/\s+$/, '') : '';
+            if (/[,(\[+\-*\/=&|?:.]$/.test(prev) && !/(\+\+|--)$/.test(prev)) return;
+            s.insert({ row: c.row, column: t.length }, ';');
         });
     }
     function indentPref() { try { return localStorage.getItem('dk-codelab-indent') === '4' ? 4 : 2; } catch (e) { return 2; } }
