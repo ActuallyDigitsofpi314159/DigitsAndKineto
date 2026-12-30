@@ -534,11 +534,25 @@
             // ([2026-12-18] !link: the program's picture, which opens it, instead of its card)
             var pic = m.index > last && s.charAt(m.index - 1) === '!';
             // (the line break around a card is the card's own)
-            inline(s.slice(last, pic ? m.index - 1 : m.index).replace(pic ? /$^/ : /\n$/, ''), into);
+            siteLinks(s.slice(last, pic ? m.index - 1 : m.index).replace(pic ? /$^/ : /\n$/, ''), into);
             into.appendChild(pic ? progImage(m[1]) : progLink(m[1]));
             if (pic) { last = m.index + m[0].length; continue; }
             last = m.index + m[0].length;
             if (s.charAt(last) === '\n') last++;
+        }
+        siteLinks(s.slice(last), into);
+    }
+    // [2026-12-30] links to our games and pages (the server keeps only those) can be clicked; a party invite says so
+    var GAME_NAMES = { 'dash-parkour': 'DASH Parkour', 'maze-man-2': 'Maze Man 2', 'path-of-light': 'Path of Light', 'wumpus-hunt': 'Wumpus Hunt', generic: 'Generic Platformer', 'aero-2000': 'Aero 2000', fph: 'Funny Physics 3D' };
+    function siteLinks(s, into) {
+        var re = /https:\/\/digitsandkineto\.com\/(?:[a-z0-9-]+\/)*(?:\?party=[\w-]{4,20})?/g, ticks = /`[^`\n]+`/g, code = [], c, m, last = 0;
+        while ((c = ticks.exec(s))) code.push([c.index, ticks.lastIndex]);
+        while ((m = re.exec(s))) {
+            if (code.some(function (r) { return m.index > r[0] && m.index < r[1]; })) continue;
+            inline(s.slice(last, m.index), into);
+            var party = m[0].indexOf('?party=') > 0, game = GAME_NAMES[(m[0].split('?')[0].match(/([a-z0-9-]+)\/$/) || [])[1]];
+            into.appendChild(el('a', { 'class': 'cl-link', href: m[0], target: '_blank', rel: 'noopener noreferrer', title: m[0], text: party ? 'Join a ' + (game || 'D&K') + ' party' : game ? 'Play ' + game : m[0].replace('https://', '') }));
+            last = m.index + m[0].length;
         }
         inline(s.slice(last), into);
     }
