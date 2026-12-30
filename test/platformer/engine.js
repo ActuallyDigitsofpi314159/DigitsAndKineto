@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.7.0
+Current Version - 1.8.0
 
 Patch Notes
 [
@@ -292,6 +292,15 @@ v1.6.0
  - Fixed losing power-ups you got before a checkpoint
  - Fixed keys working behind open menus
 
+1.8.0
+  - A better mouth: it looks like a smile at every stage, half open included
+  - Q pauses. The block picker in the editor moved from Q to C
+  - H shows hitboxes, X shows only hitboxes, G changes the graphics quality
+  - Graphics and particles are one Quality setting
+  - No more camera settings, so everyone sees the same amount of the level
+  - On the website: Build and Play menus, shared games, touch controls, a party with
+    modes and chat, and the frame rate follows your screen
+
 ]
 I allow the levels in this to be used in a collection of platformer levels.
 (remove that if you don't want them to be)
@@ -420,6 +429,10 @@ var measureScreen = function() {
 };
 measureScreen();
 var applyFrameRate = function() {
+    if (typeof online !== "undefined" && online && online.frameRate) {
+        online.frameRate(targetFPS);                // the website draws in step with the screen
+        return;
+    }
     frameRate(targetFPS > 0 ? targetFPS : 1000);    // 1000 is more than any browser can do
 };
 applyFrameRate();
@@ -1168,9 +1181,9 @@ var paintHero = function(x, y, w, h, vx, vy, col, blink, mouth) {
     }
     // The mouth is 2 curves between the same corners. When they are on top of each
     // other it's a smile, and the top one moves up to open it.
-    lip = y + h * (0.645 + 0.075 * m) + vy * b / 3;
-    wide = (5.3 - 1.5 * m) * a;
-    var low = lip + (5.6 - 0.4 * m) * b, top = lip + (5.6 - 10.6 * m) * b;
+    lip = y + h * (0.645 + 0.02 * m) + vy * b / 3;
+    wide = (5.3 + 0.2 * m) * a;
+    var low = lip + (5.6 + 3.6 * m) * b, top = lip + (5.6 - 6.4 * m) * b;
     if (m > 0.02) {
         fill(0);
         beginShape();
@@ -1178,6 +1191,10 @@ var paintHero = function(x, y, w, h, vx, vy, col, blink, mouth) {
         bezierVertex(ex - wide * 0.8, top, ex + wide * 0.8, top, ex + wide, lip);
         bezierVertex(ex + wide * 0.8, low, ex - wide * 0.8, low, ex - wide, lip);
         endShape();
+    }
+    if (m > 0.45) {
+        fill(240, 110, 120);
+        ellipse(ex, lip + (low - lip) * 0.75 - 1.5 * b, 5.5 * a * m, 2.4 * b * m);
     }
     noFill();
     stroke(0);
@@ -2010,6 +2027,14 @@ var RUN_SPEED = 2.4, ICE_SPEED = 4.2;
 // Each one: {x, y, w, h, vx, vy, name, color, mouth}. You can stand on their heads.
 var others = [];
 var online = null;          // set by the website: {frame: function, visiting: false}
+var cheats = {};            // admin tools (only the website can switch these on)
+var hitboxes = 0;           // H: outlines. X: only hitboxes
+var mouseScale = 1;         // canvas pixels per screen pixel (sharp screens)
+var tell = function(what) {
+    if (online && online[what]) {
+        return online[what]();
+    }
+};
 var visiting = function() {
     return online !== null && online.visiting === true;
 };
@@ -2437,6 +2462,9 @@ var die = function() {
     if (deathTimer > 0 || dead) {
         return;
     }
+    if (cheats.invincible && p.y <= rows * T + 35) {
+        return;
+    }
     var col = heroColor();
     split(p.x + p.w / 2, Math.min(p.y + p.h / 2, rows * T), 30, [col, shade(col, -0.25)], 2.4);
     shakeScreen(8);
@@ -2444,6 +2472,7 @@ var die = function() {
     cannonballs = [];
     deaths++;
     deathTimer = 32;        // a short pause, so you can see what happened
+    tell("died");
 };
 var nextLevel = function() {
     if (level + 1 >= MAP.length) {
@@ -2584,6 +2613,7 @@ var touchBlock = function(t, c, r) {
         leaving = {t: 22, full: 22, x: x + (T - p.w) / 2, y: y + (T - p.h) / 2};
     } else if (t === "C") {
         if (!checkpoint || checkpoint.c !== c || checkpoint.r !== r) {
+            tell("checkpoint");
             checkpoint = {c: c, r: r, coins: coinsFound, keys: keysHeld, glow: 0, saved: copyGrid(live),
                 jumps: superJumpCount, speed: speedPowerUpCount, shield: shieldCount, switched: switched};
             // Broken blocks come back when you respawn
@@ -2634,6 +2664,46 @@ var stepPlayer = function() {
     var up = keys[UP] || keys[87], down = keys[DOWN] || keys[83];
     var left = keys[LEFT] || keys[65], right = keys[RIGHT] || keys[68];
     var c, r, hit, midC, speed, wasFalling;
+    if (cheats.freecam || (online && online.still)) {
+        up = down = left = right = false;
+    }
+    if (cheats.rainbow && particles.length < 150 && time % 2 < 1) {
+        var hue = HERO_COLORS["mp" + (fl(time / 6) % 12)] || UI.yellow;
+        particles.push({x: p.x + p.w / 2, y: p.y + p.h / 2, vx: 0, vy: 0, life: 20, full: 40, size: 24, g: 0, col: hue, box: true});
+    }
+    if (cheats.fly || cheats.noclip) {
+        p.xSpeed = (right ? 5 : 0) - (left ? 5 : 0);
+        p.yVel = (down ? 5 : 0) - (up ? 5 : 0);
+        if (cheats.noclip) {
+            p.x += p.xSpeed;
+            p.y += p.yVel;
+            p.jump = false;
+        } else {
+            moveX(p, p.xSpeed);
+            moveY(p, p.yVel);
+            touchAll(up);
+        }
+        return;
+    }
+    if (cheats.invert) {
+        p.xSpeed = (right ? RUN_SPEED : 0) - (left ? RUN_SPEED : 0);
+        if (up && p.jump) {
+            p.yVel = 5;
+        } else {
+            p.yVel = Math.max(p.yVel - 0.25, -5.8);
+        }
+        moveX(p, p.xSpeed);
+        hit = moveY(p, p.yVel);
+        p.jump = hit === -1;
+        if (hit) {
+            p.yVel = 0;
+        }
+        touchAll(up);
+        if (p.y < -12 * T) {
+            die();
+        }
+        return;
+    }
 
     if (!up) {
         p.jumpLock = false;
@@ -2677,13 +2747,15 @@ var stepPlayer = function() {
         } else {
             p.late = Math.max(0, p.late - 1);
         }
-        if (p.ring > 0 && !p.jump && p.late === 0 && p.early > 0) {
+        if ((p.ring > 0 || cheats.airJump) && !p.jump && p.late === 0 && p.early > 0) {
             // Jump again in the air
             p.yVel = -5.2;
             p.squash = -5;
             p.early = 0;
             superJumpActive = p.onTrampoline = false;
-            rings.push({c: p.ringC, r: p.ringR, age: 0});
+            if (p.ring > 0) {
+                rings.push({c: p.ringC, r: p.ringR, age: 0});
+            }
             puff(p.x + p.w / 2, p.y + p.h, 34);
         } else if (!p.jumpLock && ((up && p.jump) || (p.early > 0 && p.late > 0))) {
             p.yVel = p.lateSlime ? -2.5 : -5;
@@ -2839,6 +2911,10 @@ var stepPlayer = function() {
         p.yVel = Math.min(p.yVel, 1.3);
     }
 
+    touchAll(up);
+};
+var touchAll = function(up) {
+    var c, r;
     // --- Touch things ---
     var wasWet = p.inWater;
     p.inWater = p.warped = false;
@@ -3022,7 +3098,7 @@ var stepGame = function() {
     if (deathTimer > 0) {
         deathTimer--;
         if (deathTimer === 0) {
-            if (instantRespawn) {
+            if (instantRespawn || (online && online.quick)) {
                 startLevel();
             } else {
                 dead = true;
@@ -3036,8 +3112,8 @@ var stepGame = function() {
     if (leaving) {
         p.x += (leaving.x - p.x) * 0.2;
         p.y += (leaving.y - p.y) * 0.2;
-        leaving.t--;
-        if (leaving.t <= 0) {
+        leaving.t = Math.max(0, leaving.t - 1);
+        if (leaving.t <= 0 && !tell("hold")) {
             leaving = null;
             nextLevel();
         }
@@ -3045,14 +3121,21 @@ var stepGame = function() {
     }
     playTime++;
     bubble();
-    stepPlatforms();
-    stepCrates();
-    stepEnemies();
-    stepPlayer();
+    var frozen = online && online.worldStop;    // red light
+    if (!frozen) {
+        stepPlatforms();
+        stepCrates();
+        stepEnemies();
+    }
+    if (!(online && online.follow)) {
+        stepPlayer();
+    }
     if (deathTimer > 0 || won) {
         return;
     }
-    stepCannons();
+    if (!frozen) {
+        stepCannons();
+    }
     stepCrumbling();
     stepColorBlocks();
     stepCoinDoors();
@@ -3434,6 +3517,11 @@ var drawPlayer = function() {
     translate(x, y - (k < 1 && !leaving ? p.h / 2 * (1 - k) : 0));
     rotate(p.lean * (leaving ? 0 : 1) + spin);
     scale(k);
+    if (cheats.invert) {
+        translate(0, -p.h);
+        scale(1, -1);
+        translate(0, 0);
+    }
     paintHero(-(p.w + s) / 2, -p.h + s, p.w + s, p.h - s, p.eyeX, p.eyeY, heroColor(), blinkNow(190),
         p.lastMouth + (p.mouth - p.lastMouth) * part);
     popMatrix();
@@ -3537,6 +3625,46 @@ var drawOthers = function() {
         write(o.name, o.x + o.w / 2, top - 9 - above * 13, 11, UI.cream, true);
     }
 };
+var drawHitboxes = function(only) {
+    var c, r, t, i, o, col;
+    var box = function(x, y, w, h, color) {
+        if (only) {
+            noStroke();
+            fill(color);
+        } else {
+            noFill();
+            stroke(color);
+            strokeWeight(1.5);
+        }
+        rect(x, y, w, h);
+    };
+    if (only) {
+        noStroke();
+        fill(255);
+        rect(cam.x - VW, cam.y - VH, VW * 2, VH * 2);
+    }
+    for (r = fl((cam.y - VH / 2) / T) - 1; r <= fl((cam.y + VH / 2) / T) + 1; r++) {
+        for (c = fl((cam.x - VW / 2) / T) - 1; c <= fl((cam.x + VW / 2) / T) + 1; c++) {
+            t = tileAt(c, r);
+            if (t === "-" || c < 0 || r < 0) {
+                continue;
+            }
+            col = t === "l" || t === "s" ? color(230, 30, 30) : t === "w" ? color(40, 120, 255) :
+                isSolid(t) ? color(30, 30, 40) : color(240, 180, 0);
+            box(c * T, r * T, T, T, col);
+        }
+    }
+    var lists = [platforms, crates, enemies, saws, cannonballs, others];
+    var tones = [color(255, 130, 0), color(150, 90, 40), color(230, 30, 30), color(200, 0, 160), color(90, 90, 90), color(150, 60, 255)];
+    for (i = 0; i < lists.length; i++) {
+        for (r = 0; r < lists[i].length; r++) {
+            o = lists[i][r];
+            box(o.x, o.y, o.w || 20, o.h || 20, tones[i]);
+        }
+    }
+    box(p.x, p.y, p.w, p.h, color(0, 180, 80));
+    noStroke();
+};
 var drawWorld = function() {
     var i, o, sx = 0, sy = 0;
     if (shake > 0.2) {
@@ -3595,12 +3723,15 @@ var drawWorld = function() {
     if (!editingMode) {
         drawOthers();
     }
-    if (!editingMode && deathTimer === 0 && !dead) {
+    if (!editingMode && deathTimer === 0 && !dead && !(online && online.follow)) {
         drawPlayer();
     }
     drawBlocks(true);
     drawEffects();
     drawPopups();
+    if (hitboxes) {
+        drawHitboxes(hitboxes === 2);
+    }
     popMatrix();
 };
 
@@ -4197,17 +4328,19 @@ var drawStylePanel = function() {
             clearSkins();
         }
     }
-    textAlign(LEFT, CENTER);
-    write("Player", 70, 360, 17, UI.cream, true);
-    for (i = 0; i < heroColorOrder.length; i++) {
-        c = heroColorOrder[i];
-        x = 70 + i * 66;
-        k = slot(x, 378, 58, 58, playerColor === c);
-        var hop = glideTo("hop" + c, k ? 1 : 0, 0.2);
-        paintHero(x + 13, 391 - hop * Math.abs(Math.sin(time * 0.12)) * 9, 32, 32, limit((mx - x - 29) / 60, -3, 3), limit((my - 407) / 50, -4, 4), HERO_COLORS[c], 0, hop);
-        if (k && clicked) {
-            playerColor = c;
-            clearSkins();
+    if (!online) {          // on the website your colour is chosen like in DASH
+        textAlign(LEFT, CENTER);
+        write("Player", 70, 360, 17, UI.cream, true);
+        for (i = 0; i < heroColorOrder.length; i++) {
+            c = heroColorOrder[i];
+            x = 70 + i * 66;
+            k = slot(x, 378, 58, 58, playerColor === c);
+            var hop = glideTo("hop" + c, k ? 1 : 0, 0.2);
+            paintHero(x + 13, 391 - hop * Math.abs(Math.sin(time * 0.12)) * 9, 32, 32, limit((mx - x - 29) / 60, -3, 3), limit((my - 407) / 50, -4, 4), HERO_COLORS[c], 0, hop);
+            if (k && clicked) {
+                playerColor = c;
+                clearSkins();
+            }
         }
     }
     if (button(70, 470, 160, 38, "Duplicate level")) {
@@ -4312,15 +4445,13 @@ var settingToggle = function(name, id) {
 var drawGameSettings = function() {
     var old = targetFPS, fps = targetFPS || 246;
     // One notch past 240 is unlimited
-    fps = slider(settingRow("Frame rate"), "frames", fps, 30, 246, 6, fps > 240 ? "Unlimited" : fps + " FPS");
+    fps = slider(settingRow("Frame rate"), "frames", fps, 30, 246, 6, fps > 240 ? (online ? "Screen" : "Unlimited") : fps + " FPS");
     targetFPS = fps > 240 ? 0 : fps;
     if (targetFPS !== old) {
         applyFrameRate();
     }
     settingToggle("Show FPS", "showFPS");
     settingToggle("Show timer", "timer");
-    settings.zoom = slider(settingRow("Camera zoom"), "zoom", settings.zoom, 0.8, 2.4, 0.1);
-    settings.cameraSpeed = slider(settingRow("Camera speed"), "speed", settings.cameraSpeed, 1, 10, 1);
     if (settingToggle("Screen shake", "shake")) {
         shake = settings.shake ? 6 : 0;
     }
@@ -4350,13 +4481,24 @@ var drawGraphicsSettings = function() {
         settings.wobble = q[3];
         delag = q[4];
     }
-    settings.particles = choice(settingRow("Particles"), ["None", "Some", "Lots"], [0, 0.5, 1], settings.particles);
-    if (toggle(settingRow("Scenery"), "scenery", !delag)) {
-        delag = !delag;
+};
+var drawPausePanel = function() {
+    card(150, 120, 300, 320, "Paused", "Q");
+    if (button(190, 190, 220, 48, "Resume", true)) {
+        closePanel();
     }
-    settingToggle("Background dots", "dots");
-    settingToggle("Moving liquids", "waves");
-    settingToggle("Bouncy blocks", "wobble");
+    if (!editingMode && button(190, 250, 220, 48, "Restart level")) {
+        checkpoint = null;
+        startLevel();
+        closePanel();
+    }
+    if (button(190, 310, 220, 48, "Settings")) {
+        openPanel("settings");
+    }
+    if (button(190, 370, 220, 48, "Title screen")) {
+        closePanel();
+        screenName = "title";
+    }
 };
 var drawSettingsPanel = function() {
     var i, names = ["Game", "Graphics"];
@@ -4376,7 +4518,7 @@ var drawSettingsPanel = function() {
     } else {
         drawGameSettings();
     }
-    if (!gameComplete) {
+    if (!gameComplete && !online) {
         textAlign(LEFT, CENTER);
         write("Print your game to", 72, 498, 14, UI.mute, true);
         write("keep these settings.", 72, 516, 14, UI.mute, true);
@@ -4393,7 +4535,7 @@ var drawSettingsPanel = function() {
 
 var EDIT_HELP = [
     ["Left click", "Place"], ["Right click", "Erase"], ["1 - 9", "Pick from the hotbar"], ["E", "Inventory"],
-    ["Arrows/WASD", "Move the camera"], ["[  and  ]", "Zoom out and in"], ["R", "Camera to the player"], ["Q", "Pick the block under the mouse"],
+    ["Arrows/WASD", "Move the camera"], ["[  and  ]", "Zoom out and in"], ["R", "Camera to the player"], ["C", "Pick the block under the mouse"],
     ["Shift+Drag", "Fill a box"], ["Z  Shift+Z", "Undo and redo"], ["F", "Play from the mouse"],
     ["Enter", "Play the level"], ["-  and  +", "Switch level"], ["N", "New level"], ["B", "Style"], ["O", "Settings"],
     ["P", "Print your game"], ["T", "Thumbnail"], ["L", "Simple backgrounds"], ["Y", "Debug info"]
@@ -4401,7 +4543,7 @@ var EDIT_HELP = [
 var PLAY_HELP = [
     ["A/Left", "Move left"], ["D/Right", "Move right"], ["W/Up", "Jump, swim, climb"],
     ["S/Down", "Climb down, drop through planks"], ["Space", "Use a super jump"], ["Shift", "Use speed"],
-    ["R", "Restart the level"], ["O", "Settings"], ["L", "Simple backgrounds"], ["Y", "Debug info"]
+    ["R", "Restart the level"], ["Q", "Pause"], ["O", "Settings"], ["G", "Quality"], ["H  X", "Hitboxes"], ["Y", "Debug info"]
 ];
 var drawHelpPanel = function() {
     var list = editingMode ? EDIT_HELP : PLAY_HELP, i, k, gap = Math.min(27, 470 / list.length), h = 84 + list.length * gap, y = 300 - h / 2;
@@ -4435,7 +4577,7 @@ var drawSignPanel = function() {
 // Opens and closes the panels
 var PANELS = {
     blocks: drawBlocksPanel, new: drawNewPanel, style: drawStylePanel,
-    settings: drawSettingsPanel, help: drawHelpPanel, sign: drawSignPanel
+    settings: drawSettingsPanel, help: drawHelpPanel, sign: drawSignPanel, pause: drawPausePanel
 };
 var panelShown = "", panelOpen = 0, panelAge = 0;
 var drawPanels = function() {
@@ -5669,9 +5811,9 @@ var drawDied = function() {
     return clicked && messageAge > 10;
 };
 var drawPlay = function() {
-    var here = level, k = ease(settings.cameraSpeed / 72);
-    if (!panel && !won && levelAge > 12) {
-        stepClock += dt;
+    var here = level, k = ease(6 / 72);       // the camera is the same for everyone
+    if ((!panel || (online && online.live)) && !(online && online.paused) && !won && levelAge > 12) {
+        stepClock += cheats.slowmo ? dt * 0.35 : dt;
         while (stepClock >= 1 && !won && here === level) {
             stepClock--;
             stepGame();
@@ -5685,9 +5827,17 @@ var drawPlay = function() {
     glide(Math.min(1, stepClock));
     // Look a little ahead of where the player is going
     cam.lead += (limit(p.xSpeed, -4, 4) * 12 - cam.lead) * ease(0.04);
-    cam.x += (p.x + p.w / 2 + cam.lead - cam.x) * k;
-    cam.y += (Math.min(p.y, rows * T) - cam.y) * k;
-    cam.zoom += (settings.zoom - cam.zoom) * ease(1 / 8);
+    if (cheats.freecam) {
+        cam.x += ((keys[RIGHT] || keys[68] ? 9 : 0) - (keys[LEFT] || keys[65] ? 9 : 0)) * dt;
+        cam.y += ((keys[DOWN] || keys[83] ? 9 : 0) - (keys[UP] || keys[87] ? 9 : 0)) * dt;
+    } else if (online && online.follow) {       // watching a teammate
+        cam.x += (online.follow.x - cam.x) * k;
+        cam.y += (online.follow.y - cam.y) * k;
+    } else {
+        cam.x += (p.x + p.w / 2 + cam.lead - cam.x) * k;
+        cam.y += (Math.min(p.y, rows * T) - cam.y) * k;
+    }
+    cam.zoom += (1.5 - cam.zoom) * ease(1 / 8);
     drawBackground(cam.x, cam.y);
     if (!won) {
         drawWorld();
@@ -5766,8 +5916,8 @@ draw = function() {
     dt = took > 1000 ? 1 : Math.min(took * 60 / 1000, 6);
     lastFrame = now;
     measureScreen();
-    mx = mouseX / U;
-    my = mouseY / U;
+    mx = mouseX * mouseScale / U;
+    my = mouseY * mouseScale / U;
     time += dt;
     if (online && online.frame) {
         online.frame();
@@ -5823,8 +5973,33 @@ mousePressed = function() {
         endIntro();
     } else {
         clicked = true;
-        pressX = mouseX / U;
-        pressY = mouseY / U;
+        mx = mouseX * mouseScale / U;
+        my = mouseY * mouseScale / U;
+        pressX = mx;
+        pressY = my;
+        if (screenName === "game" && !editingMode && !panel && !dead && !won && (cheats.teleport || cheats.strike) && my > 70) {
+            var wx = cam.x + (mx - MIDX) / cam.zoom, wy = cam.y + (my - MIDY) / cam.zoom;
+            if (cheats.teleport) {
+                puff(p.x + p.w / 2, p.y + p.h / 2, 40);
+                p.x = p.lastX = wx - p.w / 2;
+                p.y = p.lastY = wy - p.h / 2;
+                p.yVel = p.xSpeed = 0;
+                puff(wx, wy, 40);
+            } else {
+                for (var i = enemies.length - 1; i >= 0; i--) {
+                    if (dist(enemies[i].x + 15, enemies[i].y + 15, wx, wy) < 110) {
+                        popEnemy(i);
+                    }
+                }
+                spray(wx, wy, 40, 5, 4, 40, [UI.yellow, [255, 120, 0], [255, 255, 255]]);
+                puff(wx, wy, 130);
+                shakeScreen(12);
+                if (dist(p.x + p.w / 2, p.y + p.h / 2, wx, wy) < 80) {
+                    die();
+                }
+            }
+            clicked = false;
+        }
     }
 };
 mouseReleased = function() {
@@ -5858,7 +6033,7 @@ keyPressed = function() {
     if (!first) {
         return;         // the key is being held down
     }
-    if (k === 84 && !gameComplete && screenName !== "load") {       // T
+    if (k === 84 && !gameComplete && screenName !== "load" && !online) {       // T
         thumbnailMode = !thumbnailMode;
         return;
     }
@@ -5876,6 +6051,33 @@ keyPressed = function() {
         return;
     }
     if (screenName !== "game" || tourStep >= 0) {
+        return;
+    }
+    if (k === 81) {                             // Q: pause, like DASH
+        if (online && online.pause) {
+            online.pause();
+        } else {
+            openPanel("pause");
+        }
+        return;
+    }
+    if (k === 72) {                             // H
+        hitboxes = hitboxes === 1 ? 0 : 1;
+        say(hitboxes ? "Hitboxes on" : "Hitboxes off");
+        return;
+    }
+    if (k === 88) {                             // X
+        hitboxes = hitboxes === 2 ? 0 : 2;
+        return;
+    }
+    if (k === 71) {                             // G
+        var level3 = delag ? 0 : settings.dots ? 2 : 1, q = QUALITY[(level3 + 1) % 3];
+        settings.particles = q[0];
+        settings.dots = q[1];
+        settings.waves = q[2];
+        settings.wobble = q[3];
+        delag = q[4];
+        say("Quality: " + ["Low", "Medium", "High"][(level3 + 1) % 3]);
         return;
     }
     if ((dead || won) && (k === ENTER || k === RETURN || k === 32)) {
@@ -5919,7 +6121,7 @@ keyPressed = function() {
         } else {
             undo();
         }
-    } else if (k === 81) {                      // Q
+    } else if (k === 67) {                      // C
         pickBlock();
     } else if (k === 70) {                      // F
         playFromMouse();
@@ -5947,6 +6149,16 @@ keyPressed = function() {
 // ----- the website's side door (not part of the Khan Academy program) -----
 var siteOthers = {};
 online = {visiting: false, frame: null};
+// DASH's 12 player colours, one for each place in a party
+var MP_COLORS = [[255, 0, 0], [0, 120, 255], [255, 205, 0], [0, 185, 70], [255, 130, 0], [165, 70, 255],
+    [255, 80, 180], [0, 205, 205], [150, 230, 40], [150, 95, 45], [235, 235, 235], [90, 90, 255]];
+for (var mpI = 0; mpI < MP_COLORS.length; mpI++) {
+    HERO_COLORS["mp" + mpI] = MP_COLORS[mpI];
+}
+playerColor = "mp0";
+targetFPS = 0;              // as fast as the screen
+smooth();
+defaultSettings = JSON.stringify([settings, targetFPS, delag, instantRespawn]);
 dkSketch.pe = {
     online: online,
     blocks: Object.keys(BLOCKS).join(""),
@@ -5954,17 +6166,105 @@ dkSketch.pe = {
     colors: Object.keys(HERO_COLORS),
     tile: T,
     say: say,
-    color: function() {
-        return playerColor;
-    },
-    setColor: function(c) {
-        if (HERO_COLORS.hasOwnProperty(c)) {
+    // slot: your place in a party (0 is red, like DASH)
+    color: function(slot) {
+        var c = "mp" + (slot % MP_COLORS.length);
+        if (c !== playerColor) {
             playerColor = c;
+            clearSkins();
         }
     },
-    rgb: function(c) {
-        var a = HERO_COLORS[c] || HERO_COLORS.red;
+    rgb: function(slot) {
+        var a = MP_COLORS[slot % MP_COLORS.length];
         return "rgb(" + a[0] + "," + a[1] + "," + a[2] + ")";
+    },
+    cheats: cheats,
+    noCheats: function() {
+        var k;
+        for (k in cheats) {
+            cheats[k] = false;
+        }
+    },
+    // sharp screens: the canvas has more pixels than the page shows
+    size: function(w, h, scale) {
+        mouseScale = scale;
+        size(w, h);
+        measureScreen();
+        smooth();
+    },
+    useScreenRate: function() {
+        applyFrameRate();
+    },
+    openSettings: function() {
+        openPanel("settings");
+    },
+    // a relay baton: start where your teammate got to
+    takeOver: function(lv, x, y) {
+        dead = false;
+        deathTimer = 0;
+        leaving = null;
+        if (lv !== level && lv >= 0 && lv < MAP.length) {
+            goToLevel(lv);
+        } else {
+            checkpoint = null;
+            startLevel();
+        }
+        if (x !== null) {
+            p.x = p.lastX = x;
+            p.y = p.lastY = y;
+        }
+    },
+    goLevel: function(lv) {
+        if (lv >= 0 && lv < MAP.length) {
+            goToLevel(lv);
+        }
+    },
+    skipIntro: function() {
+        if (screenName === "intro") {
+            endIntro();
+        }
+    },
+    // the touch buttons
+    key: function(code, down) {
+        keys[code] = down;
+    },
+    release: function() {
+        keys = [];
+    },
+    state: function() {
+        return {screen: screenName, editing: editingMode, level: level, levels: MAP.length, won: won,
+            panel: panel, dead: dead, holding: leaving !== null && leaving.t <= 0};
+    },
+    kill: function() {
+        die();
+    },
+    restart: function() {
+        checkpoint = null;
+        startLevel();
+    },
+    advance: function() {
+        leaving = null;
+        nextLevel();
+    },
+    // back to the first level with a clean slate (a new round)
+    begin: function() {
+        won = false;
+        dead = false;
+        deathTimer = 0;
+        leaving = null;
+        playTime = deaths = 0;
+        keys = [];
+        screenName = "game";
+        editingMode = false;
+        goToLevel(0);
+    },
+    moving: function() {
+        return !!(keys[37] || keys[38] || keys[39] || keys[65] || keys[68] || keys[87]) ||
+            Math.abs(p.x - p.lastX) > 1.2;
+    },
+    blur: function() {
+        keys = [];
+        painting = 0;
     },
     ready: function() {
         return screenName === "title" || screenName === "game";
@@ -5994,6 +6294,9 @@ dkSketch.pe = {
         playTime = deaths = 0;
         screenName = "game";
         editingMode = !play;
+        dead = false;
+        deathTimer = 0;
+        leaving = null;
         goToLevel(0);
         if (!play) {
             cam.tx = cam.x;
@@ -6001,7 +6304,8 @@ dkSketch.pe = {
         }
     },
     me: function() {
-        if (screenName !== "game" || editingMode || deathTimer > 0 || dead || won) {
+        if (screenName !== "game" || editingMode || deathTimer > 0 || dead || won || online.follow ||
+                (leaving !== null && leaving.t <= 0)) {
             return {on: 0, x: 0, y: 0, vx: 0, vy: 0, at: level, m: 0, c: playerColor};
         }
         return {on: 1, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,

@@ -1483,6 +1483,20 @@
       link.ch.onmessage = function (e) {
         var m;
         link.lastHeard = Date.now();
+        // cfg.maxFrom: the most a joiner's game can send at once. A bigger one (made to
+        // overload the host, who would pass it on to everyone) disconnects them
+        if (S.isHost && cfg.maxFrom && (e.data.length || e.data.byteLength || 0) > cfg.maxFrom) {
+          if (!link.floodCut) {
+            link.floodCut = true;
+            if (cfg.onFloodCut) {
+              cfg.onFloodCut(link);
+            }
+            try {
+              link.ch.close();
+            } catch (err) {}
+          }
+          return;
+        }
         if (typeof e.data !== "string") {
           // [DASH v1.6] a bundle (see bundleFlush): each message in it, in order
           var list = P.unpack(e.data);
@@ -4908,6 +4922,7 @@
     var net = session({
       state: S,
       cv: 3,
+      maxFrom: cfg.maxFrom,
       logTag: "[" + (app || "DKMP") + "]",
       lanKey: (app || "dkmp") + "-mp-lan",
       toast: toast,

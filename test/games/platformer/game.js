@@ -5,7 +5,7 @@
 DKGames.register({
     title: 'Platformer Engine',
     shortDescription: 'Build levels and play them together',
-    description: "Digitsofpi & Kineto's Platformer Engine. Build your own levels without touching any code, save them to your D&K account, and play them with friends: you can even stand on each other's heads. It's in beta, and it needs a keyboard.",
+    description: "Digitsofpi & Kineto's Platformer Engine. Build your own levels without touching any code, save them to your D&K account, and play them with friends: you can even stand on each other's heads. Play together, race, relay or freeze, on a computer or a phone. It's in beta.",
     color: '#2f8fe0',
     cover: 'cover.png',
     banner: 'banner.jpg',

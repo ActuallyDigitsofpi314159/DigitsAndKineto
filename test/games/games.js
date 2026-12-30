@@ -28,7 +28,7 @@
    ========================================================================== */
 window.DK_GAMES = {
     featured: 'dash-parkour',
-    latest: ['aero-2000'],
+    latest: ['platformer', 'aero-2000'],
     order: [
         'dash-parkour',
         'aero-2000',

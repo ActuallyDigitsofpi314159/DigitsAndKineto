@@ -5,7 +5,7 @@
     <script src="../assets/test-gate.js"></script>
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#121220">
     <title>Platformer Engine (test) | DK Digital</title>
     <link rel="icon" type="image/svg+xml" href="../../logo.svg">
@@ -15,18 +15,29 @@
     <header>
         <a href="../games/platformer/">&larr; Back</a>
         <span class="beta">BETA</span>
-        <button type="button" id="gamesBtn">My games</button>
-        <button type="button" id="partyBtn">Play together</button>
+        <button type="button" id="homeBtn">Menu</button>
+        <button type="button" id="pauseBtn">Pause (Q)</button>
         <span id="status" role="status"></span>
         <button type="button" id="accountBtn">Log in</button>
     </header>
     <main><canvas id="game" tabindex="0"></canvas></main>
+    <div id="menu" hidden></div>
+    <div id="lights" hidden></div>
+    <div id="banner" hidden></div>
     <div id="dock" hidden></div>
-    <div id="party" hidden><div class="card"></div></div>
-    <aside id="drawer" hidden></aside>
+    <div id="chat" hidden>
+        <div id="chatLog" aria-live="polite"></div>
+        <form id="chatForm" autocomplete="off"><input id="chatInput" maxlength="120" placeholder="Say something ( / )" aria-label="Chat message"><button type="submit" id="chatSend">Send</button></form>
+        <button type="button" id="chatBtn">Chat</button>
+    </div>
+    <div id="touch" hidden>
+        <div class="pad"><button type="button" data-key="37" aria-label="Left">&#9664;</button><button type="button" data-key="39" aria-label="Right">&#9654;</button></div>
+        <div class="pad"><button type="button" data-key="16" aria-label="Speed" class="small">Fast</button><button type="button" data-key="32" aria-label="Super jump" class="small">Super</button><button type="button" data-key="40" aria-label="Down">&#9660;</button><button type="button" data-key="38" aria-label="Jump">&#9650;</button></div>
+    </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/processing.js/1.4.8/processing.min.js" integrity="sha384-IFMQ3jsa1T5/PsytPaLGxwQ6Z0c2fEjduoYZoD9BWJBFcdGpqX+tqdMYIDGS8yWY" crossorigin="anonymous"></script>
     <script src="../assets/dk-scores.js"></script>
     <script src="../assets/dk-multiplayer.js"></script>
+    <script src="../assets/no-zoom.js"></script>
     <script src="engine.js"></script>
     <script src="site.js"></script>
 </body>
