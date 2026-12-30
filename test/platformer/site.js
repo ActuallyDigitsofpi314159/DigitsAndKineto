@@ -59,9 +59,10 @@
                 var line = '';
                 for (var c = 0; c < rows[r].length; c++) {
                     var t = rows[r].charAt(c);
+                    if (t === 'y') t = 'q';                       // the old second pressure plate
                     if (pe.blocks.indexOf(t) < 0 || t === '?' || OFF.indexOf(t) >= 0) t = '-';
                     // (a level full of moving things would freeze the game)
-                    if ('EFHNaXPvc'.indexOf(t) >= 0 && ++moving > LIMITS.moving) t = '-';
+                    if ('EFHNaXPvcZ&e%9mWM{*];[,'.indexOf(t) >= 0 && ++moving > LIMITS.moving) t = '-';
                     line += t;
                 }
                 wide = Math.max(wide, line.length);
@@ -498,6 +499,7 @@
                 });
             }
             card('Play', function () { show('home'); }, [
+                button('Try every block (demo level)', function () { capture(); solo(pe.demo()); }, 'go big'),
                 el('div', { 'class': 'row two' }, [
                     button('My games', function () { tab = 'mine'; show('solo'); }, tab === 'mine' ? 'picked' : 'quiet'),
                     button('Everyone’s games', function () { tab = 'all'; fetchList(); show('solo'); }, tab === 'all' ? 'picked' : 'quiet')

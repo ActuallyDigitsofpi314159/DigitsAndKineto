@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.11
+Current Version - 1.1.12
 
 Patch Notes
 [
@@ -342,6 +342,16 @@ v1.1.10
 v1.1.11
   - Fixes for the new blocks: clouds, crushers, ziplines, shells, barrels,
     lifted crates, mirrors, dashing, checkpoints and the editor
+
+v1.1.12
+  - A demo level with every block in it: in Play, or the New level panel
+  - You stand down in clouds now, and a row of them sinks together
+  - New crushers, and the boss shows its real size while building
+  - The inventory is one scrolling list
+  - Bombs stay gone once they've blown
+  - Pressure plate B is gone. Gate B is the reverse of the gate
+  - Fixed ziplines flinging you out of the level after a grapple
+  - A lava line stops at solid blocks
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -1132,9 +1142,6 @@ var paint = {
     7: function() {
         paintGhost([150, 156, 190]);
     },
-    y: function() {
-        paintPlate(0, 0, false, PLATE_B);
-    },
     Y: function() {
         paintGate(PLATE_B);
     },
@@ -1817,8 +1824,7 @@ var BLOCKS = {
     I: {name: "Endless ammo", tip: "Never run out of bullets"},
     q: {name: "Pressure plate", tip: "Opens every gate while something is on it"},
     Q: {name: "Gate", tip: "Solid until a pressure plate is held down", solid: true},
-    y: {name: "Pressure plate B", tip: "Opens every B gate while something is on it"},
-    Y: {name: "Gate B", tip: "Solid until a B plate is held down", solid: true},
+    Y: {name: "Gate B", tip: "The reverse of a gate: open until a plate is held down", solid: true},
     T: {name: "Blink block", tip: "Comes and goes every 2 seconds", solid: true},
     U: {name: "Blink block B", tip: "Appears when the other blink blocks go", solid: true},
     5: {name: "Blink block", tip: "Off"},
@@ -1835,7 +1841,7 @@ var inventoryRows = [
     ["Items", ["$", "k", ".", "/", "j", "S", "h", "C"]],
     ["Gear", ["G", "A", "I", "0", "R", "`"]],
     ["Puzzle", ["K", ":", "#", "D", "!", "1", "2", "t", "^"]],
-    ["Logic", ["q", "Q", "y", "Y", "T", "U"]],
+    ["Logic", ["q", "Q", "Y", "T", "U"]],
     ["Level", ["@", "p", "?", "-"]]
 ];
 // these letters only show while playing, so maps never hold them
@@ -2028,6 +2034,64 @@ var templates = [
         "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
     ]}
 ];
+
+
+// Every block in one level, to try them all out
+var DEMO = {name: "Everything", map: [
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "r---------------------------------------------------------bb--------------------------------------f--------------------------r",
+    "r----------------------------------------------------------------------------------------------------------------------------r",
+    "r-------------------------------------------------------------$--------------------------$------------------$----------------r",
+    "r--------------------------z-------$---------$-------------------------------------------------------------rr----------------r",
+    "r--------------------------z------rrr------Lrr----------------------------------------------------------------+--------------r",
+    "r--------------------------z---------------L--------------v-------------------------O----------------------------------------r",
+    "r--------------ooo---------z---------------L-----b-P----b-------------------------------------------------------=------=-----r",
+    "r----?-------?----------------?------------L----?----------------?---------Q--Y---?----d-b------------?----------------------r",
+    "r--@----bbg-C----------------C--x----------L---C----------------C--X---q---Q--Y--C-------b--f--------C--J--------------------r",
+    "rrrrrrrrrrrrrriiiizzznnnBBBrrrrrrrrrr((()))rrrrrrr------rrrrr^rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr----r",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr----r",
+    "r--------------------------------------------------------;------------M------------------------------------------------------r",
+    "r-----------------------------------------------------------------W--------c------------------------------->-----------------r",
+    "r-----------------------------------------------------]-b-------------------------------------------------->-----------------r",
+    "r----------------------------------------------------*----------------------------------------------------->----$------------r",
+    "r------------------------$-t-------------------------------b---[--------------------b---a--b---------------------------------r",
+    "r------D-----------------rrrr------------------------------------------------------------------------------------------------r",
+    "r------D------------------------------------------------------------------------------------------------------mmmmm----------r",
+    "r------D--------------?----------#--:--K-----2-1-?----------------------?----------------------?---------{--<---------?------r",
+    "r----$-D--A-AAG-h-S-j--C-------t-#-/:-.K-k-!-2-1--C---------!------------C---------V--_------s--C-,---X--X--<-------u--C-----r",
+    "r----rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwwwrlrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "r----rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "r----------------------------------------------------------------------------------------------------~-----------------------r",
+    "r----------------------------------------------------------------------------------------------------~-----------------------r",
+    "r------------------------------------------&---------------------------------------------------------~-----------------------r",
+    "r------------------F---------------------------------------------------------------------------------~-----------------------r",
+    "r-------------------------------------------------------------}--------!--`--------------------------~--------------p--------r",
+    "r-------------------------------------------------------------}--------------------------------------~------------rrr--------r",
+    "r-------------------------------------------------------------}--TT-UU-------------------------------~---------rrrrrr--------r",
+    "r------?------------------------?-------------------------?---}----------------?-b--------------b--?-~------rrrrrrrrr--------r",
+    "r-----C-IG-b--E--b----H--b-N-b-C-h-----Z-b-----e-b---%-b-C--0-}-----------R---C--b------9-------b-C--~---rrrrrrrrrrrr--------r",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+], signs: [
+    {"level": 0, "sx": 175, "sy": 280, "sText": "Every block is in this level! Flags save your place."},
+    {"level": 0, "sx": 455, "sy": 280, "sText": "Ice, slime, honey, crumbly blocks and a plank"},
+    {"level": 0, "sx": 1050, "sy": 280, "sText": "Trampoline, belts and a ladder"},
+    {"level": 0, "sx": 1680, "sy": 280, "sText": "Moving lifts and a fan"},
+    {"level": 0, "sx": 2275, "sy": 280, "sText": "Push the crate onto the plate. Gate B does the opposite of the gate"},
+    {"level": 0, "sx": 2870, "sy": 280, "sText": "Jump ring, dash crystal (press C in the air) and gravity flippers"},
+    {"level": 0, "sx": 3570, "sy": 280, "sText": "Cannon barrel, grapple point (hold jump) and zipline"},
+    {"level": 0, "sx": 4130, "sy": 665, "sText": "Bubble, clouds, one-way walls, a balloon and a magnet"},
+    {"level": 0, "sx": 3325, "sy": 665, "sText": "Spikes, a saw, timed spikes, lava, water and a cannon"},
+    {"level": 0, "sx": 2520, "sy": 665, "sText": "Icicle, crusher, lasers (the switch turns them off) and a fire bar"},
+    {"level": 0, "sx": 1715, "sy": 665, "sText": "Red and blue blocks, three kinds of keys and doors, teleporters"},
+    {"level": 0, "sx": 770, "sy": 665, "sText": "Items: super jump, speed, shield, gun and ammo. F shoots"},
+    {"level": 0, "sx": 245, "sy": 1050, "sText": "Endless ammo here. Walker, flyer, hopper and a spiky one"},
+    {"level": 0, "sx": 1120, "sy": 1050, "sText": "Chaser, ghost (look at it!), shell and shield enemy"},
+    {"level": 0, "sx": 2030, "sy": 1050, "sText": "Bomb and cracked wall, blink blocks and mirrors"},
+    {"level": 0, "sx": 2765, "sy": 1050, "sText": "THE BOSS. Stomp or shoot it three times"},
+    {"level": 0, "sx": 3465, "sy": 1050, "sText": "Pass the line and the lava rises. Climb to the portal!"}
+]};
+templates.push(DEMO);
 
 
 // ========================== 4. LEVEL LOADING ==========================
@@ -2243,6 +2307,7 @@ var readLevel = function(n) {
         grid[r] = [];
         for (c = 0; c < cols; c++) {
             t = map[r].charAt(c);
+            t = t === "y" ? "q" : t;
             grid[r][c] = BLOCKS[t] && t !== "?" && !OFF_LETTERS[t] ? t : "-";
         }
     }
@@ -2365,7 +2430,7 @@ var startLevel = function() {
                     wait: 0, pusher: t === "N"});
             } else if (t === "Q" || t === "Y" || t === "T" || t === "U") {
                 logic.push({c: c, r: r, t: t});
-                live[r][c] = t === "U" ? "6" : t;
+                live[r][c] = t === "U" ? "6" : t === "Y" ? "8" : t;      // (B gates start open)
             } else if (t === "a") {
                 saws.push({x: c * T + 2.5, y: r * T + 2.5, w: 30, h: 30, xSpeed: -1.8});
             } else if (t === "1" || t === "2") {
@@ -3169,10 +3234,9 @@ var stepLogic = function() {
     logicTime++;
     beat = fl(logicTime / BLINK) % 2;
     held = platePressed("q");
-    var heldB = platePressed("y");
     for (i = 0; i < logic.length; i++) {
         b = logic[i];
-        on = b.t === "Q" ? !held : b.t === "Y" ? !heldB : (b.t === "T") === (beat === 0);
+        on = b.t === "Q" ? !held : b.t === "Y" ? held : (b.t === "T") === (beat === 0);
         now = tileAt(b.c, b.r) === b.t;
         // (one with something inside waits for it to leave)
         if (on !== now && !(on && squareBusy(b.c, b.r))) {
@@ -3268,6 +3332,9 @@ var touchBlock = function(t, c, r) {
         if (Math.abs(p.x + p.w / 2 - midX) < 14 && Math.abs(p.y + p.h / 2 - y - T / 2) < 18) {
             if (p.onWarp === 0) {
                 p.warped = teleport(c, r);
+                if (p.warped) {
+                    p.swing = p.zip = null;         // (a rope doesn't follow you through)
+                }
             }
             p.onWarp = 3;
         } else if (p.onWarp > 0) {
@@ -3284,9 +3351,14 @@ var touchBlock = function(t, c, r) {
             // Broken blocks come back when you respawn
             for (var i = 0; i < rows; i++) {
                 for (var j = 0; j < cols; j++) {
-                    if (grid[i][j] === "B" || grid[i][j] === "d" || grid[i][j] === "u" || grid[i][j] === "0") {
+                    if (grid[i][j] === "B" || grid[i][j] === "d" || grid[i][j] === "u") {
                         checkpoint.saved[i][j] = grid[i][j];
                     }
+                }
+            }
+            for (i = 0; i < things.length; i++) {
+                if (things[i].kind === "bomb") {
+                    checkpoint.saved[things[i].r][things[i].c] = "0";
                 }
             }
             popup(midX, y - 24, "Checkpoint!");
@@ -4030,13 +4102,16 @@ paint.n = function(theme, open) {
     }
     ellipse(22, 22, 6, 6);
 };
+var CLOUD_TOP = 13;         // how far down its square you stand
 var cloudShape = function() {
     noStroke();
-    fill(238, 244, 255);
-    ellipse(8, 20, 18, 16);
-    ellipse(18, 15, 22, 22);
-    ellipse(28, 20, 18, 16);
-    rect(5, 19, 26, 9, 5);
+    fill(200, 214, 245);
+    rect(0, 20, T, 10, 5);
+    fill(240, 246, 255);
+    ellipse(7, 18, 16, 15);
+    ellipse(18, 17, 18, 17);
+    ellipse(29, 18, 16, 15);
+    rect(0, 17, T, 9, 3);
 };
 paint.m = cloudShape;
 paint["="] = zipPost;
@@ -4063,20 +4138,50 @@ var icicleShape = function() {
     triangle(10, 0, 17, 0, T / 2, T - 8);
 };
 paint.M = icicleShape;
-var crusherShape = function() {
+var crusherShape = function(lamp) {
     var i;
-    tile([112, 118, 146]);
-    fill(60, 62, 84);
-    for (i = 0; i < 3; i++) {
-        triangle(2 + i * 11, T - 4, 8 + i * 11, T + 2, 13 + i * 11, T - 4);
+    noStroke();
+    fill(52, 56, 78);
+    rect(0, 2, T, T - 7, 4);
+    fill(132, 140, 170);
+    rect(2, 4, T - 4, T - 12, 3);
+    fill(172, 180, 208);
+    rect(2, 4, T - 4, 4, 2);
+    // hazard stripes
+    fill(255, 200, 40);
+    rect(2, T - 15, T - 4, 8);
+    fill(40, 42, 58);
+    for (i = 0; i < 4; i++) {
+        quad(3 + i * 9, T - 7, 7 + i * 9, T - 15, 11 + i * 9, T - 15, 7 + i * 9, T - 7);
     }
-    fill(255);
-    ellipse(12, 15, 9, 9);
-    ellipse(24, 15, 9, 9);
-    fill(0);
-    ellipse(12, 16, 4, 4);
-    ellipse(24, 16, 4, 4);
-    rect(10, 25, 16, 3);
+    // bolts, and a lamp that lights up when it drops
+    fill(74, 78, 104);
+    ellipse(6, 12, 4, 4);
+    ellipse(T - 6, 12, 4, 4);
+    if (lamp) {
+        fill(255, 70, 60, 90);
+        ellipse(T / 2, 13, 17, 17);
+    }
+    fill(lamp ? 255 : 120, lamp ? 90 : 60, lamp ? 70 : 70);
+    ellipse(T / 2, 13, 9, 9);
+    // the striking plate
+    fill(225, 230, 245);
+    rect(1, T - 5, T - 2, 5, 1);
+};
+// the piston from where it hangs down to the head
+var paintPiston = function(x, from, to) {
+    var y;
+    noStroke();
+    fill(52, 56, 78);
+    rect(x + 3, from, T - 6, 6, 2);
+    fill(150, 158, 186);
+    rect(x + 12, from + 4, 11, Math.max(0, to - from - 2));
+    fill(204, 212, 236);
+    rect(x + 14, from + 4, 3, Math.max(0, to - from - 2));
+    fill(92, 98, 126);
+    for (y = from + 22; y < to - 6; y += 22) {
+        rect(x + 10, y, 15, 4, 1);
+    }
 };
 paint.W = crusherShape;
 paint["]"] = function() {
@@ -4205,7 +4310,7 @@ var setupThing = function(t, c, r) {
     } else if (t === "+") {
         hooks.push({x: x + T / 2, y: y + T / 2});
     } else if (t === "~") {
-        lavaLines.push({x: x + T / 2, side: 0});
+        lavaLines.push({x: x + T / 2, c: c, r: r, side: 0});
     } else if (t === "*") {
         things.push({kind: t, x: x + T / 2, y: y + T / 2});
     } else if (t === "]" || t === "[" || t === ";") {
@@ -4217,7 +4322,7 @@ var setupThing = function(t, c, r) {
         return false;
     }
     if (t === "m") {
-        platforms.push({kind: t, thin: true, x: x, y: y + 4, home: y + 4, w: T, h: 16, vx: 0, vy: 0});
+        platforms.push({kind: t, thin: true, x: x, y: y + CLOUD_TOP, home: y + CLOUD_TOP, w: T, h: 16, vx: 0, vy: 0});
     } else if (t === "W") {
         platforms.push({kind: t, x: x, y: y, home: y, w: T, h: T, vx: 0, vy: 0, state: 0, wait: 0});
     } else if (t === "M") {
@@ -4489,7 +4594,6 @@ var explode = function(c, r) {
     spray(x, y, 40, 4.5, 1.5, 36, [[255, 200, 60], [255, 110, 30], [90, 90, 110]]);
     puff(x, y, 90);
     shakeScreen(9);
-    returns.push({c: c, r: r, t: "0", time: 300});
     if (shieldCount <= 0 && near(p.x + p.w / 2, p.y + p.h / 2)) {
         die();
     }
@@ -4551,20 +4655,54 @@ var headroom = function(m, rise) {
     }
     return true;
 };
+// Clouds side by side sink together, or one would hold you up while the other sank
+var sinkClouds = function() {
+    var i, j, m, a, loaded = {}, riders = [], moved = [];
+    for (i = 0; i < platforms.length; i++) {
+        m = platforms[i];
+        if (m.kind !== "m") {
+            continue;
+        }
+        // (they were made left to right, so a row is found as we go)
+        a = platforms[i - 1];
+        m.row = a && a.kind === "m" && a.x + a.w === m.x && a.home === m.home ? a.row : i;
+        for (j = 0; j < bodies.length; j++) {
+            if (standsOn(bodies[j], m)) {
+                loaded[m.row] = true;
+                if (riders.indexOf(bodies[j]) < 0) {
+                    riders.push(bodies[j]);
+                }
+            }
+        }
+    }
+    for (i = 0; i < platforms.length; i++) {
+        m = platforms[i];
+        if (m.kind !== "m") {
+            continue;
+        }
+        if (loaded[m.row]) {
+            if (m.y < rows * T + 80 && tilesFree(m, m.x, m.y + 0.8)) {
+                m.y += 0.8;
+                moved.push(m);
+            }
+        } else if (m.y > m.home && headroom(m, -1)) {
+            m.y = Math.max(m.home, m.y - 1);
+        }
+    }
+    // whoever was on a cloud that sank goes down with it, once
+    for (i = 0; i < riders.length && moved.length; i++) {
+        if (tilesFree(riders[i], riders[i].x, riders[i].y + 0.8)) {
+            carry(riders[i], 0, 0.8);
+        }
+    }
+};
 var stepClouds = function() {
-    var i, j, m, loaded;
+    var i, j, m;
+    sinkClouds();
     for (i = 0; i < platforms.length; i++) {
         m = platforms[i];
         if (m.kind === "m") {
-            loaded = false;
-            for (j = 0; j < bodies.length; j++) {
-                loaded = loaded || standsOn(bodies[j], m);
-            }
-            if (loaded && m.y < rows * T + 80 && tilesFree(m, m.x, m.y + 0.7)) {
-                stepRider(m, 0.7);
-            } else if (!loaded && m.y > m.home && headroom(m, -1)) {
-                m.y = Math.max(m.home, m.y - 1);
-            }
+            continue;
         } else if (m.kind === "W") {
             if (m.state === 0 && underneath(m.x, m.y, 8)) {
                 m.state = 1;
@@ -4711,7 +4849,7 @@ var stepThings = function() {
     for (i = 0; i < lavaLines.length; i++) {
         o = lavaLines[i];
         k = p.x + p.w / 2 > o.x ? 1 : -1;
-        if (o.side && k !== o.side && !lava) {
+        if (o.side && k !== o.side && !lava && lineReaches(o)) {
             lava = {y: rows * T + 30};
             popup(p.x + p.w / 2, p.y - 20, "The lava is rising!");
             shakeScreen(6);
@@ -4722,6 +4860,18 @@ var stepThings = function() {
         lava.y -= 0.42;
         zapBox({x: -400, y: lava.y + 5, w: cols * T + 800, h: 4000});
     }
+};
+
+// A lava line is a tripwire: it reaches up and down to the first solid block
+var lineReaches = function(o) {
+    var row = fl((p.y + p.h / 2) / T), step = row > o.r ? 1 : -1, r, t;
+    for (r = o.r; r !== row; r += step) {
+        t = tileAt(o.c, r + step);
+        if (BLOCKS[t] && BLOCKS[t].solid) {
+            return false;
+        }
+    }
+    return true;
 };
 
 var spikesOut = function(t) {
@@ -4766,6 +4916,8 @@ var touchNew = function(t, c, r) {
             returns.push({c: c, r: r, t: "u", time: 240});
             p.bubble = 1;
             p.flip = false;
+            p.swing = p.zip = null;
+            p.dashT = 0;
         }
     } else if (t === "=") {
         if (p.onZip === 0 && !p.zip) {
@@ -4779,6 +4931,8 @@ var touchNew = function(t, c, r) {
                 var dx = (b.c - a.c) * T, dy = (b.r - a.r) * T, long = Math.sqrt(dx * dx + dy * dy);
                 p.zip = {x: (a.c + 0.5) * T, y: a.r * T + 7, dx: dx / long, dy: dy / long, left: long};
                 p.jumpLock = true;
+                p.swing = null;
+                p.bubble = p.dashT = 0;
             }
         }
         p.onZip = Math.max(p.onZip, 3);
@@ -4975,9 +5129,13 @@ var drawThings = function() {
     for (i = 0; i < platforms.length; i++) {
         o = platforms[i];
         if (o.kind === "m") {
-            stamp("m||0|", o.x, o.y - 4);
+            stamp("m||0|", o.x, o.y - CLOUD_TOP);
         } else if (o.kind === "W") {
-            stamp("W||0|", o.x, o.y);
+            paintPiston(o.x, o.home, o.y + 3);
+            pushMatrix();
+            translate(o.x, o.y);
+            crusherShape(o.state === 1 || (o.state === 2 && o.wait > 20));
+            popMatrix();
         }
     }
     for (i = 0; i < things.length; i++) {
@@ -5292,7 +5450,7 @@ var drawBlocks = function(water) {
     var halfW = MIDX / cam.zoom, halfH = MIDY / cam.zoom;
     var c0 = Math.max(0, fl((cam.x - halfW) / T) - 1), c1 = Math.min(cols - 1, fl((cam.x + halfW) / T) + 1);
     var r0 = Math.max(0, fl((cam.y - halfH) / T) - 1), r1 = Math.min(rows - 1, fl((cam.y + halfH) / T) + 1);
-    var r, c, t, row, k, x, y, i, b, sx, sy, low, bent, opening = levelAge < 60 && !editingMode && settings.wobble;
+    var r, c, t, row, k, x, y, i, b, sx, sy, low, bent, opening = levelAge < 60 && !editingMode && settings.wobble, big = [];
     drawPieces(c0, c1, r0, r1, water, opening);
     for (r = r0; r <= r1; r++) {
         row = live[r];
@@ -5303,6 +5461,10 @@ var drawBlocks = function(water) {
             }
             if (swaps.length && !editingMode && (b = swapAt(c, r)) && b.on) {
                 continue;       // drawSwaps is drawing it
+            }
+            if (t === "9" && editingMode) {
+                big.push({c: c, r: r});         // (drawn last, over its neighbours)
+                continue;
             }
             b = settings.wobble && bumps.length ? bumpAt(c, r) : null;
             if (PIECES[t] && (!opening || LIQUIDS[t]) && !b) {
@@ -5338,8 +5500,8 @@ var drawBlocks = function(water) {
             if (!editingMode && (t === "T" || t === "U" || t === "5" || t === "6") && logicTime % BLINK > BLINK - 30) {
                 x += Math.sin(logicTime * 1.6) * 1.5;       // about to change
             }
-            if (t === "q" || t === "y") {
-                paintPlate(x, y, !editingMode && platePressed(t), t === "y" ? PLATE_B : null);
+            if (t === "q") {
+                paintPlate(x, y, !editingMode && platePressed(t), null);
             } else if (t === "C") {
                 paintFlag(x, y, !editingMode && checkpoint && checkpoint.c === c && checkpoint.r === r ? checkpoint.glow : 0);
             } else if (t === "p") {
@@ -5394,6 +5556,20 @@ var drawBlocks = function(water) {
                 popMatrix();
             }
         }
+    }
+    for (i = 0; i < big.length; i++) {
+        x = big[i].c * T - 10;
+        y = big[i].r * T + T - 56;
+        pushMatrix();
+        translate(x + 28, y + 58);
+        scale(56 / 30);
+        paintEnemy(-15, -31, 30, 30, -1, "9");
+        popMatrix();
+        noFill();
+        stroke(255, 205, 60, 190);
+        strokeWeight(1.5);
+        rect(x, y, 56, 56, 3);
+        noStroke();
     }
     if (!water) {
         drawBelts(c0, c1, r0, r1);
@@ -6903,42 +7079,108 @@ var drawDrag = function(left, top) {
     }
     drag = null;
 };
-var invTab = 0;             // which kind of block the inventory is showing
+var invScroll = 0;          // how far down the inventory list is
+var invGrab = null;         // {bar, y, from} while the list is being dragged
+var INV = {x: 74, y: 56, w: 448, h: 380, cell: 46, step: 53, across: 8, head: 24, gap: 8};
+var inventoryHeight = function() {
+    var i, h = 0;
+    for (i = 0; i < inventoryRows.length; i++) {
+        h += INV.head + Math.ceil(inventoryRows[i][1].length / INV.across) * INV.step + INV.gap;
+    }
+    return h;
+};
+var scrollInventory = function(by) {
+    invScroll = limit(invScroll + by, 0, Math.max(0, inventoryHeight() - INV.h));
+};
 var drawBlocksPanel = function() {
-    var i, j, x, y, t, tip = brush, s, held, top = VH - 66 - OY;
+    var i, j, x, y, t, tip = brush, s, held, top = VH - 66 - OY, list, hot;
+    var total = inventoryHeight(), most = Math.max(1, total - INV.h), bar = Math.max(30, INV.h * INV.h / total);
+    var ctx = context();
     card(60, 8, 480, 520, "Inventory", "E");
     hovering = null;
-    for (i = 0; i < inventoryRows.length; i++) {
-        y = 56 + i * 42;
-        var tabHot = slot(72, y, 92, 36, i === invTab);
-        textAlign(CENTER, CENTER);
-        write(inventoryRows[i][0], 118, y + 18, 13, i === invTab ? UI.yellow : UI.cream, true);
-        if (tabHot && clicked) {
-            invTab = i;
-            clicked = false;
+    var inside = over(INV.x - 4, INV.y, INV.w, INV.h), barX = INV.x + INV.across * INV.step + 4;
+    if (clicked && over(barX - 6, INV.y, 24, INV.h)) {
+        invGrab = {bar: true, y: my, from: invScroll};
+        var thumb = INV.y + (INV.h - bar) * invScroll / most;
+        if (my < thumb || my > thumb + bar) {
+            invScroll = limit((my - INV.y - bar / 2) / (INV.h - bar) * most, 0, most);
+            invGrab.from = invScroll;
         }
+        clicked = false;
     }
-    for (j = 0; j < inventoryRows[invTab][1].length; j++) {
-        t = inventoryRows[invTab][1][j];
-        x = 182 + (j % 6) * 56;
-        y = 60 + fl(j / 6) * 56;
-        var hot = slot(x, y, 48, 48, t === brush);
-        s = 30 * glideTo("inv" + t, hot ? 1.3 : 1, 0.25);
-        icon(t, x + 24 - s / 2, y + 24 - s / 2, s);
-        held = hotbar.indexOf(t);
-        if (held >= 0) {
-            textAlign(RIGHT, BOTTOM);
-            write(held + 1, x + 47, y + 48, 11, UI.yellow, true);
+    if (keys[UP] || keys[DOWN]) {
+        scrollInventory((keys[DOWN] ? 9 : -9) * dt);
+    }
+    if (ctx) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(INV.x - 6, INV.y, INV.w, INV.h);
+        ctx.clip();
+    }
+    // (without a canvas to clip with, only what fits whole is drawn)
+    var shows = function(at, tall) {
+        return ctx ? at + tall > INV.y && at < INV.y + INV.h : at >= INV.y && at + tall <= INV.y + INV.h;
+    };
+    y = INV.y - invScroll;
+    for (i = 0; i < inventoryRows.length; i++) {
+        list = inventoryRows[i][1];
+        if (shows(y, INV.head - 4)) {
+            textAlign(LEFT, CENTER);
+            write(inventoryRows[i][0], INV.x, y + 11, 14, UI.yellow, true);
+            noStroke();
+            fill(255, 255, 255, 40);
+            rect(INV.x + 80, y + 11, INV.across * INV.step - 87, 2);
         }
-        if (hot) {
-            tip = t;
-            hovering = t;
-            if (clicked) {
-                drag = {t: t, from: -1, x: mx, y: my};
-                clicked = false;
+        y += INV.head;
+        for (j = 0; j < list.length; j++) {
+            t = list[j];
+            x = INV.x + (j % INV.across) * INV.step;
+            var at = y + fl(j / INV.across) * INV.step;
+            if (!shows(at, INV.cell)) {
+                continue;
+            }
+            var was = uiOn;
+            uiOn = was && inside && !invGrab;
+            hot = slot(x, at, INV.cell, INV.cell, t === brush);
+            uiOn = was;
+            s = 30 * glideTo("inv" + t, hot ? 1.25 : 1, 0.25);
+            icon(t, x + 23 - s / 2, at + 23 - s / 2, s);
+            held = hotbar.indexOf(t);
+            if (held >= 0) {
+                textAlign(RIGHT, BOTTOM);
+                write(held + 1, x + 45, at + 46, 11, UI.yellow, true);
+            }
+            if (hot) {
+                tip = t;
+                hovering = t;
+                if (clicked) {
+                    drag = {t: t, from: -1, x: mx, y: my};
+                    clicked = false;
+                }
             }
         }
+        y += Math.ceil(list.length / INV.across) * INV.step + INV.gap;
     }
+    if (ctx) {
+        ctx.restore();
+    }
+    // dragging the empty parts of the list scrolls it too
+    if (clicked && inside) {
+        invGrab = {bar: false, y: my, from: invScroll};
+        clicked = false;
+    }
+    if (invGrab) {
+        if (mouseIsPressed) {
+            invScroll = limit(invGrab.from + (my - invGrab.y) * (invGrab.bar ? most / (INV.h - bar) : -1), 0, most);
+        } else {
+            invGrab = null;
+        }
+    }
+    noStroke();
+    fill(255, 255, 255, 28);
+    rect(barX, INV.y, 8, INV.h, 4);
+    fill(255, 255, 255, invGrab && invGrab.bar ? 190 : 110);
+    rect(barX, INV.y + (INV.h - bar) * invScroll / most, 8, bar, 4);
     textAlign(LEFT, CENTER);
     write(BLOCKS[tip].name, 76, 458, 19, UI.cream, true);
     write(BLOCKS[tip].tip, 76, 482, 13, UI.mute, true);
@@ -6962,11 +7204,25 @@ var drawNewPanel = function() {
                 duplicateLevel();
             } else {
                 addLevel(templates[i].map, templates[i].name);
+                placeSigns(templates[i].signs);
             }
             closePanel();
             return;
         }
     }
+};
+// a template's signs, onto the level just made from it
+var placeSigns = function(list) {
+    var i, s;
+    if (!list) {
+        return;
+    }
+    for (i = 0; i < list.length; i++) {
+        s = list[i];
+        signData.push({level: level, sx: s.sx, sy: s.sy, sText: s.sText});
+    }
+    readLevel(level);
+    startLevel();
 };
 var deleteAsked = false;
 var drawStylePanel = function() {
@@ -8675,6 +8931,12 @@ mousePressed = function() {
         }
     }
 };
+// the mouse wheel scrolls the inventory
+mouseScrolled = function() {
+    if (panel === "blocks") {
+        scrollInventory(-mouseScroll * 48);     // (ProcessingJS counts up as positive)
+    }
+};
 mouseReleased = function() {
     painting = 0;
 };
@@ -9022,6 +9284,12 @@ dkSketch.pe = {
         if (panel) {
             closePanel();
         }
+    },
+    // the level with every block in it
+    demo: function() {
+        return {map: [DEMO.map.slice()], signs: DEMO.signs.map(function(s) {
+            return {level: 0, sx: s.sx, sy: s.sy, sText: s.sText};
+        }), bgs: ["classic"]};
     },
     openSettings: function() {
         openPanel("settings");
