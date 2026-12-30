@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.8
+Current Version - 1.1.9
 
 Patch Notes
 [
@@ -324,6 +324,13 @@ v1.1.8
   - A second gate and pressure plate, and switching blocks animate
   - Picking a block no longer changes your hotbar
     beat a game before you share it
+
+v1.1.9
+  - Smoother moving camera, characters and background
+  - Solid block lettering
+  - A new gun that turns around smoothly, with bullets drawn under it
+  - Cannons appear in one piece when a level opens
+  - On the website: a new title screen with Play, Build, Settings and Multiplayer
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -629,39 +636,72 @@ var blockWidth = function(s, size) {
 };
 // Writes with blocks. (x, y) is the top left corner.
 // moveLetter(i) can return how far letter i is from its place, for animations.
+/*  A letter is drawn as one outline. Every cell is a square or a triangle; edges that
+    two cells share cancel out, and what's left is joined into loops.              */
+var CELL_SHAPES = {
+    "#": [0, 0, 1, 0, 1, 1, 0, 1], a: [1, 0, 1, 1, 0, 1], b: [0, 0, 1, 1, 0, 1], c: [0, 0, 1, 0, 0, 1], d: [0, 0, 1, 0, 1, 1]
+};
+var outlines = {};
+var outlineOf = function(rowsOf) {
+    var key = rowsOf.join("/"), edges = {}, r, c, i, s, from, to, back, loops = [], loop, start, at, path = [];
+    if (outlines[key]) {
+        return outlines[key];
+    }
+    for (r = 0; r < 5; r++) {
+        for (c = 0; c < rowsOf[r].length; c++) {
+            s = CELL_SHAPES[rowsOf[r].charAt(c)];
+            for (i = 0; s && i < s.length; i += 2) {
+                from = (c + s[i]) + "," + (r + s[i + 1]);
+                to = (c + s[(i + 2) % s.length]) + "," + (r + s[(i + 3) % s.length]);
+                back = edges[to] ? edges[to].indexOf(from) : -1;
+                if (back >= 0) {
+                    edges[to].splice(back, 1);
+                } else {
+                    (edges[from] = edges[from] || []).push(to);
+                }
+            }
+        }
+    }
+    for (start in edges) {
+        while (edges[start].length) {
+            loop = [];
+            at = start;
+            do {
+                loop.push(at.split(",").map(Number));
+                at = edges[at].pop();
+            } while (at !== start && edges[at] && edges[at].length);
+            loops.push(loop);
+        }
+    }
+    // one path: the first loop, then out to each other loop and straight back again
+    path = loops.length ? loops[0].slice() : [];
+    for (i = 1; i < loops.length; i++) {
+        path.push(loops[0][0]);
+        path = path.concat(loops[i]);
+        path.push(loops[i][0]);
+    }
+    if (loops.length > 1) {
+        path.push(loops[0][0]);
+    }
+    outlines[key] = path;
+    return path;
+};
+// Writes with blocks. (x, y) is the top left corner.
+// moveLetter(i) can return how far letter i is from its place, for animations.
 var blockText = function(s, x, y, size, col, moveLetter) {
-    var i, r, c, n, t, rowsOf, qx, qy, B = size * 1.4, o = 0.6;     // o: the cells overlap a little, so there are no gaps
-    var x0, x1, y0, y1;
+    var i, j, rowsOf, path, qy, B = size * 1.4;
     noStroke();
     ink(col);
     for (i = 0; i < s.length; i++) {
         rowsOf = letterOf(s.charAt(i));
-        for (r = 0; r < 5; r++) {
-            qy = y + r * B + (moveLetter ? moveLetter(i) : 0);
-            for (c = 0; c < rowsOf[r].length; c++) {
-                t = rowsOf[r].charAt(c);
-                qx = x + c * B;
-                // the slanted side of a triangle stays exactly on the cell's diagonal,
-                // so a row of them makes one straight edge
-                x0 = qx - o;
-                x1 = qx + B + o;
-                y0 = qy - o;
-                y1 = qy + B + o;
-                if (t === "#") {
-                    for (n = 1; rowsOf[r].charAt(c + 1) === "#"; n++) {
-                        c++;
-                    }
-                    rect(x0, y0, n * B + o * 2, B + o * 2);
-                } else if (t === "a") {
-                    triangle(x1, y0, x1, y1, x0, y1);
-                } else if (t === "b") {
-                    triangle(x0, y0, x1, y1, x0, y1);
-                } else if (t === "c") {
-                    triangle(x0, y0, x1, y0, x0, y1);
-                } else if (t === "d") {
-                    triangle(x0, y0, x1, y0, x1, y1);
-                }
+        path = outlineOf(rowsOf);
+        qy = y + (moveLetter ? moveLetter(i) : 0);
+        if (path.length) {
+            beginShape();
+            for (j = 0; j < path.length; j++) {
+                vertex(x + path[j][0] * B, qy + path[j][1] * B);
             }
+            endShape(CLOSE);
         }
         x += (rowsOf[0].length + 0.5) * B;
     }
@@ -1052,7 +1092,7 @@ var paint = {
         paintEnemy(2.5, 5, 30, 30, -1, "N");
     },
     G: function() {
-        paintGun(4, 5, 1, 27);
+        paintGun(2, 9, 1, 31);
     },
     A: function() {
         paintBullets(false);
@@ -1294,23 +1334,26 @@ var paintHero = function(x, y, w, h, vx, vy, col, blink) {
     arc(ex, y + h * 0.61 + vy * b / 3, 14 * a, 12 * b, 0, 180);
     noStroke();
 };
-// A black pistol, the same shape as the one in "platformer with a gun"
+// A pistol in the shape of the one in "platformer with a gun": long barrel, short grip.
+// Light with a dark edge, so it shows on any background
 var paintGun = function(x, y, dir, long) {
-    var k = long / 27;
+    var k = long / 30;
     pushMatrix();
     translate(x + (dir < 0 ? long : 0), y);
     scale(dir * k, k);
     noFill();
-    stroke(0);
+    stroke(20, 22, 34);
     strokeWeight(2.5);
-    arc(11, 9, 17, 18, 0, 90);          // trigger guard
-    stroke(255, 255, 255, 110);         // a thin edge, so it shows on dark levels
-    strokeWeight(1);
-    fill(0);
-    rect(3, 7, 8, 21);
-    rect(0, 0, 27, 9);
+    arc(12, 9, 13, 13, 0, 90);          // trigger guard
+    fill(196, 202, 224);
+    strokeWeight(2);
+    rect(4, 7, 8, 12, 1);
+    rect(0, 0, 30, 9, 1);
     noStroke();
-    rect(4, 6, 6, 4);
+    fill(236, 240, 255);
+    rect(3, 2, 22, 2);
+    fill(255, 190, 40);
+    rect(25, 1, 4, 7);
     popMatrix();
 };
 var paintBullets = function(endless) {
@@ -1602,10 +1645,18 @@ var paintKey = function(k) {
     noStroke();
 };
 // Draws a sprite. If it doesn't exist yet it's queued up, and painted by hand this once.
+// Processing.js rounds an image's position to whole units, which makes moving things
+// stutter. Moving the origin instead keeps the exact position
+var picture = function(img, x, y, w, h) {
+    pushMatrix();
+    translate(x, y);
+    image(img, 0, 0, w, h);
+    popMatrix();
+};
 var stamp = function(k, x, y) {
     var s = sprites[k];
     if (s) {
-        image(s, x - SPRITE_PAD, y - SPRITE_PAD, T + SPRITE_PAD * 2, T + SPRITE_PAD * 2);
+        picture(s, x - SPRITE_PAD, y - SPRITE_PAD, T + SPRITE_PAD * 2, T + SPRITE_PAD * 2);
         return;
     }
     if (s === undefined) {
@@ -2218,6 +2269,7 @@ var startLevel = function() {
     shots = [];
     gunWait = 0;
     p.gun = checkpoint !== null && checkpoint.gun === true;
+    p.gunSide = 1;
     p.ammo = checkpoint ? checkpoint.ammo || 0 : 0;
     p.endless = checkpoint !== null && checkpoint.endless === true;
     p.breath = MAX_AIR;
@@ -3804,7 +3856,7 @@ var drawBackground = function(camX, camY) {
             x = -wrapTo(camX * (i === 1 ? 0.12 : 0.3), 600);
             drop = OY * 2 - 30 - limit(camY * (i === 1 ? 0.03 : 0.07), -30, 30);
             for (; x < VW; x += 600) {
-                image(themeImages[i], x, drop, 601, 662);
+                picture(themeImages[i], x, drop, 601, 662);
             }
             if (th.shape === "cave" && drop > 0) {
                 noStroke();
@@ -4078,7 +4130,7 @@ var drawBlocks = function(water) {
                 }
                 if (t === "$" && !editingMode && settings.wobble && sprites[k]) {
                     i = 0.12 + 0.88 * Math.abs(Math.cos(time * 0.045 + c * 0.5));
-                    image(sprites[k], x + T / 2 - 22.5 * i, y - 5, 45 * i, 45);
+                    picture(sprites[k], x + T / 2 - 22.5 * i, y - 5, 45 * i, 45);
                 } else {
                     stamp(k, x, y);
                 }
@@ -4117,6 +4169,19 @@ var drawCannons = function() {
         o.aim = o.aim === undefined ? o.angle : o.aim + (wrapTo(o.angle - o.aim + 180, 360) - 180) * ease(0.2);
         var kick = !editingMode && o.shot ? Math.max(0, 14 - (o.timer || 0)) * 0.6 : 0;
         var full = Math.max(0, o.timer - 60) / 30;
+        // (while the level opens it grows in with the blocks, barrel and all)
+        var grown = 1;
+        if (levelAge < 60 && !editingMode && settings.wobble) {
+            grown = (levelAge - (Math.abs(o.c * T + 17 - p.x - 15) + Math.abs(o.r * T + 17 - p.y - 15)) / T * 1.7) / 16;
+            if (grown <= 0) {
+                continue;
+            }
+            grown = grown < 1 ? pop(grown) : 1;
+        }
+        pushMatrix();
+        translate((o.c + 0.5) * T, (o.r + 0.5) * T);
+        scale(grown);
+        translate(-(o.c + 0.5) * T, -(o.r + 0.5) * T);
         pushMatrix();
         translate((o.c + 0.5) * T, (o.r + 0.5) * T);
         if (full > 0) {
@@ -4127,10 +4192,9 @@ var drawCannons = function() {
         ink(mix([66, 70, 92], [255, 110, 40], limit(full, 0, 1)));
         rect(-kick, -7 - full, 24, 14 + full * 2);
         popMatrix();
-        if (levelAge > 30 || editingMode) {
-            stamp("c||0|", o.c * T, o.r * T);
-            paintCannonEye(o.c * T, o.r * T, Math.cos(o.aim * Math.PI / 180), Math.sin(o.aim * Math.PI / 180));
-        }
+        stamp("c||0|", o.c * T, o.r * T);
+        paintCannonEye(o.c * T, o.r * T, Math.cos(o.aim * Math.PI / 180), Math.sin(o.aim * Math.PI / 180));
+        popMatrix();
     }
 };
 var drawPlayer = function() {
@@ -4775,8 +4839,11 @@ var drawWorld = function() {
     pushMatrix();
     translate(MIDX + sx, MIDY + sy);
     scale(cam.zoom);
-    i = cam.zoom * U;           // real pixels, so blocks stay sharp
-    translate(-Math.round(cam.x * i) / i, -Math.round(cam.y * i) / i);
+    i = cam.zoom * U;           // real pixels, so blocks are sharp when you stop
+    o = Math.abs(cam.x - cam.wasX) + Math.abs(cam.y - cam.wasY) < 0.03;
+    cam.wasX = cam.x;
+    cam.wasY = cam.y;
+    translate(o ? -Math.round(cam.x * i) / i : -cam.x, o ? -Math.round(cam.y * i) / i : -cam.y);
     switchLook += ((switched ? 1 : 0) - switchLook) * ease(0.25);
     drawBlocks(false);
     if (editingMode) {
@@ -4830,10 +4897,23 @@ var drawWorld = function() {
         drawBoost();
         drawOthers();
     }
+    for (i = 0; i < shots.length && !editingMode; i++) {
+        noStroke();
+        fill(255, 190, 50);
+        ellipse(shots[i].x - shots[i].vx, shots[i].y, 9, 4);
+        fill(255, 245, 190);
+        ellipse(shots[i].x, shots[i].y, 10, 6);
+    }
     if (!editingMode && deathTimer === 0 && !dead && !(online && online.follow)) {
         drawMe();
         if (p.gun) {
-            paintGun(p.x + p.w / 2 + (p.dir > 0 ? 13 : -33), p.y + p.h * 0.55 - 3, p.dir, 20);
+            // swings round through the middle when you turn
+            p.gunSide += ((p.dir < 0 ? -1 : 1) - p.gunSide) * ease(0.3);
+            pushMatrix();
+            translate(p.x + p.w / 2, p.y + p.h * 0.55 - 3);
+            scale(Math.abs(p.gunSide) < 0.06 ? 0.06 : p.gunSide, 1);
+            paintGun(11, 0, 1, 23);
+            popMatrix();
             if (gunWait > 0) {          // reloading
                 noFill();
                 stroke(255, 255, 255, 150);
@@ -4842,13 +4922,6 @@ var drawWorld = function() {
                 noStroke();
             }
         }
-    }
-    for (i = 0; i < shots.length && !editingMode; i++) {
-        noStroke();
-        fill(255, 190, 50);
-        ellipse(shots[i].x - shots[i].vx, shots[i].y, 9, 4);
-        fill(255, 245, 190);
-        ellipse(shots[i].x, shots[i].y, 10, 6);
     }
     drawBlocks(true);
     drawEffects();
@@ -7254,6 +7327,8 @@ draw = function() {
         scale(U);
         if (thumbnailMode) {
             centered(drawThumbnail);
+        } else if (online && online.home) {
+            drawHome(online.home);          // (the website's title screen)
         } else if (screenName === "intro") {
             centered(drawIntro);
         } else if (screenName === "title") {
@@ -7277,7 +7352,7 @@ draw = function() {
 mousePressed = function() {
     if (thumbnailMode) {
         thumbnailMode = false;
-    } else if (screenName === "intro") {
+    } else if (screenName === "intro" && !(online && online.home)) {
         endIntro();
     } else {
         clicked = true;
@@ -7285,7 +7360,7 @@ mousePressed = function() {
         my = mouseY * mouseScale / U;
         pressX = mx;
         pressY = my;
-        if (screenName === "game" && !editingMode && !panel && !dead && !won && (cheats.teleport || cheats.strike) && my > 70) {
+        if (screenName === "game" && !editingMode && !panel && !dead && !won && (cheats.teleport || cheats.strike) && my > 70 && !(online && online.home)) {
             var wx = cam.x + (mx - MIDX) / cam.zoom, wy = cam.y + (my - MIDY) / cam.zoom;
             if (cheats.teleport) {
                 if (beam === null && doom === 0 && deathTimer === 0) {
@@ -7317,6 +7392,12 @@ var typeOnSign = function() {
 };
 keyPressed = function() {
     var k = keyCode, first = !keys[k];
+    if (online && online.home && !panel) {
+        if (k === ENTER || k === RETURN) {
+            online.home.go("play");
+        }
+        return;
+    }
     if (panel === "sign") {
         typeOnSign();
         return;
@@ -7460,6 +7541,142 @@ playerColor = "mp0";
 targetFPS = 0;              // as fast as the screen
 smooth();
 defaultSettings = JSON.stringify([settings, targetFPS, delag, instantRespawn]);
+// ----- the website's title screen, drawn with the game's own art -----
+// online.home = null, or {online: number|null, invite: {text}|null, note, go: function(what)}
+var homeBox = function(x, y, w, h, col, edge, r) {
+    if (edge) {
+        pen(edge, 3);
+    } else {
+        noStroke();
+    }
+    ink(col, col[3]);
+    rect(x, y, w, h, r === undefined ? 10 : r);
+    noStroke();
+};
+// A button that lifts when the mouse is over it. drawFace(y) draws what's on it
+var homeButton = function(name, x, y, w, h, col, edge, drawFace) {
+    var hot = uiOn && over(x, y, w, h), lift = glideTo("home-" + name, hot ? 6 : 0, 0.3, 0);
+    homeBox(x, y + 6, w, h, [0, 0, 0, 110]);
+    homeBox(x, y - lift, w, h, col, edge);
+    drawFace(y - lift);
+    if (hot) {
+        pointer = true;
+        if (clicked) {
+            clicked = false;
+            online.home.go(name);
+        }
+    }
+};
+var homeText = function(s, x, y, size, col) {
+    textAlign(CENTER, CENTER);
+    write(s, x, y, size, col || UI.cream, true);
+};
+var homeGround = function(x, y, n) {
+    var i;
+    for (i = 0; i < n; i++) {
+        stamp("r|" + loadedTheme + "|1|" + i % 3, x + i * T, y);
+    }
+};
+var homeGear = function(x, y) {
+    var i;
+    noStroke();
+    ink(UI.cream);
+    for (i = 0; i < 8; i++) {
+        pushMatrix();
+        translate(x, y);
+        rotate(i * 45 + time * 0.4);
+        rect(-7, -34, 14, 16, 3);
+        popMatrix();
+    }
+    ellipse(x, y, 50, 50);
+    ink(UI.panel);
+    ellipse(x, y, 20, 20);
+};
+var drawHome = function(h) {
+    var i, x, y, names, cols, hop, gy = VH - 34, side = OX;
+    uiOn = !panel;
+    drawBackground(time * 1.4, 0);
+    // the ground, and if the screen is wide, things happening at its sides
+    homeGround(-wrapTo(time * 1.4, T), gy, Math.ceil(VW / T) + 2);
+    if (side > 90) {
+        hop = Math.abs(Math.sin(time * 0.05)) * 70;
+        paintHero(side * 0.5 - 22, gy - 44 - hop, 44, 44, 2, -hop / 14, heroColor(), blinkNow(190));
+        paintEnemy(VW - side * 0.5 - 15, gy - 30, 30, 30, Math.sin(time * 0.02), undefined);
+        paintEnemy(VW - side * 0.6 - 15, 190 + Math.sin(time * 0.04) * 40, 30, 30, -1, "F");
+    }
+    pushMatrix();
+    translate(OX, 0);
+    mx -= OX;
+    var size = 540 / blockWidth("Platformer", 1);
+    var drop = function(i) {
+        var up = Math.max(0, Math.sin(time * 0.05 - i * 0.35));
+        return -up * up * 7;
+    };
+    blockText("Platformer", 300 - blockWidth("Platformer", size) / 2 + 5, 37, size, UI.ink, drop);
+    blockText("Platformer", 300 - blockWidth("Platformer", size) / 2, 32, size, UI.cream, drop);
+    blockText("Engine", 300 - blockWidth("Engine", size * 0.6) / 2, 42 + size * 7, size * 0.6, UI.yellow);
+
+    // Play, Build, Settings
+    names = ["play", "build", "settings"];
+    cols = [UI.green, UI.blue, UI.yellow];
+    for (i = 0; i < 3; i++) {
+        x = 18 + i * 194;
+        homeButton(names[i], x, 196, 176, 196, [16, 18, 40, 236], cols[i], function(top) {
+            if (i === 0) {
+                homeGround(x + 18, top + 92, 4);
+                paintPortal(x + 115, top + 57, time, 255);
+                paintHero(x + 36, top + 50 - Math.abs(Math.sin(time * 0.07)) * 16, 32, 32, 3, -2, heroColor(), 0);
+            } else if (i === 1) {
+                homeGround(x + 18, top + 92, 4);
+                stamp("i||1|0", x + 30, top + 57);
+                stamp("z||1|0", x + 65, top + 57);
+                stamp("x||0|0", x + 120, top + 57);
+                noFill();
+                pen(UI.yellow, 3);
+                rect(x + 72, top + 16 + Math.sin(time * 0.06) * 4, T, T, 3);
+                noStroke();
+            } else {
+                homeGear(x + 88, top + 72);
+            }
+            homeText(["PLAY", "BUILD", "SETTINGS"][i], x + 88, top + 162, 27);
+        });
+    }
+    // Multiplayer, with who is on, like DASH
+    homeButton("multi", 18, 414, 564, 84, [146, 100, 230], null, function(top) {
+        paintHero(46, top + 36, 32, 32, 2, 0, HERO_COLORS.blue, 0);
+        paintHero(46, top + 8 - Math.abs(Math.sin(time * 0.08)) * 3, 30, 30, 2, 0, heroColor(), 0);
+        paintHero(92, top + 36, 32, 32, -2, 0, HERO_COLORS.gold, 0);
+        homeText("MULTIPLAYER", 290, top + 42, 34);
+        homeBox(428, top + 24, 122, 36, [16, 18, 40], null, 18);
+        if (h.online === null) {
+            homeText("Log in", 489, top + 42, 16, UI.mute);
+        } else {
+            fill(60, 230, 140);
+            ellipse(448, top + 42, 12, 12);
+            homeText(h.online + " online", 497, top + 42, 15);
+        }
+    });
+    if (h.invite) {
+        homeBox(18, 512, 564, 50, [16, 18, 40, 245], UI.yellow);
+        textAlign(LEFT, CENTER);
+        write(h.invite.text.slice(0, 40), 32, 537, 16, UI.cream, true);
+        homeButton("join", 398, 519, 90, 34, UI.green, null, function(top) {
+            homeText("Join", 443, top + 17, 17);
+        });
+        homeButton("decline", 498, 519, 70, 34, UI.slot, null, function(top) {
+            homeText("No", 533, top + 17, 17);
+        });
+    } else if (h.note) {
+        homeBox(18, 516, 564, 40, [16, 18, 40, 235]);
+        homeText(h.note.slice(0, 56), 300, 536, 15, UI.yellow);
+    }
+    homeText("By Digitsofpi & Kineto  \u00b7  BETA", 300, VH - 16, 13, UI.cream);
+    popMatrix();
+    mx += OX;
+    uiOn = true;
+    drawPanels();
+};
+online.home = null;
 dkSketch.pe = {
     online: online,
     blocks: Object.keys(BLOCKS).join(""),
@@ -7467,6 +7684,9 @@ dkSketch.pe = {
     colors: Object.keys(HERO_COLORS),
     tile: T,
     say: say,
+    home: function(h) {
+        online.home = h;
+    },
     // slot: your place in a party (0 is red, like DASH)
     color: function(slot) {
         var c = "mp" + (slot % MP_COLORS.length);
@@ -7495,6 +7715,11 @@ dkSketch.pe = {
     },
     useScreenRate: function() {
         applyFrameRate();
+    },
+    closePanel: function() {
+        if (panel) {
+            closePanel();
+        }
     },
     openSettings: function() {
         openPanel("settings");

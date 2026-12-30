@@ -367,6 +367,8 @@
     var leavingSide = 0, drawn = '';
     var invites = [], here = null;     // party invites waiting, and how many are online
     function close() {
+        document.body.classList.remove('athome');
+        if (pe) pe.home(null);
         var wasSide = view === 'pause';
         view = '';
         flashText = '';
@@ -405,6 +407,8 @@
         menu.classList.toggle('title', name === 'home');
         menu.classList.toggle('side', name === 'pause');
         menu.hidden = false;
+        document.body.classList.toggle('athome', name === 'home');
+        if (name !== 'home') pe.home(null);
         if (!(mp && mp.active())) pe.online.paused = true;
         else pe.online.still = true;
         pe.release();
@@ -416,51 +420,27 @@
     }
     var VIEWS = {
         home: function () {
-            var signed = !!(S && S.player);
-            var drift = el('div', { 'class': 'drift', 'aria-hidden': 'true' });
-            for (var i = 0; i < 12; i++) drift.appendChild(el('i'));
-            var parade = el('div', { 'class': 'parade', 'aria-hidden': 'true' },
-                ['', 'foe', 'blue', 'fly', 'yellow', 'foe', 'pink'].map(function (c) { return el('span', { 'class': 'guy small ' + c }); }));
-            var cards = invites.map(function (iv) {
-                return el('div', { 'class': 'invite' }, [
-                    el('span', { 'class': 'grow', text: iv.from + ' invited you to ' + iv.name }),
-                    button('Join', function () { joinInvite(iv); }, 'go'),
-                    button('No', function () { dropInvite(iv); show('home'); }, 'quiet')
-                ]);
-            });
-            var box = el('div', { 'class': 'home' }, [
-                drift,
-                el('h1', {}, [el('b', { text: 'PLATFORMER' }), el('span', { text: 'ENGINE' })]),
-                el('span', { 'class': 'guy hero', 'aria-hidden': 'true' }, [el('i')]),
-                flashText ? el('p', { 'class': 'note', text: flashText }) : null
-            ].concat(cards, [
-                button('▶  PLAY', function () { show('play'); }, 'go play'),
-                el('div', { 'class': 'pair' }, [
-                    button('Build', function () { show('build'); }, 'big'),
-                    button('Multiplayer', function () { openMulti(); }, 'big')
-                ]),
-                el('div', { 'class': 'pair' }, [
-                    button('Invite players', inviteFromHome, 'quiet big'),
-                    button('Settings', function () { close(); pe.openSettings(); }, 'quiet big')
-                ]),
-                el('p', { 'class': 'who' }, [
-                    here === null ? null : el('span', { 'class': 'dot', text: '● ' + here + ' online' }),
-                    el('span', { text: signed ? 'Signed in as ' + S.player.name : 'Log in to save and play online' }),
-                    signed ? null : button('Log in', logIn, 'quiet')
-                ]),
-                el('p', { 'class': 'credit', text: 'By Digitsofpi & Kineto · BETA' }),
-                parade
-            ]));
+            // drawn by the game itself, with its own characters and blocks
+            var signed = !!(S && S.player), iv = invites[0];
             menu.textContent = '';
-            menu.appendChild(box);
-        },
-        play: function () {
-            card('Play', function () { show('home'); }, [
-                el('div', { 'class': 'tiles' }, [
-                    big('Singleplayer', 'Your games or other people’s', function () { show('solo'); }),
-                    big('Multiplayer', 'Together, race, relay, freeze', function () { openMulti(); }, 'go')
-                ])
-            ]);
+            menu.hidden = true;
+            pe.home({
+                online: signed && here !== null ? here : null,
+                invite: iv ? { text: iv.from + ' invited you to ' + iv.name } : null,
+                note: flashText || (signed ? '' : 'Log in to save and play online'),
+                go: function (what) {
+                    // (after the frame that was clicked has finished drawing)
+                    setTimeout(function () {
+                        if (view !== 'home') return;
+                        if (what === 'play') show('solo');
+                        else if (what === 'build') show('build');
+                        else if (what === 'multi') openMulti();
+                        else if (what === 'settings') pe.openSettings();
+                        else if (what === 'join' && iv) joinInvite(iv);
+                        else if (what === 'decline' && iv) { dropInvite(iv); show('home'); }
+                    }, 0);
+                }
+            });
         },
         build: function () {
             var rows = alive().map(function (g) {
@@ -517,7 +497,7 @@
                     ]);
                 });
             }
-            card('Singleplayer', function () { show('play'); }, [
+            card('Play', function () { show('home'); }, [
                 el('div', { 'class': 'row two' }, [
                     button('My games', function () { tab = 'mine'; show('solo'); }, tab === 'mine' ? 'picked' : 'quiet'),
                     button('Everyone’s games', function () { tab = 'all'; fetchList(); show('solo'); }, tab === 'all' ? 'picked' : 'quiet')
@@ -674,15 +654,6 @@
         flash('Joining…');
         mp.join(iv.party, '', iv.token);
     }
-    // from the title screen: a party of your own, then pick who to ask
-    function inviteFromHome() {
-        if (!S || !S.player) { logIn(); return; }
-        openMulti();
-        if (!mp || mp.active() || !mp.rulesOk()) return;
-        flash('Making your party…');
-        mp.host({ name: S.player.name + '’s platformer', max: 8 });
-    }
-    var friends = null, invited = {};  // your D&K friends, and who you've just asked
     function askFriends() {
         if (view !== 'multi' || !mp.active()) return;
         S.call('/social/me').then(function (d) {
@@ -758,7 +729,7 @@
         else manual();
     }
     function renderMulti() {
-        var back = function () { show(mp && mp.active() ? 'pause' : 'play'); };
+        var back = function () { show(mp && mp.active() ? 'pause' : 'home'); };
         if (!window.DKMP) { card('Multiplayer', back, [el('p', { text: 'Multiplayer didn’t load. Reload the page to try again.' })]); return; }
         if (!S || !S.player) {
             card('Multiplayer', back, [el('p', { text: 'Log in with your D&K account to play online.' }), button('Log in', logIn, 'go big')]);
@@ -1296,6 +1267,7 @@
         if (e.key === 'Escape') {
             if (typing) e.target.blur();
             else if (view === 'pause' || (view === 'multi' && round)) close();
+            else if (pe.ready() && pe.state().panel) pe.closePanel();
             return;
         }
         if (typing || document.querySelector('.dkn-back')) return;

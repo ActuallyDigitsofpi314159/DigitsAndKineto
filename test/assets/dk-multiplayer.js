@@ -2841,6 +2841,11 @@
       for (var mk in more || {}) {
         body[mk] = more[mk];
       }
+      // (staff: so a developer's own name shows in the invite lists)
+      var helloKey = cfg.helloKey ? cfg.helloKey() : "";
+      if (helloKey) {
+        body.key = helloKey;
+      }
       fetchJ("POST", "/api/hello", withApp(body)).then(function (r) {
         SV.helloBusy = false;
         SV.online = typeof r.online === "number" ? r.online : SV.online;
@@ -4992,6 +4997,7 @@
       acctKey: ACC.key,
       joinKey: ACC.staffKey,
       devKey: ACC.staffKey,
+      helloKey: ACC.staffKey,
       count: P.count,
       playing: function () {
         return !!(scr && scr.current().play);

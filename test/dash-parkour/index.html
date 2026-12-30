@@ -68502,6 +68502,9 @@ function program() {
     devKey: function () {
       return admOn() ? srvModKey() : undefined; // [v1.7] (a developer's name needs it)
     },
+    helloKey: function () {
+      return srvModKey(); // (staff only: lists a developer under their own name for invites)
+    },
     count: function () {
       return mpCount();
     },
