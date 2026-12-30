@@ -5,6 +5,8 @@
    ========================================================================== */
 (function () {
     'use strict';
+    // [2026-12-29] while the accounts server can't be reached, a notice says so (dk-outage.js, next to this file)
+    (function (s) { try { if (!s || !s.src || window.DKOutage) return; window.DKOutage = true; var o = document.createElement('script'); o.src = s.src.replace(/[^\/?#]*([?#].*)?$/, 'dk-outage.js'); o.async = true; document.head.appendChild(o); } catch (e) {} })(document.currentScript);
 
     // Scene buttons, left to right. `href` is relative to the site root.
     // Leave `href` empty to show a locked "coming soon" button.

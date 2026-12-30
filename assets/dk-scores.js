@@ -41,6 +41,8 @@
     if (window.DKScores) return;
     var API = 'https://party.digitsandkineto.com/scores';
     try { API = localStorage.getItem('dk.scores.api') || API; } catch (e) {}
+    // [2026-12-29] while the accounts server can't be reached, a notice says so (dk-outage.js, next to this file)
+    (function (s) { try { if (!s || !s.src || window.DKOutage) return; window.DKOutage = true; var o = document.createElement('script'); o.src = s.src.replace(/[^\/?#]*([?#].*)?$/, 'dk-outage.js'); o.async = true; document.head.appendChild(o); } catch (e) {} })(document.currentScript);
     var KEY = 'dk.scores.key', ME = 'dk.scores.me', DEV = 'dk.scores.dev', BAN = 'dk.scores.ban', HELD = 'dk.scores.held';
     var store = {
         get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
