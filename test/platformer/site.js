@@ -6,7 +6,7 @@
     'use strict';
     var SAVE = 'dkpe';                 // this game's name on the accounts server
     var cameByInvite = /[?&]invite=/.test(location.search);
-    var OFF = '34567';                 // letters that only exist while playing
+    var OFF = '345678';                 // letters that only exist while playing
     var LIMITS = { levels: 30, rows: 200, cols: 300, cells: 12000, total: 40000, moving: 200, signs: 60, signText: 160, save: 64000, games: 12, chat: 120 };
     var MODES = [
         { id: 'together', name: 'Together', blurb: 'One team: shared deaths, and everyone waits at the finish of each level.', min: 1 },
@@ -1336,8 +1336,10 @@
         pe.size(Math.round(w * scale), Math.round(h * scale), scale);
     }
     var cap = 0, lastDrawn = 0;
+    var frameStamp = 0;
     function tick(now) {
         window.requestAnimationFrame(tick);
+        frameStamp = now;
         if (cap > 0 && now - lastDrawn < 1000 / cap - 3) return;
         lastDrawn = now;
         P.redraw();
@@ -1406,6 +1408,7 @@
     pe = P.pe;
     // the screen's own rate is the limit; a lower one can be picked in Settings
     pe.online.frameRate = function (n) { cap = n; };
+    pe.online.now = function () { return frameStamp || performance.now(); };     // (steadier than millis())
     pe.useScreenRate();
     P.noLoop();
     window.requestAnimationFrame(tick);
