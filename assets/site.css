@@ -257,6 +257,40 @@ button { font: inherit; }
 }
 .slant-btn.is-current { background-size: 100% 100%; color: var(--btn-purple-text); }
 
+/* [2026-12-29] Code Lab, last in the row: filled with Code Lab's own purple (its New program
+   button's), with its </> mark, its font and its raised bottom edge, so it stands out a little */
+.slant-btn.is-lab {
+    background: #4b3bc4 linear-gradient(#5847d6, #5847d6) no-repeat 0 0 / 0% 100%;
+    border-color: rgba(169, 162, 247, 0.6);
+    color: #fff;
+    font-family: 'Plus Jakarta Sans', var(--font-head);
+    font-weight: 700;
+    box-shadow: 0 4px 0 #241a6b, 0 10px 24px rgba(75, 59, 196, 0.35);
+}
+.slant-btn.is-lab::after {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent) no-repeat -100% 0 / 40% 100%;
+}
+.slant-btn.is-lab:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.6);
+    box-shadow:
+        0 6px 0 #241a6b,
+        -6px 10px 24px rgba(253, 58, 64, 0.22),
+        6px 12px 28px rgba(88, 71, 214, 0.55);
+}
+.slant-btn.is-lab:active { box-shadow: 0 1px 0 #241a6b; }
+.lab-mark {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.17);
+}
+.slant-btn .lab-mark svg { width: 15px; height: 15px; }
+
 /* The mystery button: not a link yet. Wobbles instead of navigating. */
 .slant-btn.is-locked { cursor: not-allowed; color: var(--text-2); }
 .slant-btn.is-locked:hover { transform: skewX(var(--skew)); background-size: 0% 100%; box-shadow: none; border-color: var(--border-strong); color: var(--text-2); }

@@ -12,8 +12,11 @@
         { id: 'about',     label: 'About Us',      href: 'about/' },
         { id: 'updates',   label: 'Updates',      href: 'updates/' },
         { id: 'leaderboard', label: 'Leaderboard', href: 'leaderboard/', isNew: true },
-        { id: 'account',   label: 'Account',      href: 'account/', isNew: true }
+        { id: 'account',   label: 'Account',      href: 'account/', isNew: true },
+        // [2026-12-29] Code Lab, last: in Code Lab's own purple, with its </> mark (site.css .is-lab)
+        { id: 'codelab',   label: 'Code Lab',     href: 'codelab/', lab: true }
     ];
+    var LAB_MARK = '<span class="lab-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span>';
 
     // The NEW! badges show until Wednesday Dec 9, 2026, 11 pm (US Central time)
     var NEW_UNTIL = Date.parse('2026-12-09T23:00:00-06:00');
@@ -42,8 +45,8 @@
                 return;
             }
             var isCurrent = item.id === current;
-            var btn = '<a class="slant-btn' + (isCurrent ? ' is-current' : '') + '" style="--i:' + i + '" href="' + root + item.href + '"' +
-                (isCurrent ? ' aria-current="page"' : '') + '><span>' + item.label + '</span></a>';
+            var btn = '<a class="slant-btn' + (item.lab ? ' is-lab' : '') + (isCurrent ? ' is-current' : '') + '" style="--i:' + i + '" href="' + root + item.href + '"' +
+                (isCurrent ? ' aria-current="page"' : '') + '><span>' + (item.lab ? LAB_MARK : '') + item.label + '</span></a>';
             // a small red NEW! on the corner (outside the button, which clips what it holds)
             html += item.isNew && Date.now() < NEW_UNTIL ? '<span class="nav-new" style="--i:' + i + '">' + btn + '<span class="new-badge" aria-label="new">NEW!</span></span>' : btn;
         });
