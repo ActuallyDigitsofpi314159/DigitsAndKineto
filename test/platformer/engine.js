@@ -292,7 +292,9 @@ v1.1.5
   - Win screen and checkpoint message no longer overlap anything
 
 v1.1.6
-  - The smile is back, and opens into a grin
+  - The smile is back
+  - Sharper blocks, smoother waves, and new dust, jump and checkpoint art
+  - Teleporters have an animation, and pausing stops everything
   - Q pauses. The block picker in the editor moved from Q to C
   - H shows hitboxes, X shows only hitboxes, G changes the graphics quality
   - Graphics and particles are one Quality setting
@@ -472,6 +474,11 @@ var centered = function(drawIt) {
 var clicked = false;        // true for the one frame after a click
 var pressX = 0, pressY = 0; // where that click was
 var time = 0;               // sixtieths of a second since start
+var worldTime = 0;          // the level's own clock, which stops while paused
+var halted = false;
+var jitter = function(a, b) {
+    return halted ? (a + b) / 2 : random(a, b);
+};
 
 var FONT = createFont("Courier New");
 var FONT_BOLD = createFont("Courier New Bold");
@@ -800,6 +807,7 @@ var paintScenery = function(theme, which) {
     A sprite's key says how to paint it: "character|theme|open sides|variant"   */
 var SPRITE_PAD = 5;
 var CELL = (T + SPRITE_PAD * 2) * 2;    // pixels one sprite takes on the sheet
+var bakedAt = CELL;
 var sprites = {};
 var spriteQueue = [];
 var themeImages = {};       // the current theme's sky, far and near images
@@ -840,9 +848,35 @@ var paintSolid = function(open, col, top) {
         rect(-0.25, 0, T + 0.5, 4);
     }
 };
+// The top of a wave, as one smooth curve through its points. back draws it
+// right to left, and start is false when the shape already has a point
+var waveLine = function(x, w, steps, y, age, back, start) {
+    var at = function(i) {
+        return y + 2 * Math.sin(((x + w * i / steps) / T + age / 64) * Math.PI * 2);
+    };
+    var i, a, b, d = back ? -1 : 1, from = back ? steps : 0, gap = w / steps;
+    if (start) {
+        vertex(x + w * from / steps, at(from));
+    }
+    for (i = 0; i < steps; i++) {
+        a = from + i * d;
+        b = a + d;
+        bezierVertex(x + w * a / steps + d * gap / 3, at(a) + (at(a + d) - at(a - d)) / 6,
+            x + w * b / steps - d * gap / 3, at(b) - (at(b + d) - at(b - d)) / 6,
+            x + w * b / steps, at(b));
+    }
+};
 // A piece of water or lava, w wide and h tall. The waves line up wherever it is.
 var paintLiquid = function(x, y, w, h, waves, age, col, top) {
-    var layer, i, k, steps = Math.max(1, Math.round(w / 7));
+    var layer, c, steps = Math.max(1, Math.round(w / 7));
+    var water = function(c, deep) {
+        ink(c, c[3]);
+        beginShape();
+        vertex(x, y + h);
+        waveLine(x, w, steps, y + deep, age, false, true);
+        vertex(x + w, y + h);
+        endShape(CLOSE);
+    };
     noStroke();
     if (!waves) {
         ink(col, col[3]);
@@ -851,37 +885,18 @@ var paintLiquid = function(x, y, w, h, waves, age, col, top) {
     }
     if (col[3] < 255) {
         // See-through: one coat only, so whoever is swimming stays easy to see
-        ink(col, col[3]);
-        beginShape();
-        vertex(x, y + h);
-        for (i = 0; i <= steps; i++) {
-            k = x + w * i / steps;
-            vertex(k, y + 5 + 2 * Math.sin((k / T + age / 64) * Math.PI * 2));
-        }
-        vertex(x + w, y + h);
-        endShape(CLOSE);
+        water(col, 5);
         ink(top, top[3]);
-        for (i = 0; i < steps; i++) {
-            k = x + w * i / steps;
-            layer = x + w * (i + 1) / steps;
-            quad(k, y + 4 + 2 * Math.sin((k / T + age / 64) * Math.PI * 2),
-                layer, y + 4 + 2 * Math.sin((layer / T + age / 64) * Math.PI * 2),
-                layer, y + 7 + 2 * Math.sin((layer / T + age / 64) * Math.PI * 2),
-                k, y + 7 + 2 * Math.sin((k / T + age / 64) * Math.PI * 2));
-        }
+        beginShape();
+        waveLine(x, w, steps, y + 4, age, false, true);
+        vertex(x + w, y + 7 + 2 * Math.sin(((x + w) / T + age / 64) * Math.PI * 2));
+        waveLine(x, w, steps, y + 7, age, true, false);
+        endShape(CLOSE);
         return;
     }
     for (layer = 0; layer < 2; layer++) {
-        k = layer ? col : top;
-        ink(k, k[3]);
-        beginShape();
-        vertex(x, y + h);
-        for (i = 0; i <= steps; i++) {
-            k = x + w * i / steps;
-            vertex(k, y + 4 + layer * 4 + 2 * Math.sin((k / T + age / 64) * Math.PI * 2));
-        }
-        vertex(x + w, y + h);
-        endShape(CLOSE);
+        c = layer ? col : top;
+        water(c, 4 + layer * 4);
     }
 };
 var LIQUIDS = {
@@ -1152,11 +1167,10 @@ var blinkNow = function(every) {
     var k = time % every;
     return k < 12 ? Math.sin(k / 12 * Math.PI) : 0;
 };
-// A red square with a face. mouth goes from 0 (a smile) to 1 (wide open), and
-// blink from 0 (open eyes) to 1 (closed).
-var paintHero = function(x, y, w, h, vx, vy, col, blink, mouth) {
+// A red square with a face. blink goes from 0 (open eyes) to 1 (closed).
+var paintHero = function(x, y, w, h, vx, vy, col, blink) {
     var a = w / 30, b = h / 30, r = 3.5 * a, ex = x + w / 2 + vx * a * 1.5, ey = y + h * 0.32 + vy * b / 2.5, i;
-    var lid = 1 - (blink || 0), m = mouth || 0, lip, wide;
+    var lid = 1 - (blink || 0);
     noStroke();
     ink(col);
     rect(x, y, w, h, r);
@@ -1180,32 +1194,11 @@ var paintHero = function(x, y, w, h, vx, vy, col, blink, mouth) {
             ellipse(ex + (i * 7 + limit(vx * 0.7, -2.4, 2.4)) * a, ey + limit(vy * 0.4, -2.4, 2.4) * b * lid, 5 * a, 5 * b * lid);
         }
     }
-    // A half circle smile. Opening it fills the smile up from the bottom lip until
-    // it's a big D shaped grin, so it never turns into any other shape
-    m = limit(m, 0, 1);
-    lip = y + h * 0.61 + vy * b / 3;
-    wide = 7 * a;
-    var deep = (6 + 1.5 * m) * b, step;
-    fill(0);
+    // A half circle smile
+    noFill();
     stroke(0);
     strokeWeight(2 * a);
-    strokeJoin(ROUND);      // or the corners grow spikes
-    beginShape();
-    for (i = 0; i <= 12; i++) {
-        step = i / 12 * Math.PI;
-        vertex(ex - wide * Math.cos(step), lip + Math.sin(step) * deep);
-    }
-    if (m > 0.04) {
-        for (i = 11; i >= 0; i--) {
-            step = i / 12 * Math.PI;
-            vertex(ex - wide * Math.cos(step), lip + Math.sin(step) * deep * (1 - m));
-        }
-        endShape(CLOSE);
-    } else {
-        noFill();
-        endShape();
-    }
-    strokeJoin(MITER);
+    arc(ex, y + h * 0.61 + vy * b / 3, 14 * a, 12 * b, 0, 180);
     noStroke();
 };
 // A green square that is not happy to see you
@@ -1243,16 +1236,20 @@ var paintPlatform = function(x, y, w, h, vx, vy) {
         triangle(px, py + vy * 5, px - 8, py - vy * 4, px + 8, py - vy * 4);
     }
 };
+// Before you reach it, a grey flag hangs from the pole. Then it turns green and flies
 var paintFlag = function(x, y, on) {
-    var a = Math.sin(time * 0.1) * 2;
-    var up = y + 14 - 12 * pop(on || 0), col = mix([236, 50, 60], [50, 210, 120], on || 0);
+    var up = pop(on || 0), wave = Math.sin(time * 0.1) * 2 * up;
+    var col = mix([150, 156, 186], [50, 210, 120], limit(up, 0, 1));
+    var tipX = x + 20 + 12 * up + wave, tipY = y + 19 - 8 * up + wave;
     noStroke();
     fill(230, 232, 244);
-    rect(x + 7, y, 3.4, T);
+    rect(x + 7, y + 2, 3.4, T - 2);
+    ellipse(x + 8.7, y + 3, 6, 6);
+    rect(x + 3, y + T - 4, 11.4, 4, 1);
     ink(col);
-    triangle(x + 10, up, x + 32 + a, up + 8 + a, x + 10, up + 17);
+    triangle(x + 10.4, y + 5, tipX, tipY, x + 10.4, y + 19);
     ink(shade(col, -0.18));
-    triangle(x + 10, up + 17, x + 32 + a, up + 8 + a, x + 10, up + 10);
+    triangle(x + 10.4, y + 19, tipX, tipY, x + 10.4, y + 13);
 };
 // near: 0 when the player is next to it, 255 when they are far away
 var paintPortal = function(x, y, t, near) {
@@ -1433,6 +1430,13 @@ var stamp = function(k, x, y) {
 };
 // Runs before anything is drawn: paints queued sprites on a sheet and cuts them out
 var bakeSprites = function() {
+    // one sheet pixel for each screen pixel: the camera is 1.5 times a unit
+    CELL = Math.max(45, Math.min(270, Math.ceil((T + SPRITE_PAD * 2) * 1.5 * U)));
+    if (CELL !== bakedAt) {
+        bakedAt = CELL;
+        sprites = {};
+        spriteQueue = [];
+    }
     if (!spriteQueue.length) {
         return;
     }
@@ -1442,7 +1446,7 @@ var bakeSprites = function() {
     for (i = 0; i < batch.length; i++) {
         pushMatrix();
         translate((i % across) * CELL, fl(i / across) * CELL);
-        scale(2);
+        scale(CELL / (T + SPRITE_PAD * 2));
         translate(SPRITE_PAD, SPRITE_PAD);
         paintKey(batch[i]);
         popMatrix();
@@ -1951,7 +1955,7 @@ var startLevel = function() {
     switchBusy = false;
     leaving = null;
     p.age = 0;
-    beam = null;
+    beam = warp = null;
     doom = resetHold = 0;
     trailCut = true;
     coinsTotal = 0;
@@ -2043,6 +2047,7 @@ var online = null;          // set by the website: {frame: function, visiting: f
 var cheats = {};            // admin tools (only the website can switch these on)
 var beam = null;            // click to teleport, while it's happening
 var doom = 0;               // caught by an orbital strike: a skull for a moment
+var warp = null;            // the teleporter animation (only looks; you move at once)
 var strikes = [];
 var trail = [], trailHue = 0, trailCut = true;
 var resetHold = 0;          // how long R has been held, from 0 to 360
@@ -2462,15 +2467,16 @@ var splitTile = function(c, r, t) {
 };
 var puff = function(x, y, size) {
     if (settings.particles > 0) {
-        particles.push({x: x, y: y, vx: 0, vy: 0, life: 25, full: 25, size: size, col: [200, 200, 200], g: 0, puff: true});
+        particles.push({x: x, y: y, vx: 0, vy: 0, life: 25, full: 25, size: size, col: [255, 255, 255], g: 0, puff: true});
     }
 };
 var dust = function(x, y, count) {
     count = Math.ceil(count * settings.particles);
     for (var i = 0; i < count && particles.length < 160; i++) {
+        var side = i % 2 ? 1 : -1;
         particles.push({
-            x: x + random(-10, 10), y: y - 2, vx: random(-1.4, 1.4), vy: random(-0.8, 0),
-            life: 20, full: 20, size: random(4, 8), col: [255, 255, 255], g: 0, puff: true
+            x: x + side * random(6, 13), y: y - 2, vx: side * random(0.5, 1.6), vy: random(-0.6, -0.1),
+            life: 18, full: 18, size: random(3, 5.5), col: [255, 255, 255], g: 0.03, speck: true
         });
     }
 };
@@ -2590,12 +2596,13 @@ var teleport = function(c, r) {
         x = to.c * T + (T - p.w) / 2;
         y = to.r * T + T - p.h;
         if (roomFor(p, x, y, null)) {
-            spray(p.x + p.w / 2, p.y + p.h / 2, 10, 2.4, 0, 24, [[0, 190, 200], [110, 240, 235]]);
+            warp = {t: 0, fx: c * T + T / 2, fy: r * T + T / 2};
+            spray(warp.fx, warp.fy, 10, 2.4, 0, 20, [[0, 190, 200], [110, 240, 235]]);
             p.x = p.lastX = x;
             p.y = p.lastY = y;
-            p.age = 4;              // pop into view
+            p.age = 0;              // grows into view
             p.late = 0;
-            spray(x + p.w / 2, y + p.h / 2, 10, 2.4, 0, 24, [[0, 190, 200], [110, 240, 235]]);
+            spray(x + p.w / 2, y + p.h / 2, 10, 2.4, 0, 20, [[0, 190, 200], [110, 240, 235]]);
             return true;
         }
     }
@@ -3062,26 +3069,8 @@ var stepCannons = function() {
         }
     }
 };
-// His mouth opens the faster he falls, and when there's a coin to eat
-var stepMouth = function() {
-    var c = fl((p.x + p.w / 2) / T), r = fl((p.y + p.h / 2) / T), i, open = 0;
-    if (leaving) {
-        open = 1;
-    } else if (!p.jump && !p.climbing && !p.inWater) {
-        open = p.yVel < 0 ? 0.3 : limit(p.yVel / 5, 0.3, 1);
-    }
-    for (i = 0; i < 9 && !leaving; i++) {
-        if (tileAt(c - 1 + i % 3, r - 1 + fl(i / 3)) === "$") {
-            open = 1;
-        }
-    }
-    p.lastMouth = p.mouth;
-    p.mouthSpeed = (p.mouthSpeed + (open - p.mouth) * 0.1) * 0.68;
-    p.mouth += p.mouthSpeed;
-};
 var stepEffects = function() {
     beltTime++;
-    stepMouth();
     var i, o;
     for (i = particles.length - 1; i >= 0; i--) {
         o = particles[i];
@@ -3167,6 +3156,9 @@ var stepGame = function() {
     }
     if (deathTimer > 0) {
         return;
+    }
+    if (warp !== null && ++warp.t > 16) {
+        warp = null;
     }
     if (beam !== null) {
         stepBeam();
@@ -3604,8 +3596,16 @@ var drawEffects = function() {
             s *= 0.5 + k / 2;
             rect(x - s / 2, y - s / 2, s, s, s / 10);
         } else if (o.puff) {
-            ink(o.col, 200 * k);
-            ellipse(x, y, s * (2.2 - k * 1.4), s * (2.2 - k * 1.4));
+            // a flat ring that opens out and thins
+            noFill();
+            stroke(255, 255, 255, 230 * k);
+            strokeWeight(0.5 + 2.5 * k);
+            ellipse(x, y, s * (1.7 - k), s * (0.55 - 0.3 * k));
+            noStroke();
+        } else if (o.speck) {
+            ink(o.col, 190 * k);
+            s *= 0.35 + 0.65 * k;
+            rect(x - s / 2, y - s / 2, s, s, 1);
         } else {
             ellipse(x, y, s, s * 0.8);
         }
@@ -3856,7 +3856,28 @@ var paintSkull = function(x, y, s) {
     }
 };
 var drawMe = function() {
-    var look, c = context();
+    var look, c = context(), k, x, y, i;
+    if (warp !== null) {
+        k = limit((warp.t + Math.min(1, stepClock)) / 16, 0, 1);
+        x = p.x + p.w / 2;
+        y = p.y + p.h / 2;
+        noFill();
+        for (i = 0; i < 2; i++) {
+            stroke(110, 240, 235, 230 * (1 - k));
+            strokeWeight(2.5 - i);
+            ellipse(x, y, 16 + (34 + i * 16) * k, 16 + (34 + i * 16) * k);
+            ellipse(warp.fx, warp.fy, 16 + (34 + i * 16) * (1 - k), 16 + (34 + i * 16) * (1 - k));
+        }
+        noStroke();
+        if (k < 1) {
+            pushMatrix();
+            translate(warp.fx, warp.fy);
+            rotate(k * 270);
+            scale(Math.max(0.05, 1 - k));
+            paintHero(-p.w / 2, -p.h / 2, p.w, p.h, 0, 0, heroColor(), 0);
+            popMatrix();
+        }
+    }
     if (doom > 0) {
         paintSkull(p.x + p.w / 2, p.y + p.h / 2, p.w * 1.4);
     } else if (beam !== null) {
@@ -3906,10 +3927,10 @@ var drawStrike = function(s, every) {
             fill(255, 30, 20, (18 + 22 * k) * (1 - i * 0.2));
             ellipse(s.x, s.y, R * (1.4 + i * 0.9), R * (1.4 + i * 0.9));
         }
-        if (random(1) < 0.55 + 0.45 * k) {
+        if (jitter(0, 1) < 0.55 + 0.45 * k) {
             stroke(255, 40, 40, 90 + 150 * k);
             strokeWeight(1.5 + 3 * k);
-            line(s.x + random(-2, 2) * (1 - k), s.y - 1600, s.x, s.y);
+            line(s.x + jitter(-2, 2) * (1 - k), s.y - 1600, s.x, s.y);
         }
         blend("source-over");
         blink = Math.sin(s.t * (0.14 + 0.5 * k)) > 0;
@@ -3935,15 +3956,17 @@ var drawStrike = function(s, every) {
     }
     if (fireT < STRIKE_FIRE) {
         f = fireT / STRIKE_FIRE;
-        shakeScreen(14 * (1 - f));
+        if (!halted) {
+            shakeScreen(14 * (1 - f));
+        }
         if (every(3)) {
-            s.hue = (s.hue + random(40, 150)) % 360;
+            s.hue = (s.hue + jitter(40, 150)) % 360;
         }
         hue = rainbowAt(s.hue);
         blend("color");
         noStroke();
         fill(hue[0], hue[1], hue[2], 200 * (1 - f * 0.5));
-        size = 1500 + random(-60, 60);
+        size = 1500 + jitter(-60, 60);
         ellipse(s.x, s.y, size, size);
         fill(hue[0], hue[1], hue[2], 110 * (1 - f * 0.5));
         ellipse(s.x, s.y, 3400, 3400);
@@ -3952,10 +3975,10 @@ var drawStrike = function(s, every) {
         blend("source-over");
         angles = [0, 12.5, -12.5];
         for (i = 0; i < 3; i++) {
-            ang = (angles[i] + random(-0.8, 0.8)) * Math.PI / 180;
+            ang = (angles[i] + jitter(-0.8, 0.8)) * Math.PI / 180;
             dx = Math.sin(ang);
             dy = Math.cos(ang);
-            wob = 1 + random(-0.25, 0.25);
+            wob = 1 + jitter(-0.25, 0.25);
             stroke(255, 0, 20, 95);
             strokeWeight(74 * wob);
             line(s.x - dx * 1600, s.y - dy * 1600, s.x, s.y);
@@ -3989,11 +4012,11 @@ var drawStrike = function(s, every) {
         noStroke();
         for (i = 4; i >= 0; i--) {
             fill(255, 120 + i * 25, 40 + i * 40, 70 + i * 30);
-            size = (60 + i * 34) * (1 + 0.25 * Math.sin(s.t * 0.7 + i)) + random(-12, 12);
+            size = (60 + i * 34) * (1 + 0.25 * Math.sin(s.t * 0.7 + i)) + jitter(-12, 12);
             ellipse(s.x, s.y, size, size);
         }
         fill(255, 255, 255, 240);
-        size = 70 + random(-12, 12);
+        size = 70 + jitter(-12, 12);
         ellipse(s.x, s.y, size, size);
         blend("source-over");
         if (every(9)) {
@@ -4004,13 +4027,13 @@ var drawStrike = function(s, every) {
             s.bolts = [];
             for (i = 0; i < 5; i++) {
                 pts = [];
-                a = random(Math.PI * 2);
+                a = jitter(0, Math.PI * 2);
                 bx = s.x;
                 by = s.y;
-                len = random(110, 260);
+                len = jitter(110, 260);
                 for (j = 0; j < 7; j++) {
-                    bx += Math.cos(a) * len / 7 + random(-14, 14);
-                    by += Math.sin(a) * len / 7 + random(-14, 14);
+                    bx += Math.cos(a) * len / 7 + jitter(-14, 14);
+                    by += Math.sin(a) * len / 7 + jitter(-14, 14);
                     pts.push(bx, by);
                 }
                 s.bolts.push(pts);
@@ -4032,7 +4055,7 @@ var drawStrike = function(s, every) {
             }
         }
         if (every(4)) {
-            s.smoke.push({x: s.x + random(-50, 50), y: s.y + random(-20, 20), vx: random(-1.2, 1.2), s: random(30, 60), a: 120});
+            s.smoke.push({x: s.x + jitter(-50, 50), y: s.y + jitter(-20, 20), vx: jitter(-1.2, 1.2), s: jitter(30, 60), a: 120});
         }
     }
     // the scorch mark and smoke
@@ -4045,7 +4068,7 @@ var drawStrike = function(s, every) {
         fill(255, 90, 20, 120 * fade * (0.6 + 0.4 * Math.sin(s.t * 0.2)));
         ellipse(s.x, s.y + 8, 90, 18);
         if (every(6) && fade > 0.3) {
-            s.smoke.push({x: s.x + random(-60, 60), y: s.y, vx: random(-0.8, 0.8), s: random(26, 50), a: 95 * fade});
+            s.smoke.push({x: s.x + jitter(-60, 60), y: s.y, vx: jitter(-0.8, 0.8), s: jitter(26, 50), a: 95 * fade});
         }
     }
     for (i = s.rings.length - 1; i >= 0; i--) {
@@ -5259,7 +5282,7 @@ var runEditor = function() {
         if (!panel) {
             x = MIDX + (glideTo("cursorX", cell.c, 0.45) * T - cam.x) * cam.zoom;
             y = MIDY + (glideTo("cursorY", cell.r, 0.45) * T - cam.y) * cam.zoom;
-            if (!painting && brush !== "-") {
+            if (!painting && brush !== "-" && tileAt(cell.c, cell.r) !== brush) {
                 k = z * (0.55 + 0.05 * Math.sin(time * 0.1));
                 icon(brush, x + (z - k) / 2, y + (z - k) / 2, k);
             }
@@ -6302,7 +6325,14 @@ var drawDied = function() {
     return clicked && messageAge > 10;
 };
 var drawPlay = function() {
-    var here = level, k = ease(6 / 72);       // the camera is the same for everyone
+    var here = level, k, uiTime = time, uiDt = dt;
+    halted = (panel !== "" && !(online && online.live)) || (online !== null && online.paused === true);
+    if (halted) {
+        dt = 0;
+    }
+    worldTime += dt;
+    time = worldTime;
+    k = ease(6 / 72);       // the camera is the same for everyone
     if ((!panel || (online && online.live)) && !(online && online.paused) && !won && levelAge > 12) {
         stepClock += cheats.slowmo ? dt * 0.35 : dt;
         while (stepClock >= 1 && !won && here === level) {
@@ -6313,6 +6343,8 @@ var drawPlay = function() {
     levelAge += dt;
     messageAge = won || dead ? messageAge + dt : 0;
     if (themeName() !== loadedTheme) {
+        time = uiTime;
+        dt = uiDt;
         return;     // a new level just started. Its background is made next frame
     }
     glide(Math.min(1, stepClock));
@@ -6334,6 +6366,8 @@ var drawPlay = function() {
         drawWorld();
     }
     unglide();
+    time = uiTime;
+    dt = uiDt;
     uiOn = !panel && !dead && !won;
     if (won) {
         if (centered(drawWon)) {
@@ -6413,7 +6447,9 @@ draw = function() {
     if (online && online.frame) {
         online.frame();
     }
-    stepBumps();
+    if (!(halted && screenName === "game" && !editingMode)) {
+        stepBumps();
+    }
     pointer = false;
     if (crash) {
         background(UI.ink[0], UI.ink[1], UI.ink[2]);
