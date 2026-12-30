@@ -508,9 +508,10 @@
                 rows = shared.map(function (g) {
                     var staff = S && S.player && S.player.role;
                     return el('div', { 'class': 'row party' }, [
-                        el('span', { 'class': 'grow', text: g.name }),
+                        el('span', { 'class': 'grow', text: g.name + (g.held ? ' (hidden until checked)' : '') }),
                         el('span', { 'class': 'count', text: g.by }),
                         button('Play', function () { fetchShared(g.id, solo); }, 'go'),
+                        g.held ? button('Show again', function () { showShared(g); }, 'quiet') : null,
                         g.mine ? null : button(staff ? 'Remove' : 'Report', function () { flagShared(g, staff); }, 'quiet')
                     ]);
                 });
@@ -615,6 +616,9 @@
             keep();
             flash(on ? '“' + g.name + '” is shared. Share again after changes to update it.' : 'Not shared any more.');
         }, function (e) { flash(serverSays(e)); });
+    }
+    function showShared(g) { // staff: a game the automatic check hid
+        S.call('/pe/show', { id: g.id }).then(function () { flash('It is back in the list.'); fetchList(); }, function (e) { flash(serverSays(e)); });
     }
     function flagShared(g, staff) {
         if (!S || !S.player) { logIn(); return; }
