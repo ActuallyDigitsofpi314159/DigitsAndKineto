@@ -307,6 +307,18 @@ body.full.html { display: block; background: #fff; }
     // fn: a function (function f() {}, f = function () {}, var f = function () {});
     // var: a var/let/const (every name a plain name); other: anything else
     var isFn = function (n) { return n && (n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression'); };
+    // [2026-12-30] a var inside a top-level if, loop or block is the program's variable too (as on Khan Academy). Left as it
+    // was, it stayed inside the one run of the code that declared it, so functions above it saw a different variable.
+    function innerVars(node, out) {
+        if (!node || typeof node.type !== 'string' || /Function|Class/.test(node.type)) return out;
+        if (node.type === 'VariableDeclaration' && node.kind === 'var' && node.declarations.every(function (d) { return d.id.type === 'Identifier'; })) out.push(node);
+        for (var k in node) {
+            if (k === 'loc') continue;
+            var v = node[k];
+            if (Array.isArray(v)) v.forEach(function (x) { innerVars(x, out); }); else if (v && typeof v.type === 'string') innerVars(v, out);
+        }
+        return out;
+    }
     function pieces(src, ast) {
         return ast.body.map(function (n) {
             var p = { src: src.slice(n.start, n.end), start: n.start, end: n.end, line: n.loc.start.line, node: n, kind: 'other', names: [] };
@@ -323,6 +335,9 @@ body.full.html { display: block; background: #fff; }
                 // externals.context is the canvas's 2D context)
                 p.bare = n.declarations.filter(function (d) { return !d.init; }).map(function (d) { return d.id.name; });
                 p.kind = n.declarations.length === 1 && isFn(n.declarations[0].init) ? 'fn' : 'var';
+            } else {
+                p.inner = innerVars(n, []);
+                p.inner.forEach(function (v) { v.declarations.forEach(function (d) { p.names.push(d.id.name); if (!d.init) (p.bare = p.bare || []).push(d.id.name); }); });
             }
             return p;
         });
@@ -334,6 +349,7 @@ body.full.html { display: block; background: #fff; }
         var n = p.node, s = p.src;
         if (n.type === 'FunctionDeclaration') return kind === 'pjs' ? n.id.name + ' = ' + s + ';' : s;
         if (n.type === 'VariableDeclaration') return (kind === 'pjs' ? new Array(n.kind.length + 1).join(' ') : 'var' + new Array(n.kind.length - 2).join(' ')) + s.slice(n.kind.length);
+        if (kind === 'pjs') (p.inner || []).forEach(function (v) { var at = v.start - n.start; s = s.slice(0, at) + '   ' + s.slice(at + 3); });
         return s;
     }
     var pad = function (line) { return new Array(line).join('\n'); };
