@@ -5,6 +5,7 @@
 (function () {
     'use strict';
     var SAVE = 'dkpe';                 // this game's name on the accounts server
+    var OFF = '34567';                 // letters that only exist while playing
     var LIMITS = { levels: 30, rows: 200, cols: 300, cells: 12000, total: 40000, moving: 200, signs: 60, signText: 160, save: 64000, games: 12, chat: 120 };
     var MODES = [
         { id: 'together', name: 'Together', blurb: 'One team: shared deaths, and everyone waits at the finish of each level.', min: 1 },
@@ -57,9 +58,9 @@
                 var line = '';
                 for (var c = 0; c < rows[r].length; c++) {
                     var t = rows[r].charAt(c);
-                    if (pe.blocks.indexOf(t) < 0 || t === '?' || t === '3' || t === '4') t = '-';
+                    if (pe.blocks.indexOf(t) < 0 || t === '?' || OFF.indexOf(t) >= 0) t = '-';
                     // (a level full of moving things would freeze the game)
-                    if ('EaXPvc'.indexOf(t) >= 0 && ++moving > LIMITS.moving) t = '-';
+                    if ('EFHNaXPvc'.indexOf(t) >= 0 && ++moving > LIMITS.moving) t = '-';
                     line += t;
                 }
                 wide = Math.max(wide, line.length);
@@ -82,10 +83,120 @@
         });
         return { map: map, signs: signs, bgs: bgs };
     }
+    // Signs are checked one by one, then together in reading order (across, then down), so a
+    // word can't be spelled out over several of them. signs: [{level, c, r, text}]
+    function checkSigns(signs) {
+        var out = signs.map(function (s) {
+            var t = rude(s.text);
+            return { text: t, flagged: t !== s.text || /##/.test(s.text) };
+        });
+        function together(list, gap) {
+            var joined = list.map(function (i) { return signs[i].text.trim(); }).join(gap), clean = rude(joined), at = 0;
+            if (clean === joined) return;
+            list.forEach(function (i) {
+                var n = signs[i].text.trim().length, part = clean.slice(at, at + n);
+                // (if the lengths changed there's no telling which sign it was: hide them all)
+                if (clean.length !== joined.length || part !== signs[i].text.trim()) {
+                    out[i] = { text: clean.length === joined.length ? part : '###', flagged: true };
+                }
+                at += n + gap.length;
+            });
+        }
+        ['r', 'c'].forEach(function (first) {
+            var levels = {};
+            signs.forEach(function (s, i) { (levels[s.level] = levels[s.level] || []).push(i); });
+            Object.keys(levels).forEach(function (lv) {
+                var order = levels[lv].slice().sort(function (a, b) {
+                    var x = signs[a], y = signs[b];
+                    return first === 'r' ? x.r - y.r || x.c - y.c : x.c - y.c || x.r - y.r;
+                });
+                if (order.length < 2) return;
+                together(order, ' ');
+                // signs holding a letter or two each are read as one word
+                var run = [];
+                order.concat(-1).forEach(function (i) {
+                    if (i >= 0 && signs[i].text.trim().length <= 3) { run.push(i); return; }
+                    if (run.length > 1) together(run, '');
+                    run = [];
+                });
+            });
+        });
+        return out;
+    }
+    function signList(signs) {
+        return signs.map(function (s) { return { level: s.level, c: Math.round(s.sx / pe.tile), r: Math.round(s.sy / pe.tile), text: s.sText }; });
+    }
+    var signSeen = '', signMarks = [];
+    function signCheck(sign) {
+        var list = pe.signs(), key = JSON.stringify(list);
+        if (key !== signSeen) { signSeen = key; signMarks = checkSigns(list); }
+        var c = Math.round(sign.sx / pe.tile), r = Math.round(sign.sy / pe.tile);
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].level === sign.level && list[i].c === c && list[i].r === r) return signMarks[i];
+        }
+        return { text: rude(sign.sText), flagged: false };
+    }
+    // Words drawn with blocks: looks for letters 3 squares wide and 5 tall, and checks what
+    // they spell. (A best try: reports and staff are still what catches the rest.)
+    var FONT = { A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
+        F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010',
+        K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010',
+        P: '110101110100100', Q: '010101101110011', R: '110101110101101', S: '011100010001110', T: '111010010010010',
+        U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010', Z: '111001010100111' };
+    var SHAPES = { '111101101101111': 'O', '011100100100011': 'C', '111100100100111': 'C', '111100111001111': 'S', '111101111101101': 'A',
+        '101101101101011': 'U', '111100101101111': 'G', '110101111101110': 'B', '111101110101101': 'R', '111101111100100': 'P',
+        '101111111111101': 'M', '111101101101101': 'N' };
+    Object.keys(FONT).forEach(function (k) { SHAPES[FONT[k]] = k; });
+    function blockWords(rows) {
+        var wide = 0, kinds = { '*': 1 }, found = false;
+        rows.forEach(function (row) {
+            wide = Math.max(wide, row.length);
+            for (var i = 0; i < row.length; i++) if (row[i] !== '-') kinds[row[i]] = 1;
+        });
+        Object.keys(kinds).forEach(function (kind) {
+            var on = function (c, r) { var t = (rows[r] || '')[c] || '-'; return kind === '*' ? t !== '-' : t === kind; };
+            var used = [], r, c;
+            function letterAt(c, r) {
+                var bits = '', y, x;
+                for (y = 0; y < 5; y++) for (x = 0; x < 3; x++) bits += on(c + x, r + y) ? '1' : '0';
+                return SHAPES[bits] || '';
+            }
+            for (r = 0; !found && r + 5 <= rows.length; r++) {
+                for (c = 0; c + 3 <= wide; c++) {
+                    if (used[r + ',' + c]) continue;
+                    var word = '', x = c, ch = letterAt(x, r);
+                    while (ch) {
+                        word += ch;
+                        used[r + ',' + x] = true;
+                        ch = letterAt(x + 4, r);                       // one square apart
+                        if (ch) x += 4; else { ch = letterAt(x + 5, r); if (ch) x += 5; }
+                    }
+                    if (word.length >= 3 && rude(word) !== word) { found = true; return; }
+                }
+            }
+        });
+        return found;
+    }
+    // Why a game can't be shared, or ''
+    function unshareable(g) {
+        if (rude(g.name) !== g.name) return 'Change the game’s name first: it has words that aren’t allowed.';
+        if (checkSigns(signList(g.game.signs)).some(function (s) { return s.flagged; })) return 'Some signs have words that aren’t allowed (they’re tagged NSFW when you read them). Change them first.';
+        if (g.game.map.some(blockWords)) return 'It looks like blocks spell out words that aren’t allowed. Change them first.';
+        return '';
+    }
+    function stamp(game) {             // the same game always gives the same short code
+        var s = JSON.stringify(cleanGame(game)), h = 2166136261, i;
+        for (i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+        return (h >>> 0).toString(36) + '.' + s.length.toString(36);
+    }
     // someone else's game: bad words in its signs show as ###, like everywhere on the site
     function cleanTheirs(g) {
         var game = cleanGame(g);
-        if (game) game.signs.forEach(function (s) { s.sText = rude(s.sText); });
+        if (game) {
+            var marks = checkSigns(signList(game.signs));
+            // (the ## stays, so the sign keeps its NSFW tag)
+            game.signs.forEach(function (s, i) { s.sText = marks[i].flagged ? (/##/.test(marks[i].text) ? marks[i].text : '###') : marks[i].text; });
+        }
         return game;
     }
     function cleanPlayer(id, name, s) {
@@ -109,7 +220,7 @@
             var at = num(x.at, 0, 1e14);
             if (x.del) { out.games.push({ id: x.id, at: at, del: 1 }); return; }
             var game = cleanGame(x.game);
-            if (game) out.games.push({ id: x.id, at: at, name: cleanText(x.name, 40) || 'My game', game: game, pub: x.pub ? 1 : 0 });
+            if (game) out.games.push({ id: x.id, at: at, name: cleanText(x.name, 40) || 'My game', game: game, pub: x.pub ? 1 : 0, beat: cleanText(x.beat, 24) });
         });
         out.cur = typeof j.cur === 'string' ? j.cur : '';
         return out;
@@ -223,6 +334,7 @@
     }
     function quiet() {                 // back to a normal game: no admin tools, no party tricks
         var o = pe.online;
+        trial = null;
         o.visiting = o.live = o.paused = o.still = o.worldStop = o.quick = false;
         o.follow = null;
         o.coop = null;
@@ -251,7 +363,8 @@
     // ------------------------------------------------ menus
     var view = '', doomed = '', flashText = '', shared = null, sharedNote = '', tab = 'mine';
     function flash(t) { flashText = t || ''; if (view) show(view); else if (t) pe.say(t.slice(0, 60)); }
-    var leavingSide = 0;
+    var leavingSide = 0, drawn = '';
+    var invites = [], here = null;     // party invites waiting, and how many are online
     function close() {
         var wasSide = view === 'pause';
         view = '';
@@ -286,6 +399,9 @@
         view = name;
         clearTimeout(leavingSide);
         menu.classList.remove('out');
+        menu.classList.toggle('still', name === drawn && !menu.hidden);
+        drawn = name;
+        menu.classList.toggle('title', name === 'home');
         menu.classList.toggle('side', name === 'pause');
         menu.hidden = false;
         if (!(mp && mp.active())) pe.online.paused = true;
@@ -299,12 +415,43 @@
     }
     var VIEWS = {
         home: function () {
-            card('Platformer Engine', null, [
-                el('div', { 'class': 'tiles' }, [
-                    big('Build', 'Make your own levels', function () { show('build'); }),
-                    big('Play', 'Alone or with friends', function () { show('play'); }, 'go')
-                ])
-            ]);
+            var signed = !!(S && S.player);
+            var drift = el('div', { 'class': 'drift', 'aria-hidden': 'true' });
+            for (var i = 0; i < 12; i++) drift.appendChild(el('i'));
+            var parade = el('div', { 'class': 'parade', 'aria-hidden': 'true' },
+                ['', 'foe', 'blue', 'fly', 'yellow', 'foe', 'pink'].map(function (c) { return el('span', { 'class': 'guy small ' + c }); }));
+            var cards = invites.map(function (iv) {
+                return el('div', { 'class': 'invite' }, [
+                    el('span', { 'class': 'grow', text: iv.from + ' invited you to ' + iv.name }),
+                    button('Join', function () { joinInvite(iv); }, 'go'),
+                    button('No', function () { dropInvite(iv); show('home'); }, 'quiet')
+                ]);
+            });
+            var box = el('div', { 'class': 'home' }, [
+                drift,
+                el('h1', {}, [el('b', { text: 'PLATFORMER' }), el('span', { text: 'ENGINE' })]),
+                el('span', { 'class': 'guy hero', 'aria-hidden': 'true' }, [el('i')]),
+                flashText ? el('p', { 'class': 'note', text: flashText }) : null
+            ].concat(cards, [
+                button('▶  PLAY', function () { show('play'); }, 'go play'),
+                el('div', { 'class': 'pair' }, [
+                    button('Build', function () { show('build'); }, 'big'),
+                    button('Multiplayer', function () { openMulti(); }, 'big')
+                ]),
+                el('div', { 'class': 'pair' }, [
+                    button('Invite players', inviteFromHome, 'quiet big'),
+                    button('Settings', function () { close(); pe.openSettings(); }, 'quiet big')
+                ]),
+                el('p', { 'class': 'who' }, [
+                    here === null ? null : el('span', { 'class': 'dot', text: '● ' + here + ' online' }),
+                    el('span', { text: signed ? 'Signed in as ' + S.player.name : 'Log in to save and play online' }),
+                    signed ? null : button('Log in', logIn, 'quiet')
+                ]),
+                el('p', { 'class': 'credit', text: 'By Digitsofpi & Kineto · BETA' }),
+                parade
+            ]));
+            menu.textContent = '';
+            menu.appendChild(box);
         },
         play: function () {
             card('Play', function () { show('home'); }, [
@@ -323,7 +470,7 @@
                     name,
                     el('div', { 'class': 'row' }, [
                         button('Edit', function () { build(g); }, 'go'),
-                        button(g.pub ? 'Stop sharing' : 'Share', function () { setShared(g, !g.pub); }),
+                        button(g.pub ? 'Stop sharing' : 'Share', function () { if (g.pub) setShared(g, false); else askShare(g); }),
                         button('Copy', function () { if (addGame((g.name + ' copy').slice(0, 40), g.game)) show('build'); }, 'quiet'),
                         button(doomed === g.id ? 'Sure?' : 'Delete', function () {
                             if (doomed !== g.id) { doomed = g.id; show('build'); return; }
@@ -345,7 +492,7 @@
                     button('New from the tour', function () { var e = addGame('The tour', starter); if (e) build(e); }, 'big')
                 ]),
                 el('h3', { text: 'Your games' })
-            ].concat(rows), true);
+            ].concat(rows, [el('p', { text: 'To share a game you have to beat it yourself first, without admin tools.' })]), true);
         },
         solo: function () {
             var rows;
@@ -434,6 +581,30 @@
             else flash('That game couldn’t be opened.');
         }, function (e) { flash(serverSays(e)); });
     }
+    var trial = null;                  // {id, stamp, fair}: beating your own game to share it
+    function askShare(g) {
+        if (!S || !S.player) { logIn(); return; }
+        var why = unshareable(g);
+        if (why) { flash(why); return; }
+        if (g.beat === stamp(g.game)) { setShared(g, true); return; }
+        capture();
+        solo(g.game);
+        trial = { id: g.id, stamp: stamp(g.game), fair: true };
+        pe.say('Beat every level to share it');
+    }
+    function checkTrial() {
+        if (!trial || view || (mp && mp.active())) return;
+        var k, st = pe.state();
+        for (k in pe.cheats) if (pe.cheats[k]) trial.fair = false;
+        if (!st.won) return;
+        var t = trial, g = alive().filter(function (x) { return x.id === t.id; })[0];
+        trial = null;
+        if (!g || t.stamp !== stamp(g.game)) return;
+        show('build');
+        if (!t.fair) { flash('Admin tools were on, so that run doesn’t count. Share it again to retry.'); return; }
+        g.beat = t.stamp;
+        setShared(g, true);
+    }
     function setShared(g, on) {
         if (!S || !S.player) { logIn(); return; }
         var body = on ? { local: g.id, name: g.name, game: g.game } : { local: g.id };
@@ -469,6 +640,56 @@
     }
     function modeInfo(id) { return MODES.filter(function (m) { return m.id === id; })[0] || MODES[0]; }
 
+    var onlineList = [], onlineAt = 0, asking = false;
+    function askOnline() {
+        if (!mp || asking || !S || !S.player || Date.now() - onlineAt < 8000 || (view !== 'home' && view !== 'multi')) return;
+        asking = true;
+        onlineAt = Date.now();
+        mp.online('').then(function (j) {
+            asking = false;
+            var was = JSON.stringify([here, onlineList]);
+            here = int(j && j.online, 0, 1000000);
+            onlineList = (j && Array.isArray(j.players) ? j.players.slice(0, 30) : []).map(function (p) { return { id: String(p.id), name: rude(cleanText(p.name, 16)) || 'Player' }; });
+            if (JSON.stringify([here, onlineList]) !== was && (view === 'home' || (view === 'multi' && mp.active()))) show(view);
+        }, function () { asking = false; });
+    }
+    function dropInvite(iv) { invites = invites.filter(function (x) { return x !== iv; }); }
+    function gotInvite(d) {
+        var iv = { from: rude(cleanText(d.from, 16)) || 'Someone', name: rude(cleanText(d.name, 24)) || 'a party', party: String(d.party), token: String(d.token || ''), at: Date.now() };
+        invites = invites.filter(function (x) { return x.party !== iv.party && Date.now() - x.at < 120000; }).concat(iv).slice(-3);
+        if (view === 'home') show('home');
+        else flash(iv.from + ' invited you to a party. See the main menu.');
+    }
+    function joinInvite(iv) {
+        dropInvite(iv);
+        if (!mp.rulesOk()) { invites.push(iv); openMulti(); return; }
+        capture();
+        openMulti();
+        flash('Joining…');
+        mp.join(iv.party, '', iv.token);
+    }
+    // from the title screen: a party of your own, then pick who to ask
+    function inviteFromHome() {
+        if (!S || !S.player) { logIn(); return; }
+        openMulti();
+        if (!mp || mp.active() || !mp.rulesOk()) return;
+        flash('Making your party…');
+        mp.host({ name: S.player.name + '’s platformer', max: 8 });
+    }
+    function inviteRows() {
+        var box = [el('h3', { text: 'Invite players' })];
+        var there = mp.players().map(function (p) { return p.name; });
+        var list = onlineList.filter(function (p) { return there.indexOf(p.name) < 0; });
+        if (!list.length) box.push(el('p', { text: 'Nobody else is on this game right now. Send the link instead.' }));
+        list.slice(0, 8).forEach(function (p) {
+            var b = button('Invite', function () {
+                b.disabled = true;
+                mp.invite(p).then(function () { b.textContent = 'Invited'; }, function (e) { flash(cleanText(e && e.message, 120) || 'That didn’t work.'); });
+            });
+            box.push(el('div', { 'class': 'row party' }, [el('span', { 'class': 'grow', text: p.name }), b]));
+        });
+        return box;
+    }
     function openMulti(party) {
         if (typeof party === 'string') linked = party;
         if (window.DKMP && !mp) makeSession();
@@ -556,6 +777,7 @@
         if (mp.shareLink()) {
             var copy = button('Copy invite link', function () { copyLink(copy); });
             kids.push(copy);
+            kids.push.apply(kids, inviteRows());
         }
         if (host) {
             var select = el('select', { 'aria-label': 'Game to play' });
@@ -616,7 +838,7 @@
         (Array.isArray(m.cells) ? m.cells.slice(0, 600) : []).forEach(function (x) {
             if (!Array.isArray(x)) return;
             var lv = int(x[0], 0, LIMITS.levels), c = int(x[1], -500, 500), r = int(x[2], -500, 500), t = x[3];
-            if (lv >= levels || typeof t !== 'string' || t.length !== 1 || pe.blocks.indexOf(t) < 0 || t === '3' || t === '4') return;
+            if (lv >= levels || typeof t !== 'string' || t.length !== 1 || pe.blocks.indexOf(t) < 0 || OFF.indexOf(t) >= 0) return;
             var o = offset(lv);
             if (pe.putCell(lv, c + o.x, r + o.y, t)) cells.push([lv, c, r, t]);
         });
@@ -799,7 +1021,7 @@
                 else if (ev === 'toast') flash(cleanText(d, 120));
                 else if (ev === 'join') { if (d.status === 'refused') flash(d.error || 'They didn’t let you in.'); }
                 else if (ev === 'shareLink') openMulti(d.party);
-                else if (ev === 'invite') flash(cleanText(d.from, 16) + ' invited you to a party. Open Multiplayer to join it.');
+                else if (ev === 'invite') gotInvite(d);
             }
         });
     }
@@ -914,6 +1136,8 @@
     var framedAt = 0;
     function frame() {
         framedAt = Date.now();
+        checkTrial();
+        if (touch.hidden === false) byId('fireBtn').hidden = !pe.state().gun;
         if (!mp || !mp.active()) return;
         var list = [], now = Date.now();
         mp.players().forEach(function (pl) {
@@ -1089,6 +1313,17 @@
         pe.online.died = died;
         pe.online.checkpoint = checkpoint;
         pe.online.hold = hold;
+        pe.online.signCheck = signCheck;
+        var bar = null;
+        try { bar = JSON.parse(store.get('dk.pe.hotbar') || 'null'); } catch (e) {}
+        if (Array.isArray(bar)) pe.hotbar(bar);
+        // signed in: ready for invites straight away
+        if (window.DKMP && !mp && S && S.player) makeSession();
+        setInterval(function () {
+            store.set('dk.pe.hotbar', JSON.stringify(pe.hotbar()));
+            if (window.DKMP && !mp && S && S.player) makeSession();
+            askOnline();
+        }, 2000);
         size();
         setInterval(function () { capture(); renderDock(); renderChat(); }, 1000);
         setInterval(function () { if (view === 'multi' && mp && !mp.active()) refreshParties(); }, 4000);

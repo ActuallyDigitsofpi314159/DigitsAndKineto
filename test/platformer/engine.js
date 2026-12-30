@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.6
+Current Version - 1.1.7
 
 Patch Notes
 [
@@ -304,6 +304,17 @@ v1.1.6
   - Hold R to go back to your checkpoint
   - On the website: the menus match the game, and the pause menu slides in from the left
 
+v1.1.7
+  - New enemies: flyers, hoppers and spikies
+  - A gun (press F), bullets and endless ammo
+  - Pressure plates, gates and blink blocks
+  - You can drown now: watch your air
+  - Noclip falls through floors, the skull is square, checkpoints send out a green ring
+  - The level shrinks back when you erase its edges
+  - Easier hotbar: click to add or remove, or drag
+  - On the website: a new title screen with invites, NSFW tags on signs, and you have to
+    beat a game before you share it
+
 ]
 I allow the levels in this to be used in a collection of platformer levels.
 (remove that if you don't want them to be)
@@ -316,6 +327,8 @@ I allow the levels in this to be used in a collection of platformer levels.
    l lava        s spike        E enemy        c cannon       w water
    $ coin        k key          K door         C checkpoint
    j super jump  S speed        h shield       @ player       p portal
+   F flyer       H hopper       N spiky        G gun          A bullets
+   I endless ammo  q plate      Q gate         T U blink blocks
    t teleporter  ^ fan          a saw          O jump ring    D coin door
    ! switch      1 red block    2 blue block
    - empty       (signs are kept in signData)                              */
@@ -364,7 +377,6 @@ var gameComplete = false;
 spin off
 Next, scroll down under the "About, documentation, etc. and press settings. Change both the width and the height to 600, or for widescreen, the width to 1066 and the height to 600. Press save and reload the website. And there you have it! A platformer game!
 
-Want the engine's thumbnail on your save? Press T, then save while it is showing.
 */
 
 // true: respawn right away. false: show a "You died" screen first.
@@ -999,6 +1011,54 @@ var paint = {
     "2": function() {
         twoTone(-0.25, -0.25, T + 0.5, T + 0.5, TONES[2][0], TONES[2][1]);
     },
+    F: function() {
+        paintEnemy(2.5, 3, 30, 30, -1, "F");
+    },
+    H: function() {
+        paintEnemy(2.5, 3, 30, 30, -1, "H");
+    },
+    N: function() {
+        paintEnemy(2.5, 5, 30, 30, -1, "N");
+    },
+    G: function() {
+        paintGun(4, 9, 1, 27);
+    },
+    A: function() {
+        paintBullets(false);
+    },
+    I: function() {
+        paintBullets(true);
+    },
+    q: function() {
+        paintPlate(0, 0, false);
+    },
+    Q: function() {
+        var i;
+        noStroke();
+        fill(92, 98, 128);
+        rect(-0.25, -0.25, T + 0.5, T + 0.5);
+        fill(150, 156, 190);
+        for (i = 0; i < 4; i++) {
+            rect(3 + i * 8.5, 0, 4, T);
+        }
+        fill(255, 200, 60);
+        rect(0, 14, T, 6);
+    },
+    T: function() {
+        paintBlink([255, 170, 40], true);
+    },
+    U: function() {
+        paintBlink([30, 196, 190], true);
+    },
+    5: function() {
+        paintBlink([255, 170, 40], false);
+    },
+    6: function() {
+        paintBlink([30, 196, 190], false);
+    },
+    7: function() {
+        paintGhost([150, 156, 190]);
+    },
     "3": function() {
         paintGhost(TONES[1][1]);
     },
@@ -1201,13 +1261,92 @@ var paintHero = function(x, y, w, h, vx, vy, col, blink) {
     arc(ex, y + h * 0.61 + vy * b / 3, 14 * a, 12 * b, 0, 180);
     noStroke();
 };
-// A green square that is not happy to see you
-var paintEnemy = function(x, y, w, h, vx) {
-    var a = w / 30, ex = x + w / 2 + vx * 3 * a, i;
+var paintGun = function(x, y, dir, long) {
+    var k = long / 27;
+    pushMatrix();
+    translate(x + (dir < 0 ? long : 0), y);
+    scale(dir * k, k);
     noStroke();
-    ink(TONES.E[0]);
+    fill(128, 134, 172);
+    rect(0, 0, 27, 9, 2);
+    rect(2, 7, 8, 12, 2);
+    fill(214, 218, 240);
+    rect(3, 2, 22, 2);
+    fill(255, 200, 60);
+    rect(24, 0, 3, 9);
+    popMatrix();
+};
+var paintBullets = function(endless) {
+    var i;
+    noStroke();
+    for (i = 0; i < 3; i++) {
+        fill(255, 200, 60);
+        rect(5 + i * 9, 13, 7, 17, 2);
+        fill(endless ? 130 : 200, endless ? 220 : 110, endless ? 255 : 60);
+        triangle(5 + i * 9, 14, 8.5 + i * 9, 4, 12 + i * 9, 14);
+    }
+    if (endless) {
+        noFill();
+        stroke(255);
+        strokeWeight(3);
+        ellipse(12.5, 22, 10, 9);
+        ellipse(22.5, 22, 10, 9);
+        noStroke();
+    }
+};
+var paintPlate = function(x, y, down) {
+    noStroke();
+    fill(92, 98, 128);
+    rect(x + 3, y + T - 4, T - 6, 4, 1);
+    fill(255, 200, 60);
+    rect(x + 6, y + T - (down ? 6 : 10), T - 12, down ? 3 : 7, 2);
+};
+var paintBlink = function(col, on) {
+    var i;
+    noStroke();
+    if (on) {
+        ink(col);
+        rect(-0.25, -0.25, T + 0.5, T + 0.5);
+        ink(shade(col, 0.3));
+        ellipse(17.5, 17.5, 19, 19);
+        ink(shade(col, -0.3));
+        rect(16, 11, 3, 8);
+        rect(16, 16, 8, 3);
+    } else {
+        ink(col, 150);
+        for (i = 0; i < 4; i++) {
+            rect(1 + i * 9, 1, 5, 2.5);
+            rect(1 + i * 9, T - 3.5, 5, 2.5);
+            rect(1, 1 + i * 9, 2.5, 5);
+            rect(T - 3.5, 1 + i * 9, 2.5, 5);
+        }
+    }
+};
+// A square that is not happy to see you. F flies, H hops, N is spiky
+var ENEMY_COLORS = {F: [146, 100, 230], H: [244, 148, 36], N: [52, 118, 98]};
+var paintEnemy = function(x, y, w, h, vx, kind) {
+    var a = w / 30, ex = x + w / 2 + vx * 3 * a, i;
+    var body = ENEMY_COLORS[kind] || TONES.E[0];
+    noStroke();
+    if (kind === "F") {
+        fill(232, 224, 255);
+        i = Math.sin(time * 0.35) * 5 * a;
+        triangle(x + 3 * a, y + 14 * a, x - 8 * a, y + 6 * a + i, x + 3 * a, y + 23 * a);
+        triangle(x + w - 3 * a, y + 14 * a, x + w + 8 * a, y + 6 * a + i, x + w - 3 * a, y + 23 * a);
+    } else if (kind === "N") {
+        fill(222, 226, 240);
+        for (i = 0; i < 3; i++) {
+            triangle(x + i * w / 3, y + a, x + (i + 0.5) * w / 3, y - 8 * a, x + (i + 1) * w / 3, y + a);
+        }
+    }
+    ink(body);
     rect(x, y, w, h, 2 * a);
-    ink(shade(TONES.E[0], -0.15));
+    if (kind === "H") {
+        fill(255, 232, 170);
+        rect(x + 4 * a, y + h - 3 * a, 7 * a, 4 * a);
+        rect(x + w - 11 * a, y + h - 3 * a, 7 * a, 4 * a);
+    }
+    ink(shade(body, -0.15));
     triangle(x + w, y + 2 * a, x + w, y + h - a, x + 2 * a, y + h);
     for (i = -1; i < 2; i += 2) {
         fill(255);
@@ -1215,7 +1354,7 @@ var paintEnemy = function(x, y, w, h, vx) {
         fill(0);
         ellipse(ex + (i * 7 + vx * 1.6) * a, y + 12 * a, 4.6 * a, 4.6 * a);
         // angry eyelids
-        ink(TONES.E[0]);
+        ink(body);
         triangle(ex + i * 13 * a, y + 4 * a, ex + i * a, y + 4 * a, ex + i * a, y + 11 * a);
     }
     fill(0);
@@ -1535,16 +1674,34 @@ var BLOCKS = {
     "@": {name: "Player", tip: "Where the level starts. One per level"},
     p: {name: "Portal", tip: "Goes to the next level"},
     "?": {name: "Sign", tip: "Shows a message. Click one again to edit it"},
+    F: {name: "Flyer", tip: "An enemy that flies up and down"},
+    H: {name: "Hopper", tip: "An enemy that jumps"},
+    N: {name: "Spiky", tip: "Can't be stomped. Shoot it, or drop a crate on it"},
+    G: {name: "Gun", tip: "Press F to shoot. Comes with 6 bullets"},
+    A: {name: "Bullets", tip: "10 more bullets"},
+    I: {name: "Endless ammo", tip: "Never run out of bullets"},
+    q: {name: "Pressure plate", tip: "Opens every gate while something is on it"},
+    Q: {name: "Gate", tip: "Solid until a pressure plate is held down", solid: true},
+    T: {name: "Blink block", tip: "Comes and goes every 2 seconds", solid: true},
+    U: {name: "Blink block B", tip: "Appears when the other blink blocks go", solid: true},
+    5: {name: "Blink block", tip: "Off"},
+    6: {name: "Blink block B", tip: "Off"},
+    7: {name: "Gate", tip: "Open"},
     "-": {name: "Eraser", tip: "Right click works too"}
 };
 var inventoryRows = [
     ["Ground", ["r", "b", "g", "i", "z", "B", "o"]],
-    ["Motion", ["x", "(", ")", "L", "P", "v", "X"]],
-    ["Danger", ["l", "s", "a", "E", "c", "w"]],
-    ["Items", ["$", "k", "j", "S", "h", "O", "C"]],
+    ["Motion", ["x", "(", ")", "L", "P", "v", "X", "O"]],
+    ["Danger", ["l", "s", "a", "c", "w"]],
+    ["Enemies", ["E", "F", "H", "N"]],
+    ["Items", ["$", "k", "j", "S", "h", "C"]],
+    ["Gear", ["G", "A", "I"]],
     ["Puzzle", ["K", "D", "!", "1", "2", "t", "^"]],
+    ["Logic", ["q", "Q", "T", "U"]],
     ["Level", ["@", "p", "?", "-"]]
 ];
+// these letters only show while playing, so maps never hold them
+var OFF_LETTERS = {3: true, 4: true, 5: true, 6: true, 7: true};
 var hotbar = ["r", "b", "g", "l", "s", "x", "p", "@", "-"];
 var selectedSlot = 0;
 
@@ -1750,6 +1907,9 @@ var fade = 0;               // black flash between levels
 
 var platforms = [], crates = [], enemies = [], saws = [], cannons = [], cannonballs = [];
 var fans = [], warps = [], colorBlocks = [], coinDoors = [];    // where these blocks are: {c, r}
+var logic = [], logicTime = 0;      // gates and blink blocks
+var shots = [], gunWait = 0;        // your bullets
+var MAX_AIR = 600;                  // steps you can hold your breath
 var switched = false;       // true when the blue blocks are on
 var switchLook = 0;         // the same, but it moves smoothly
 var switchBusy = false;     // some blocks are waiting for someone to move out of the way
@@ -1805,7 +1965,7 @@ var themeName = function() {
     return THEMES[name] ? name : "classic";
 };
 // Same-looking neighbours join up, so only sides facing something else get an edge
-var LONERS = {K: true, D: true, B: true, c: true, 1: true, 2: true};      // never join other blocks
+var LONERS = {K: true, D: true, B: true, c: true, 1: true, 2: true, Q: true, T: true, U: true};      // never join other blocks
 var joins = function(t, c, r) {
     var n = tileAt(c, r);
     return n === t || (t === "r" && (n === "l" || n === "w")) || (t !== "K" && isSolid(n) && !LONERS[n]);
@@ -1882,6 +2042,56 @@ var growTo = function(c, r) {
     }
     return {left: left, top: top};
 };
+// The box around everything in the level: {c0, r0, c1, r1}. A lift is two squares wide
+var contentBounds = function() {
+    var r, c, c0 = cols, r0 = rows, c1 = -1, r1 = -1, t;
+    for (r = 0; r < rows; r++) {
+        for (c = 0; c < cols; c++) {
+            t = grid[r][c];
+            if (t !== "-") {
+                c0 = Math.min(c0, c);
+                r0 = Math.min(r0, r);
+                c1 = Math.max(c1, t === "P" || t === "v" ? c + 1 : c);
+                r1 = Math.max(r1, r);
+            }
+        }
+    }
+    return c1 < 0 ? {c0: 0, r0: 0, c1: cols - 1, r1: rows - 1} : {c0: c0, r0: r0, c1: c1, r1: r1};
+};
+// Cuts off the empty edges, after erasing. (Not while building together: everyone's squares
+// would have to move at once, so there only the drawn background shrinks.)
+var trimLevel = function() {
+    var b = contentBounds(), i, j, smaller = [];
+    if ((online && online.coop) || (b.c0 === 0 && b.r0 === 0 && b.c1 === cols - 1 && b.r1 === rows - 1)) {
+        return;
+    }
+    for (i = b.r0; i <= b.r1; i++) {
+        smaller.push([]);
+        for (j = b.c0; j <= b.c1; j++) {
+            smaller[i - b.r0].push(grid[i][j] || "-");
+        }
+    }
+    for (i = 0; i < signData.length; i++) {
+        if (signData[i].level === level) {
+            signData[i].sx -= b.c0 * T;
+            signData[i].sy -= b.r0 * T;
+        }
+    }
+    cam.x -= b.c0 * T;
+    cam.tx -= b.c0 * T;
+    cam.y -= b.r0 * T;
+    cam.ty -= b.r0 * T;
+    grownLeft -= b.c0;
+    grownTop -= b.r0;
+    grid = live = smaller;
+    rows = grid.length;
+    cols = grid[0].length;
+    testSpot = null;
+    lastCell = null;
+    clearSkins();
+    refreshCannons();
+    saveLevel();
+};
 var readLevel = function(n) {
     var map = MAP[n] || ["@"], r, c, t, grew = false;
     level = n;
@@ -1895,7 +2105,7 @@ var readLevel = function(n) {
         grid[r] = [];
         for (c = 0; c < cols; c++) {
             t = map[r].charAt(c);
-            grid[r][c] = BLOCKS[t] && t !== "?" && t !== "3" && t !== "4" ? t : "-";
+            grid[r][c] = BLOCKS[t] && t !== "?" && !OFF_LETTERS[t] ? t : "-";
         }
     }
     live = grid;
@@ -1948,6 +2158,15 @@ var startLevel = function() {
     colorBlocks = [];
     coinDoors = [];
     cannonballs = [];
+    logic = [];
+    logicTime = 0;
+    shots = [];
+    gunWait = 0;
+    p.gun = checkpoint !== null && checkpoint.gun === true;
+    p.ammo = checkpoint ? checkpoint.ammo || 0 : 0;
+    p.endless = checkpoint !== null && checkpoint.endless === true;
+    p.breath = MAX_AIR;
+    p.dir = 1;
     crumbling = [];
     growing = [];
     switched = checkpoint !== null && checkpoint.switched;
@@ -1993,6 +2212,14 @@ var startLevel = function() {
                 crates.push({x: c * T + 1, y: r * T, w: T - 2, h: T, yVel: 0, crate: true});
             } else if (t === "E") {
                 enemies.push({x: c * T + 2.5, y: r * T + 2.5, w: 30, h: 30, xSpeed: -1, pusher: true});
+            } else if (t === "F") {
+                enemies.push({kind: t, x: c * T + 2.5, y: r * T + 2.5, w: 30, h: 30, xSpeed: 0, ySpeed: -1.4});
+            } else if (t === "H" || t === "N") {
+                enemies.push({kind: t, x: c * T + 2.5, y: r * T + T - 30, w: 30, h: 30, xSpeed: -1, ySpeed: 0,
+                    wait: 0, pusher: t === "N"});
+            } else if (t === "Q" || t === "T" || t === "U") {
+                logic.push({c: c, r: r, t: t});
+                live[r][c] = t === "U" ? "6" : t;
             } else if (t === "a") {
                 saws.push({x: c * T + 2.5, y: r * T + 2.5, w: 30, h: 30, xSpeed: -1.8});
             } else if (t === "1" || t === "2") {
@@ -2001,7 +2228,7 @@ var startLevel = function() {
             } else if (t === "D" && live[r][c] === "D") {
                 coinDoors.push({c: c, r: r});
             }
-            if (t === "P" || t === "v" || t === "X" || t === "E" || t === "a" || t === "@") {
+            if (t === "P" || t === "v" || t === "X" || t === "E" || t === "F" || t === "H" || t === "N" || t === "a" || t === "@") {
                 live[r][c] = "-";
             }
         }
@@ -2051,7 +2278,7 @@ var warp = null;            // the teleporter animation (only looks; you move at
 var strikes = [];
 var trail = [], trailHue = 0, trailCut = true;
 var resetHold = 0;          // how long R has been held, from 0 to 360
-// Noclip without fly: walk and jump as usual, but walls don't stop you
+// Noclip without fly: nothing is solid, so you fall through floors too
 var ghost = function(b) {
     return cheats.noclip === true && !cheats.fly && b === p;
 };
@@ -2189,8 +2416,8 @@ var moveY = function(b, dy) {
     var c0 = fl((b.x + 0.01) / T), c1 = fl((b.x + b.w - 0.01) / T), feet = b.y + b.h;
     b.floorA = b.floorB = "";
     b.standing = null;
-    // noclip goes up through ceilings, and down through floors while you hold down
-    if (ghost(b) && (cheats.invert ? dy > 0 : dy < 0 || b.dropping)) {
+    // noclip goes through ceilings and floors
+    if (ghost(b)) {
         b.y = ny;
         return 0;
     }
@@ -2404,11 +2631,50 @@ var stepCrates = function() {
         }
     }
 };
+// Gravity for hoppers and spiky enemies. true: it fell out of the level
+var stepFalling = function(e) {
+    var ny, foot, c, grounded = false;
+    e.ySpeed = Math.min(6, e.ySpeed + 0.25);
+    ny = e.y + e.ySpeed;
+    if (e.ySpeed > 0) {
+        foot = fl((ny + e.h - 0.01) / T);
+        for (c = fl((e.x + 0.01) / T); c <= fl((e.x + e.w - 0.01) / T); c++) {
+            if ((isSolid(tileAt(c, foot)) || tileAt(c, foot) === "o") && e.y + e.h <= foot * T + 0.5) {
+                ny = foot * T - e.h;
+                grounded = true;
+            }
+        }
+    } else if (!tilesFree(e, e.x, ny)) {
+        ny = (fl(ny / T) + 1) * T;
+        e.ySpeed = 0;
+    }
+    e.y = ny;
+    if (grounded) {
+        e.ySpeed = 0;
+        if (e.kind === "H" && ++e.wait > 50) {
+            e.ySpeed = -6.2;
+            e.wait = 0;
+        }
+    }
+    return e.y > rows * T + 100;
+};
 // Enemies patrol back and forth.
 var stepEnemies = function() {
     var i, e, want;
-    for (i = 0; i < enemies.length; i++) {
+    for (i = enemies.length - 1; i >= 0; i--) {
         e = enemies[i];
+        if (e.kind === "F") {
+            if (e.y + e.ySpeed < 0 || e.y + e.h + e.ySpeed > rows * T || !tilesFree(e, e.x, e.y + e.ySpeed)) {
+                e.ySpeed *= -1;
+            } else {
+                e.y += e.ySpeed;
+            }
+            continue;
+        }
+        if (e.kind && stepFalling(e)) {
+            enemies.splice(i, 1);
+            continue;
+        }
         want = e.xSpeed;
         if (Math.abs(moveX(e, want) - want) > 0.01 || e.x < 0 || e.x + e.w > cols * T) {
             e.x = limit(e.x, 0, cols * T - e.w);
@@ -2573,6 +2839,76 @@ var stepColorBlocks = function() {
         }
     }
 };
+// Is something standing on a pressure plate?
+var platePressed = function() {
+    var all = bodies.concat(enemies), i, o, c, r;
+    for (i = 0; i < all.length; i++) {
+        o = all[i];
+        r = fl((o.y + o.h - 1) / T);
+        for (c = fl((o.x + 3) / T); c <= fl((o.x + o.w - 3) / T); c++) {
+            if (tileAt(c, r) === "q") {
+                return true;
+            }
+        }
+    }
+    return false;
+};
+var BLINK = 120;            // steps each half of a blink lasts
+var OFF_OF = {Q: "7", T: "5", U: "6"};
+var stepLogic = function() {
+    var i, b, on, now, beat, held;
+    if (!logic.length) {
+        return;
+    }
+    logicTime++;
+    beat = fl(logicTime / BLINK) % 2;
+    held = platePressed();
+    for (i = 0; i < logic.length; i++) {
+        b = logic[i];
+        on = b.t === "Q" ? !held : (b.t === "T") === (beat === 0);
+        now = tileAt(b.c, b.r) === b.t;
+        // (one with something inside waits for it to leave)
+        if (on !== now && !(on && squareBusy(b.c, b.r))) {
+            setLive(b.c, b.r, on ? b.t : OFF_OF[b.t]);
+        }
+    }
+};
+var shoot = function() {
+    if (!p.gun || gunWait > 0) {
+        return;
+    }
+    gunWait = 14;
+    if (!p.endless && p.ammo <= 0) {
+        popup(p.x + p.w / 2, p.y - 14, "No bullets!");
+        gunWait = 40;
+        return;
+    }
+    if (!p.endless) {
+        p.ammo--;
+    }
+    shots.push({x: p.x + p.w / 2 + p.dir * 16, y: p.y + p.h * 0.6, vx: p.dir * 9, life: 60});
+};
+var stepShots = function() {
+    var i, j, o, gone;
+    for (i = shots.length - 1; i >= 0; i--) {
+        o = shots[i];
+        o.x += o.vx;
+        gone = --o.life <= 0 || o.x < 0 || o.x > cols * T;
+        if (!gone && isSolid(tileAt(fl(o.x / T), fl(o.y / T)))) {
+            puff(o.x, o.y, 10);
+            gone = true;
+        }
+        for (j = enemies.length - 1; j >= 0 && !gone; j--) {
+            if (overlaps({x: o.x - 6, y: o.y - 3, w: 12, h: 6}, enemies[j])) {
+                popEnemy(j);
+                gone = true;
+            }
+        }
+        if (gone) {
+            shots.splice(i, 1);
+        }
+    }
+};
 var stepCoinDoors = function() {
     if (coinDoors.length > 0 && coinsFound >= coinsTotal) {
         for (var i = 0; i < coinDoors.length; i++) {
@@ -2653,8 +2989,9 @@ var touchBlock = function(t, c, r) {
     } else if (t === "C") {
         if (!checkpoint || checkpoint.c !== c || checkpoint.r !== r) {
             tell("checkpoint");
-            checkpoint = {c: c, r: r, coins: coinsFound, keys: keysHeld, glow: 0, saved: copyGrid(live),
-                jumps: superJumpCount, speed: speedPowerUpCount, shield: shieldCount, switched: switched};
+            checkpoint = {c: c, r: r, coins: coinsFound, keys: keysHeld, glow: 0, ring: 0, saved: copyGrid(live),
+                jumps: superJumpCount, speed: speedPowerUpCount, shield: shieldCount, switched: switched,
+                gun: p.gun, ammo: p.ammo, endless: p.endless};
             // Broken blocks come back when you respawn
             for (var i = 0; i < rows; i++) {
                 for (var j = 0; j < cols; j++) {
@@ -2665,6 +3002,19 @@ var touchBlock = function(t, c, r) {
             }
             popup(midX, y - 24, "Checkpoint!");
             spray(midX, y, 14, 2, 1.5, 30, [[0, 200, 0], [255, 255, 0], [255, 255, 255]]);
+        }
+    } else if (t === "G" || t === "A" || t === "I") {
+        setLive(c, r, "-");
+        if (t === "G") {
+            p.gun = true;
+            p.ammo = Math.min(99, p.ammo + 6);
+            popup(midX, y, "Press F to shoot");
+        } else if (t === "A") {
+            p.ammo = Math.min(99, p.ammo + 10);
+            popup(midX, y, "+10 bullets");
+        } else {
+            p.endless = true;
+            popup(midX, y, "Endless ammo!");
         }
     } else if (t === "$" || t === "k" || t === "j" || t === "S" || t === "h") {
         if (t === "S" && speedPowerUpCount >= 100) {
@@ -2703,6 +3053,9 @@ var stepPlayer = function() {
     var up = keys[UP] || keys[87], down = keys[DOWN] || keys[83];
     var left = keys[LEFT] || keys[65], right = keys[RIGHT] || keys[68];
     var c, r, hit, midC, speed, wasFalling;
+    if (!left !== !right && !(cheats.freecam || (online && online.still))) {
+        p.dir = right ? 1 : -1;
+    }
     if (cheats.freecam || (online && online.still)) {
         up = down = left = right = false;
     }
@@ -2971,7 +3324,7 @@ var touchAll = function(up) {
     for (c = enemies.length - 1; c >= 0; c--) {
         var e = enemies[c];
         if (overlaps(p, e)) {
-            if (p.y + p.h < e.y + e.h / 2) {
+            if (e.kind !== "N" && p.y + p.h < e.y + e.h / 2) {
                 popEnemy(c);
                 p.yVel = -4;
                 p.squash = -4;
@@ -2987,6 +3340,15 @@ var touchAll = function(up) {
     }
     if (p.y > rows * T + 35) {
         die();
+    }
+    // Your breath runs out while your head is under water
+    if (tileAt(fl((p.x + p.w / 2) / T), fl((p.y + 5) / T)) === "w" && !cheats.invincible) {
+        p.breath = Math.max(0, p.breath - 1);
+        if (p.breath === 0) {
+            die();
+        }
+    } else {
+        p.breath = Math.min(MAX_AIR, p.breath + 8);
     }
 };
 
@@ -3095,6 +3457,9 @@ var stepEffects = function() {
     if (checkpoint && checkpoint.glow < 1) {
         checkpoint.glow = Math.min(1, checkpoint.glow + 0.03);
     }
+    if (checkpoint && checkpoint.ring < RING_MAX) {
+        checkpoint.ring += 18;
+    }
 };
 // Bubbles pop out of the lava now and then
 var bubble = function() {
@@ -3186,6 +3551,12 @@ var stepGame = function() {
     stepCrumbling();
     stepColorBlocks();
     stepCoinDoors();
+    stepLogic();
+    gunWait = Math.max(0, gunWait - 1);
+    if (keys[70] && !panel && !cheats.freecam && !(online && (online.still || online.follow))) {
+        shoot();
+    }
+    stepShots();
 };
 
 
@@ -3455,7 +3826,12 @@ var drawBlocks = function(water) {
                 scale(sx, sy);
                 translate(-x - T / 2, -y - low);
             }
-            if (t === "C") {
+            if (!editingMode && (t === "T" || t === "U" || t === "5" || t === "6") && logicTime % BLINK > BLINK - 30) {
+                x += Math.sin(logicTime * 1.6) * 1.5;       // about to change
+            }
+            if (t === "q") {
+                paintPlate(x, y, !editingMode && platePressed());
+            } else if (t === "C") {
                 paintFlag(x, y, !editingMode && checkpoint && checkpoint.c === c && checkpoint.r === r ? checkpoint.glow : 0);
             } else if (t === "p") {
                 k = editingMode ? 255 : Math.min(255, (Math.abs(p.x - x) + Math.abs(p.y - y)) * 1.2);
@@ -3509,6 +3885,20 @@ var drawBlocks = function(water) {
         drawBelts(c0, c1, r0, r1);
         drawWind();
     }
+};
+// The ring that spreads out from a checkpoint you just reached, fading as it grows
+var RING_MAX = 900;
+var drawCheckpointRing = function() {
+    if (editingMode || !checkpoint || checkpoint.ring === undefined || checkpoint.ring >= RING_MAX) {
+        return;
+    }
+    var size = Math.min(RING_MAX, checkpoint.ring + 18 * Math.min(1, stepClock));
+    var fade = 1 - size / RING_MAX;
+    fill(0, 230, 0, Math.max(0, 180 - size / 4) * fade);
+    stroke(0, 230, 0, 255 * fade * fade);
+    strokeWeight(22);
+    ellipse((checkpoint.c + 0.5) * T, (checkpoint.r + 0.5) * T, size, size);
+    noStroke();
 };
 var drawCannons = function() {
     for (var i = 0; i < cannons.length; i++) {
@@ -3843,16 +4233,19 @@ var drawBeam = function(look, t, under) {
     blend("source-over");
 };
 var paintSkull = function(x, y, s) {
+    var l = x - s / 2, t = y - s / 2, i;
     noStroke();
     fill(238, 236, 224);
-    ellipse(x, y - s * 0.08, s, s * 0.86);
-    rect(x - s * 0.27, y + s * 0.16, s * 0.54, s * 0.3, s * 0.08);
+    rect(l, t, s, s, s * 0.08);
+    fill(214, 210, 196);
+    triangle(l + s, t + s * 0.08, l + s, t + s * 0.96, l + s * 0.08, t + s);
     fill(20);
-    ellipse(x - s * 0.2, y - s * 0.04, s * 0.26, s * 0.28);
-    ellipse(x + s * 0.2, y - s * 0.04, s * 0.26, s * 0.28);
-    triangle(x, y + s * 0.11, x - s * 0.07, y + s * 0.23, x + s * 0.07, y + s * 0.23);
-    for (var i = -1; i < 2; i++) {
-        rect(x + i * s * 0.13 - 1, y + s * 0.31, 2, s * 0.15);
+    rect(l + s * 0.14, t + s * 0.24, s * 0.28, s * 0.3, s * 0.06);
+    rect(l + s * 0.58, t + s * 0.24, s * 0.28, s * 0.3, s * 0.06);
+    triangle(x, t + s * 0.58, x - s * 0.08, t + s * 0.7, x + s * 0.08, t + s * 0.7);
+    rect(l + s * 0.18, t + s * 0.79, s * 0.64, s * 0.04);
+    for (i = 0; i < 4; i++) {
+        rect(l + s * (0.26 + i * 0.16) - 1, t + s * 0.73, 2, s * 0.17);
     }
 };
 var drawMe = function() {
@@ -4191,10 +4584,11 @@ var drawWorld = function() {
             translate(o.x + 15, o.y + 32.5);
             rotate(Math.sin(time * 0.22 + i) * 4);
             sy = Math.abs(Math.sin(time * 0.22 + i)) * 2;
-            paintEnemy(-15, -30 - sy, 30, 30 + sy, o.face);
+            paintEnemy(-15, -30 - sy, 30, 30 + sy, o.face, o.kind);
             popMatrix();
         }
     }
+    drawCheckpointRing();
     drawCannons();
     if (!editingMode) {
         drawTrail();
@@ -4202,6 +4596,16 @@ var drawWorld = function() {
     }
     if (!editingMode && deathTimer === 0 && !dead && !(online && online.follow)) {
         drawMe();
+        if (p.gun) {
+            paintGun(p.x + p.w / 2 + (p.dir > 0 ? 6 : -24), p.y + p.h * 0.6 - 5, p.dir, 18);
+        }
+    }
+    for (i = 0; i < shots.length && !editingMode; i++) {
+        noStroke();
+        fill(255, 190, 50);
+        ellipse(shots[i].x - shots[i].vx, shots[i].y, 9, 4);
+        fill(255, 245, 190);
+        ellipse(shots[i].x, shots[i].y, 10, 6);
     }
     drawBlocks(true);
     drawEffects();
@@ -4221,6 +4625,7 @@ var drawWorld = function() {
 var panel = "";             // "", "blocks", "new", "style", "settings", "help" or "sign"
 var brush = "r";
 var painting = 0;           // 1 while placing, 2 while erasing
+var erased = false;         // this stroke removed something, so the level might shrink
 var lastCell = null;
 var undoStack = [];
 var grownLeft = 0, grownTop = 0;     // squares added on the left and top so far
@@ -4370,6 +4775,9 @@ var placeBlock = function(c, r, t) {
     if (old === "@" || (old === t && t !== "?")) {
         return moved;       // the player can be moved, but never erased
     }
+    if ((t === "-" && old !== "-") || t === "@") {
+        erased = true;      // the edges might be empty now
+    }
     if (t === "P" || t === "v") {
         if (grid[r][c + 1] === "@") {
             return moved;
@@ -4467,8 +4875,9 @@ var pickBlock = function() {
 var chooseBlock = function(t) {
     var i = hotbar.indexOf(t);
     if (i < 0) {
-        hotbar[selectedSlot] = t;       // new blocks go in the selected slot
-        i = selectedSlot;
+        i = hotbar.indexOf("");         // new blocks go in a gap, or the selected slot
+        i = i < 0 ? selectedSlot : i;
+        hotbar[i] = t;
     }
     selectedSlot = i;
     brush = t;
@@ -4775,31 +5184,173 @@ var drawMiniMap = function(map, x, y, w, h) {
     }
 };
 
+// The hotbar, drawn under the editor and under the inventory. Drag a block onto a slot
+// (from the inventory or from another slot), or hover a block and press 1 to 9
+var drag = null;            // {t, from: slot or -1, x, y} while a block is held
+var hovering = null;        // the block under the mouse in the inventory
+var slotUnder = function(left, top) {
+    var i = Math.floor((mx - left - 25) / 55);
+    return my >= top + 4 && my <= top + 62 && i >= 0 && i < 9 ? i : -1;
+};
+var assignSlot = function(i, t) {
+    var was = hotbar.indexOf(t);
+    if (was >= 0) {
+        hotbar[was] = hotbar[i];        // they swap, so nothing is lost
+    }
+    hotbar[i] = t;
+    selectedSlot = i;
+    brush = t;
+};
+// Takes a block out of the bar. The brush moves to the nearest block still there
+var emptySlot = function(i) {
+    var j, near = -1;
+    hotbar[i] = "";
+    for (j = 0; j < hotbar.length; j++) {
+        if (hotbar[j] && (near < 0 || Math.abs(j - i) < Math.abs(near - i))) {
+            near = j;
+        }
+    }
+    if (selectedSlot === i && near >= 0) {
+        selectedSlot = near;
+        brush = hotbar[near];
+    }
+};
+// A click in the inventory: into the first gap, or else over the selected slot
+var addToBar = function(t) {
+    var i = hotbar.indexOf(t);
+    if (i < 0) {
+        i = hotbar.indexOf("");
+        i = i < 0 ? selectedSlot : i;
+        hotbar[i] = t;
+    }
+    selectedSlot = i;
+    brush = t;
+};
+var drawHotbar = function(left, top) {
+    var i, x, hot, s;
+    noStroke();
+    ink(UI.panel);
+    rect(left + 18, top, 564, 66);
+    for (i = 0; i < 10; i++) {
+        x = left + 25 + i * 55;
+        hot = uiOn && over(x, top + 6, 55, 53);
+        s = glideTo("hot" + i, hot ? 1.2 : 1, 0.25);
+        noStroke();
+        ink(hot ? shade(UI.slot, 0.12) : UI.slot);
+        rect(x + 3, top + 8, 49, 50);
+        if (i < 9) {
+            if (hotbar[i]) {
+                icon(hotbar[i], x + 27 - 15 * s, top + 32 - 15 * s, 30 * s);
+                // a little X shows that a click takes it out
+                if (hot && panel === "blocks") {
+                    fill(232, 70, 80);
+                    ellipse(x + 46, top + 14, 15, 15);
+                    stroke(255);
+                    strokeWeight(2);
+                    line(x + 43, top + 11, x + 49, top + 17);
+                    line(x + 49, top + 11, x + 43, top + 17);
+                    noStroke();
+                }
+            }
+        } else {
+            fill(255);
+            for (var j = 0; j < 3; j++) {
+                ellipse(x + 13 + j * 14.5, top + 32 - (hot ? Math.sin(time * 0.2 - j) * 4 : 0), 10, 10);
+            }
+        }
+        textAlign(RIGHT, BOTTOM);
+        write((i + 1) % 10, x + 49, top + 57, 11, UI.mute, true);
+        if (hot) {
+            pointer = true;
+            if (clicked) {
+                if (i < 9) {
+                    if (!hotbar[i]) {
+                        selectedSlot = i;       // the next block goes here
+                    } else if (mouseButton === RIGHT) {
+                        emptySlot(i);
+                    } else {
+                        if (panel !== "blocks") {
+                            selectedSlot = i;
+                            brush = hotbar[i];
+                        }
+                        drag = {t: hotbar[i], from: i, x: mx, y: my};
+                    }
+                } else {
+                    openPanel("blocks");
+                }
+                clicked = false;
+            }
+        }
+    }
+    // The outline slides to the block you picked
+    x = left + 25 + glideTo("picked", selectedSlot, 0.3) * 55;
+    noFill();
+    pen(UI.select, 3);
+    rect(x + 3, top + 8, 49, 50);
+    noStroke();
+};
+// Follows the held block, and drops it when the button is let go
+var drawDrag = function(left, top) {
+    var i, moved;
+    if (!drag) {
+        return;
+    }
+    moved = Math.abs(mx - drag.x) + Math.abs(my - drag.y) > 8;
+    if (mouseIsPressed) {
+        if (moved) {
+            icon(drag.t, mx - 16, my - 16, 32);
+        }
+        return;
+    }
+    i = slotUnder(left, top);
+    if (moved) {
+        if (i >= 0) {
+            assignSlot(i, drag.t);
+        } else if (drag.from >= 0) {
+            emptySlot(drag.from);       // dragged off the bar
+        }
+    } else if (drag.from < 0) {
+        addToBar(drag.t);
+    } else if (panel === "blocks") {
+        emptySlot(drag.from);
+    }
+    drag = null;
+};
 var drawBlocksPanel = function() {
-    var i, j, x, y, t, tip = brush, s;
-    card(60, 66, 480, 468, "Inventory", "E");
+    var i, j, x, y, t, tip = brush, s, held, top = VH - 66 - OY;
+    card(60, 8, 480, 520, "Inventory", "E");
+    hovering = null;
     for (i = 0; i < inventoryRows.length; i++) {
-        y = 118 + i * 56;
+        y = 58 + i * 43;
         textAlign(LEFT, CENTER);
-        write(inventoryRows[i][0], 78, y + 25, 15, UI.cream, true);
+        write(inventoryRows[i][0], 76, y + 20, 14, UI.cream, true);
         for (j = 0; j < inventoryRows[i][1].length; j++) {
             t = inventoryRows[i][1][j];
-            x = 150 + j * 54;
-            var hot = slot(x, y, 48, 48, t === brush);
-            s = 30 * glideTo("inv" + t, hot ? 1.3 : 1, 0.25);
-            icon(t, x + 24 - s / 2, y + 24 - s / 2, s);
+            x = 150 + j * 46;
+            var hot = slot(x, y, 40, 40, t === brush);
+            s = 26 * glideTo("inv" + t, hot ? 1.3 : 1, 0.25);
+            icon(t, x + 20 - s / 2, y + 20 - s / 2, s);
+            held = hotbar.indexOf(t);
+            if (held >= 0) {
+                textAlign(RIGHT, BOTTOM);
+                write(held + 1, x + 39, y + 40, 10, UI.yellow, true);
+            }
             if (hot) {
                 tip = t;
+                hovering = t;
                 if (clicked) {
-                    chooseBlock(t);
-                    closePanel();
+                    drag = {t: t, from: -1, x: mx, y: my};
+                    clicked = false;
                 }
             }
         }
     }
     textAlign(LEFT, CENTER);
-    write(BLOCKS[tip].name, 78, 474, 20, UI.cream, true);
-    write(BLOCKS[tip].tip, 78, 501, 15, UI.mute, true);
+    write(BLOCKS[tip].name, 76, 458, 19, UI.cream, true);
+    write(BLOCKS[tip].tip, 76, 482, 13, UI.mute, true);
+    write("Click to add, click the bar to remove. Drag or 1-9 too", 76, 508, 12, UI.yellow, true);
+    drawHotbar(0, top);
+    drawDrag(0, top);
 };
 var drawNewPanel = function() {
     var i, x, y, copy;
@@ -5048,11 +5599,11 @@ var drawSettingsPanel = function() {
 };
 
 var EDIT_HELP = [
-    ["Left click", "Place"], ["Right click", "Erase"], ["1 - 9", "Pick from the hotbar"], ["E", "Inventory"],
+    ["Left click", "Place"], ["Right click", "Erase"], ["1 - 9", "Pick from the hotbar"], ["Drag", "Move blocks in and out of the bar"], ["E", "Inventory"],
     ["Arrows/WASD", "Move the camera"], ["[  and  ]", "Zoom out and in"], ["R", "Camera to the player"], ["C", "Pick the block under the mouse"],
     ["Shift+Drag", "Fill a box"], ["Z  Shift+Z", "Undo and redo"], ["F", "Play from the mouse"],
     ["Enter", "Play the level"], ["-  and  +", "Switch level"], ["N", "New level"], ["B", "Style"], ["O", "Settings"],
-    ["P", "Print your game"], ["T", "Thumbnail"], ["L", "Simple backgrounds"], ["Y", "Debug info"]
+    ["P", "Print your game"], ["L", "Simple backgrounds"], ["Y", "Debug info"]
 ];
 var PLAY_HELP = [
     ["A/Left", "Move left"], ["D/Right", "Move right"], ["W/Up", "Jump, swim, climb"],
@@ -5083,6 +5634,9 @@ var drawSignPanel = function() {
     textAlign(CENTER, CENTER);
     i = Math.max(16, Math.min(26, 26 - (text0.length - 120) / 12));
     writeWrapped(text0 + (time % 50 < 25 ? "|" : " "), 300, 190, 450, i, UI.ink, true);
+    if (typingSign && online && online.signCheck && online.signCheck(typingSign).flagged) {
+        nsfwTag(225, 448);
+    }
     if (button(225, 480, 150, 44, "Done", true)) {
         closePanel();
     }
@@ -5172,43 +5726,10 @@ var drawEditorBars = function() {
         return;
     }
 
-    noStroke();
-    ink(UI.panel);
-    rect(OX + 18, VH - 66, 564, 66);
-    for (i = 0; i < 10; i++) {
-        x = OX + 25 + i * 55;
-        hot = uiOn && over(x, VH - 60, 55, 53);
-        s = glideTo("hot" + i, hot ? 1.2 : 1, 0.25);
-        noStroke();
-        ink(hot ? shade(UI.slot, 0.12) : UI.slot);
-        rect(x + 3, VH - 58, 49, 50);
-        if (i < 9) {
-            icon(hotbar[i], x + 27 - 15 * s, VH - 34 - 15 * s, 30 * s);
-        } else {
-            fill(255);
-            for (var j = 0; j < 3; j++) {
-                ellipse(x + 13 + j * 14.5, VH - 34 - (hot ? Math.sin(time * 0.2 - j) * 4 : 0), 10, 10);
-            }
-        }
-        textAlign(RIGHT, BOTTOM);
-        write((i + 1) % 10, x + 49, VH - 9, 11, UI.mute, true);
-        if (hot) {
-            pointer = true;
-            if (clicked) {
-                if (i < 9) {
-                    chooseBlock(hotbar[i]);
-                } else {
-                    openPanel("blocks");
-                }
-            }
-        }
+    drawHotbar(OX, VH - 66);
+    if (!panel) {
+        drawDrag(OX, VH - 66);
     }
-    // The outline slides to the block you picked
-    x = OX + 25 + glideTo("picked", selectedSlot, 0.3) * 55;
-    noFill();
-    pen(UI.select, 3);
-    rect(x + 3, VH - 58, 49, 50);
-    noStroke();
     textFont(FONT_BOLD);
     textSize(15);
     s = textWidth(BLOCKS[brush].name);
@@ -5225,7 +5746,9 @@ var drawBlueprint = function() {
     // the area that is part of the level
     noStroke();
     ink(shade(UI.blueprint, 0.07));
-    rect(MIDX - cam.x * cam.zoom, MIDY - cam.y * cam.zoom, cols * z, rows * z);
+    var box = contentBounds();
+    rect(MIDX + (box.c0 * T - cam.x) * cam.zoom, MIDY + (box.r0 * T - cam.y) * cam.zoom,
+        (box.c1 - box.c0 + 1) * z, (box.r1 - box.r0 + 1) * z);
     if (a < 2) {
         return;
     }
@@ -5305,6 +5828,10 @@ var runEditor = function() {
             fillBox(boxFrom, cellAt(mx, my), boxFrom.t);
         }
         boxFrom = null;
+        if (erased) {
+            trimLevel();
+            erased = false;
+        }
     }
     uiOn = free;
     drawEditorBars();
@@ -5350,7 +5877,14 @@ var meter = function(id, y, amount, col) {
     rect(44, y + 11, 120 * k, 10);
     icon(id, 10, y + 1, 30);
 };
-var signShown = "", signAge = 0;
+var signShown = "", signAge = 0, signTagged = false;
+var nsfwTag = function(x, y) {
+    noStroke();
+    fill(232, 50, 60);
+    rect(x, y, 150, 22);
+    textAlign(LEFT, CENTER);
+    write("NSFW: HIDDEN", x + 10, y + 11, 14, [255, 255, 255], true);
+};
 // Minutes, seconds and tenths
 var timeText = function() {
     var tenths = fl(playTime / 6), sec = fl(tenths / 10) % 60;
@@ -5390,6 +5924,16 @@ var drawHud = function() {
     }
     if (shieldCount > 0) {
         meter("h", y - 8, shieldCount / 500, [50, 130, 255]);
+        y += 38;
+    }
+    if (p.gun) {
+        counter("A", y, p.endless ? "Endless" : "x" + p.ammo);
+        textAlign(LEFT, CENTER);
+        keyCap("F", p.endless ? 138 : 92, y);
+        y += 36;
+    }
+    if (p.breath < MAX_AIR) {
+        meter("w", y - 8, p.breath / MAX_AIR, p.breath < 180 && fl(time / 10) % 2 ? [255, 90, 90] : [120, 210, 255]);
     }
     if (settings.timer) {
         textAlign(CENTER, CENTER);
@@ -5416,8 +5960,10 @@ var drawHud = function() {
     }
     k = glideTo("sign", s && s.sText ? 1 : 0, 0.2);
     if (s && s.sText) {
-        signAge = signShown === s.sText ? signAge + dt : 0;
-        signShown = s.sText;
+        var read = online && online.signCheck ? online.signCheck(s) : {text: s.sText};
+        signAge = signShown === read.text ? signAge + dt : 0;
+        signShown = read.text;
+        signTagged = read.flagged === true;
     }
     if (k > 0.02) {
         textFont(FONT_BOLD);
@@ -5428,6 +5974,9 @@ var drawHud = function() {
         noStroke();
         ink(UI.panel, 235);
         rect(MIDX - 270, VH - 130 - lines.length * 16, 540, lines.length * 32 + 24);
+        if (signTagged) {
+            nsfwTag(MIDX - 270, VH - 152 - lines.length * 16);
+        }
         textAlign(CENTER, CENTER);
         writeWrapped(signShown, MIDX, VH - 101 - lines.length * 16, 500, 24, UI.cream, true, signAge * 1.5);
         popMatrix();
@@ -6548,10 +7097,6 @@ keyPressed = function() {
     if (!first) {
         return;         // the key is being held down
     }
-    if (k === 84 && !gameComplete && screenName !== "load" && !online) {       // T
-        thumbnailMode = !thumbnailMode;
-        return;
-    }
     if (panel && k === 27) {                    // Escape
         closePanel();
         return;
@@ -6601,7 +7146,12 @@ keyPressed = function() {
         return;
     }
     // With a menu open, only the keys for menus do anything
-    if (panel && k !== 191 && k !== 47 && !(editingMode && (k === 69 || k === 78 || k === 66 || k === 48))) {
+    if (panel && k !== 191 && k !== 47 && !(editingMode && (k === 69 || k === 78 || k === 66 || k === 48)) &&
+            !(panel === "blocks" && k >= 49 && k <= 57)) {
+        return;
+    }
+    if (panel === "blocks" && k >= 49 && k <= 57 && hovering) {
+        assignSlot(k - 49, hovering);
         return;
     }
     if (k === 191 || k === 47) {                // ?
@@ -6652,7 +7202,11 @@ keyPressed = function() {
     } else if ((k === 189 || k === 173 || k === 109) && level > 0 && !panel) {      // -
         openLevel(level - 1);
     } else if (k >= 49 && k <= 57) {            // 1 to 9
-        chooseBlock(hotbar[k - 49]);
+        if (hotbar[k - 49]) {
+            chooseBlock(hotbar[k - 49]);
+        } else {
+            selectedSlot = k - 49;
+        }
     } else if (k === 48) {                      // 0
         openPanel("blocks");
     }
@@ -6750,9 +7304,20 @@ dkSketch.pe = {
     release: function() {
         keys = [];
     },
+    // the blocks on the hotbar ("" is an empty slot), and putting a saved one back
+    hotbar: function(list) {
+        if (list) {
+            for (var i = 0; i < hotbar.length; i++) {
+                hotbar[i] = list[i] === "" || BLOCKS[list[i]] ? list[i] : hotbar[i];
+            }
+            selectedSlot = 0;
+            brush = hotbar[0] || "r";
+        }
+        return hotbar.slice();
+    },
     state: function() {
         return {screen: screenName, editing: editingMode, level: level, levels: MAP.length, won: won,
-            panel: panel, dead: dead, holding: leaving !== null && leaving.t <= 0};
+            panel: panel, dead: dead, gun: p.gun === true, holding: leaving !== null && leaving.t <= 0};
     },
     kill: function() {
         die();
