@@ -37,9 +37,9 @@ the `MX` records were copied over (Cloudflare copies them by itself).
 
 ## Step 2: put the files on GitHub
 
-Upload everything from this delivery to your repo
-(`ActuallyDigitsofpi314159/DigitsAndKineto`), keeping the `_server` folder as
-a folder. None of these files contain passwords or keys (see **Safety** below).
+The server lives in the website's repo, `ActuallyDigitsofpi314159/DigitsAndKineto`,
+in the `_server` folder (GitHub Pages doesn't publish folders that start with `_`).
+None of these files contain passwords or keys (see **Safety** below).
 
 ## Step 3: one command on the Pi
 
