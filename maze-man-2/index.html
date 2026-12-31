@@ -1706,7 +1706,7 @@ function wakeFx(fx, wt) {
   return -0.24 * (1 - sstep(0.6, 2.8, wt));   // head starts looking down, then gets up
 }
 // The game moves in fixed steps, 60 a second, with positions on a 1/1024-tile grid, so the
-// leaderboard server can replay a level exactly (Dash-Parkour/dash-server/scores-maze.js has
+// leaderboard server can replay a level exactly (_server/scores-maze.js has
 // the same rules). The picture is drawn between the last two steps, so it stays smooth.
 var TICK = 1 / 60, QP = 1024;
 var sim = { acc: 0 };

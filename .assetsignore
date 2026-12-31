@@ -4,6 +4,9 @@
 .assetsignore
 wrangler.jsonc
 _news-server
+_server
+_dash
+_docs
 _sound-test
 ost-export
 # (over the 25 MiB a file may be on Cloudflare: the deploy fails with it. The FPH 3D game plays on the main site only.)

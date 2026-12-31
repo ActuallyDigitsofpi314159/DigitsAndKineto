@@ -10,7 +10,7 @@
    first page, the total time, opens first); a page has columns, each one board on
    the server (its id) with its own ranks. A name shows a DEV or HELPER tag, and
    the full name and tags on hover when it's cut off. Adding a game's boards:
-   add it to SETS below, with the server's board ids (dash-server/scores-server.js).
+   add it to SETS below, with the server's board ids (_server/scores-server.js).
    ========================================================================== */
 (function () {
     'use strict';

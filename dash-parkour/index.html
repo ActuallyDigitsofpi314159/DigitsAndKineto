@@ -8,7 +8,7 @@
   Layout of this file:
     1. var savecodeversion1point1 (top)  the save code that loads automatically
        var dashServerMode                  server mode (party lists): "auto" = on when
-                                           played on digitsandkineto.com, see dash-server/README.md
+                                           played on digitsandkineto.com, see _server/README.md
     2. <script id="dash-sounds">         DASH_SOUNDS / DASH_MUSIC: paste DK Converter audio here
     3. <script class="dash-src" ...>     the four programs, in the order they run:
          dash-src-promise   Promise support for old browsers
@@ -37,7 +37,7 @@ var savecodeversion1point1 = window.savecodeversion1point1 || window.savecode1do
 
 // ===== SERVER MODE (party lists) =====
 // Public/private parties with no codes to send, through your own party server
-// (the Raspberry Pi: see dash-server/README.md).
+// (the Raspberry Pi: see _server/README.md).
 //   on: "auto" = on when the game is played on the server's own website
 //               (digitsandkineto.com for party.digitsandkineto.com)
 //   on: true   = always on        on: false = always off
@@ -46927,7 +46927,7 @@ function program() {
   var dkPlay = window.DKScores && window.DKScores.playtime ? window.DKScores.playtime("dash", dkPlaying) : null;
 
   // [v1.11] D&K leaderboards: speedrun times. The scores server times every level itself
-  // (dash-server/scores-dash.js): the game tells it when a level starts, whenever the run
+  // (_server/scores-dash.js): the game tells it when a level starts, whenever the run
   // clock stops and starts again (so the two clocks agree), where Dash is about once a
   // second, the checkpoints and launchers, X-4's parts, and the finish. Relay mode, a
   // level you watched part of and admin tools don't count (recordLevelTime keeps those
@@ -58463,7 +58463,7 @@ function program() {
   };
   // ch / dv: a crown (Parkour Champion) and a DEV tag (admin) by the name
   // [v1.9] Names nobody may use for a player or a party (the party server checks the
-  // same list: BLOCKED_NAMES in dash-server/server.js). Look-alike letters, spaces,
+  // same list: BLOCKED_NAMES in _server/server.js). Look-alike letters, spaces,
   // dots and repeated letters are seen through.
   var BLOCKED_NAMES = ["epstein", "hitler", "nazi", "swastika", "holocaust", "binladen", "alqaeda", "columbine", "schoolshoot", "massshoot", "pedophil", "paedophil", "kkk", "kukluxklan", "whitepower", "siegheil", "heilhitler", "himmler", "goebbels", "rapist", "molest"];
   var BLOCKED_EXACT = ["isis", "pedo", "pedos"];
@@ -67800,7 +67800,7 @@ function program() {
   //   var dashServerMode = { on: true, url: "https://your-server" };
   // The server only passes the connection codes along and keeps the party list;
   // the game itself still runs peer to peer (WebRTC), so the server has almost
-  // nothing to do. See dash-server/README.md.
+  // nothing to do. See _server/README.md.
   // ===================================================================
   var SRV = {
     party: null, // host: { id, token, name, priv, max }

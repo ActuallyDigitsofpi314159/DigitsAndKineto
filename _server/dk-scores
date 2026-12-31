@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# dk-scores: look after the D&K accounts and leaderboards (the scores server on this Pi).
+#   dk-scores                    players, boards and games going on now
+#   dk-scores top [BOARD]        a board's top 100 (BOARD: wumpus, maze, gp-total, gp-1 to
+#                                gp-9, pol-total, pol-1 to pol-9, DASH: dash-1 (1-1) to
+#                                dash-16 (X-4), dash-a1 dash-a2 dash-a3 dash-ax (areas),
+#                                dash-total (full game), dash-play (playtime, all time),
+#                                dash-play7 (last 7 days); hidden players marked)
+#   dk-scores event              DASH's holiday event: how many started it, presents per
+#                                person on average, how many beat it (one per account; a
+#                                device that was never signed in counts as one)
+#   dk-scores pending            DASH runs waiting for review, with their links
+#   dk-scores approve ID         put a waiting DASH run on its board, or approve a password
+#                                reset (that device can then choose a new password)
+#   dk-scores deny ID            turn it down (a run: that player sees "Denied" for a day)
+#   dk-scores resets             password reset requests (and whether the device asking
+#                                ever signed in to that account), with their links
+#   dk-scores players [TEXT]     accounts (whose names contain TEXT)
+#   dk-scores rename NAME NEW    give a player another name (their scores stay)
+#   dk-scores hide NAME          hide-ban: their scores only show to themselves
+#   dk-scores unhide NAME        show them again
+#   dk-scores remove BOARD NAME  take a player's score off a board (dash-play: all of
+#                                their DASH playtime)
+#   dk-scores restore BOARD NAME SECONDS   put a time back on a board (a run denied or
+#                                removed by mistake), if it's their best there:
+#                                dk-scores restore dash-14 FILIPE 41.35 (dash-14 is X-2)
+#   dk-scores erase NAME         erase all of a player's DASH runs: every DASH time on the
+#                                boards, runs waiting for review, "Denied" notes (asks
+#                                for the name again; playtime, progress and the account stay)
+#   dk-scores ban NAME           delete their account and everything kept for it (asks
+#                                for the name again); nobody can use the username again.
+#                                Their Wi-Fi and device aren't blocked. (/ban in DASH too)
+#   dk-scores unban NAME         the username can be used again
+#   dk-scores banned             the usernames nobody can use
+#   dk-scores deleted            accounts their players deleted (the Account page): each is
+#                                kept 30 days, then gone for good
+#   dk-scores undelete NAME      put a deleted account back (within its 30 days), with its
+#                                scores and progress; the player signs in again
+#   dk-scores undeny [NAME]      take the "Denied" notes off now (everyone's, or NAME's);
+#                                they also go by themselves after a day
+#   dk-scores helper NAME        appoint a helper (reviews runs on digitsandkineto.com/admin,
+#                                kicks players; "ADMIN" by their name in DASH)
+#   dk-scores helper NAME off    take it away
+#   dk-scores helpers            the helpers
+#   dk-scores wipe               every board starts from nothing (asks you to type WIPE;
+#                                accounts and saved progress stay)
+#   dk-scores log                what the server is doing (Ctrl+C to leave)
+#   (All of this is on digitsandkineto.com/admin too, signed in as Digitsofpi or Kineto.)
+set -u
+PORT="${DK_SCORES_ADMIN_PORT:-8793}"
+TOKEN_FILE="${DK_SCORES_DIR:-/var/lib/dk-scores}/admin.token"
+B=$'\e[1m'; D=$'\e[2m'; R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; N=$'\e[0m'
+S() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@" 2>/dev/null || sudo "$@"; fi; }
+TOKEN="$(cat "$TOKEN_FILE" 2>/dev/null || S cat "$TOKEN_FILE" 2>/dev/null)"
+[ -n "$TOKEN" ] || { echo "${R}The scores server isn't set up on this Pi${N} (no $TOKEN_FILE)."; exit 1; }
+get() { curl -fsS -m 10 -H "X-Admin-Token: $TOKEN" "http://127.0.0.1:$PORT$1"; }
+post() { # post PATH JSON: prints the error, if any
+  local out; out="$(curl -sS -m 10 -H "X-Admin-Token: $TOKEN" -d "$2" "http://127.0.0.1:$PORT$1")" || { echo "${R}The scores server didn't answer.${N} Try: sudo systemctl restart dk-scores"; exit 1; }
+  if printf '%s' "$out" | jq -e '.ok' >/dev/null 2>&1; then return 0; fi
+  echo "${R}$(printf '%s' "$out" | jq -r '.error // "It didn'"'"'t work."')${N}"; exit 1
+}
+js() { jq -n --arg a "${1:-}" --arg b "${2:-}" --arg c "${3:-}" "$4"; }
+when='def when: (./1000 | strflocaltime("%b %-d %Y")); def secs: (. / 10 | round) as $c | "\($c / 100 | floor).\($c % 100 | tostring | if length < 2 then "0" + . else . end)s"; def hm: (. / 60000 | floor) as $m | "\($m / 60 | floor)h \($m % 60 | tostring | if length < 2 then "0" + . else . end)m";'
+
+case "${1:-}" in
+  "")
+    j="$(get /status)" || { echo "${R}The scores server isn't answering.${N} Try: sudo systemctl restart dk-scores"; exit 1; }
+    echo "${B}D&K scores${N}"
+    printf '%s' "$j" | jq -r '"  Players: \(.players)  (\(.hidden) hidden)\n  Games going on: Wumpus Hunt \(.runs), Maze Man 2 \(.mazeRuns // 0), Generic Platformer and Path of Light \(.timedRuns // 0)\n  DASH runs waiting for review: \(.pending // 0)  (dk-scores pending)\n  DASH playtime kept for devices with no name yet: \(.playDevices // 0)\n  Boards: " + ([.boards | to_entries[] | "\(.key) (\(.value))"] | join(", "))' ;;
+  event|holiday)
+    # [2026-12-21] DASH's holiday event: an account counts once; a device counts once only if it was never signed in
+    get /holiday | jq -r '"  DASH holiday event (Dashing All the Way)\n  People who started it: \(.people)  (\(.accounts) accounts, \(.devices) devices never signed in)\n  Presents per person: \(.avg) of 20 on average\n  Beat it (all 20, Santa Dash): \(.won)\n  How many found each number:\n" + ([.found | to_entries[] | select(.value > 0) | "    \(.key) presents: \(.value)"] | join("\n"))' ;;
+  top)
+    get "/board?b=${2:-wumpus}" | jq -r "$when"' .time as $t | .dur as $u | .rows | to_entries[] | "  \(.key + 1 | tostring | (" " * (3 - length)) + .).  \(.value.name)\(if .value.hide then " (hidden)" else "" end)  \(if $t then (.value.s | secs) elif $u then (.value.s | hm) else .value.s end)  \(.value.at | when)"' ;;
+  pending)
+    get /pending | jq -r "$when"' if (.runs | length) == 0 then "  No DASH runs waiting for review." else .runs[] | "  \(.what)  \(.name)  \(.ms | secs)  \(.at | when)\(if .rec then "" else "  (no recording yet)" end)\n    \(.link)\n    id: \(.id)" end' ;;
+  approve|deny) [ $# -ge 2 ] || { echo "Use: dk-scores $1 ID   (the ids are in: dk-scores pending, dk-scores resets)"; exit 1; }
+    # (a password reset's id, or a DASH run's)
+    if get /resets | jq -e --arg id "$2" '.resets | any(.id == $id)' >/dev/null 2>&1; then
+      post /reset "$(js "$2" "$1" "" '{id: $a, ok: ($b == "approve")}')" && { [ "$1" = approve ] && echo "${G}Approved:${N} that device can choose a new password now (for 7 days)." || echo "${G}Denied.${N}"; }
+    else
+      post /review "$(js "$2" "$1" "" '{id: $a, ok: ($b == "approve")}')" && { [ "$1" = approve ] && echo "${G}Approved:${N} it's on the board." || echo "${G}Denied.${N}"; }
+    fi ;;
+  resets)
+    get /resets | jq -r "$when"' if (.resets | length) == 0 then "  No password reset requests." else .resets[] | "  \(.line)
+    asked \(.at | when), \(if .state == "open" then "waiting" else "\(.state) by \(.by)" end)
+    \(.link)
+    id: \(.id)" end' ;;
+  players)
+    get "/players?q=$(printf '%s' "${2:-}" | jq -sRr @uri)" | jq -r "$when"' .players[] | "  \(.name)  since \(.at | when)\(if .pass then "" else ", NO PASSWORD" end), \(.devices) device(s)\(if .hide then "  HIDDEN" else "" end)"' ;;
+  rename) [ $# -ge 3 ] || { echo "Use: dk-scores rename NAME NEW"; exit 1; }; post /rename "$(js "$2" "$3" "" '{name: $a, to: $b}')" && echo "${G}Renamed $2 to $3.${N}" ;;
+  hide) [ $# -ge 2 ] || { echo "Use: dk-scores hide NAME"; exit 1; }; post /hide "$(js "$2" "" "" '{name: $a, on: true}')" && echo "${G}$2 is hidden${N} (their scores only show to themselves)." ;;
+  unhide) [ $# -ge 2 ] || { echo "Use: dk-scores unhide NAME"; exit 1; }; post /hide "$(js "$2" "" "" '{name: $a, on: false}')" && echo "${G}$2 shows again.${N}" ;;
+  erase) [ $# -ge 2 ] || { echo "Use: dk-scores erase NAME"; exit 1; }
+    printf '%s' "Erase ALL of $2's DASH Parkour runs (times on every DASH board, runs waiting for review, Denied notes)? Type the name again: "
+    read -r again
+    [ "$(printf '%s' "$again" | tr 'A-Z' 'a-z')" = "$(printf '%s' "$2" | tr 'A-Z' 'a-z')" ] || { echo "Not erased (the names don't match)."; exit 1; }
+    post /erase "$(js "$2" "" "" '{name: $a}')" && echo "${G}Erased $2's DASH runs.${N}" ;;
+  ban) [ $# -ge 2 ] || { echo "Use: dk-scores ban NAME"; exit 1; }
+    printf '%s' "Delete $2's account and everything kept for it, and block the username? Type the name again: "
+    read -r again
+    [ "$(printf '%s' "$again" | tr 'A-Z' 'a-z')" = "$(printf '%s' "$2" | tr 'A-Z' 'a-z')" ] || { echo "Not banned (the names don't match)."; exit 1; }
+    post /ban "$(js "$2" "" "" '{name: $a}')" && echo "${G}Banned $2:${N} the account is gone, and nobody can use that username again." ;;
+  unban) [ $# -ge 2 ] || { echo "Use: dk-scores unban NAME"; exit 1; }
+    out="$(curl -sS -m 10 -H "X-Admin-Token: $TOKEN" -d "$(js "$2" "" "" '{name: $a}')" "http://127.0.0.1:$PORT/unban")" || exit 1
+    printf '%s' "$out" | jq -e '.was' >/dev/null && echo "${G}$2 can be used as a username again.${N}" || echo "$2 isn't a banned username." ;;
+  undeny)
+    out="$(curl -sS -m 10 -H "X-Admin-Token: $TOKEN" -d "$(js "${2:-}" "" "" 'if $a == "" then {} else {name: $a} end')" "http://127.0.0.1:$PORT/undeny")" || exit 1
+    printf '%s' "$out" | jq -e '.ok' >/dev/null && echo "${G}Took off $(printf '%s' "$out" | jq -r '.n') Denied note(s)${2:+ of $2}.${N}" || echo "${R}$(printf '%s' "$out" | jq -r '.error // "It didn'"'"'t work."')${N}" ;;
+  helper) [ $# -ge 2 ] || { echo "Use: dk-scores helper NAME [off]"; exit 1; }
+    on=true; [ "${3:-}" = off ] && on=false
+    post /helper "$(jq -n --arg a "$2" --argjson on "$on" '{name: $a, on: $on}')" && { [ "$on" = true ] && echo "${G}$2 is a helper now.${N}" || echo "${G}$2 isn't a helper any more.${N}"; } ;;
+  helpers)
+    get /helpers | jq -r "$when"' if (.helpers | length) == 0 then "  No helpers." else .helpers[] | "  \(.name)  since \(.since | when)" end' ;;
+  banned)
+    get /banned | jq -r "$when"' if (.banned | length) == 0 then "  No banned usernames." else .banned[] | "  \(.name)  banned \(.at | when) by \(.by)" end' ;;
+  deleted)
+    get /deleted | jq -r "$when"' if (.deleted | length) == 0 then "  No deleted accounts waiting (each is kept 30 days)." else .deleted[] | "  \(.name)  deleted \(.at | when), gone for good \(.until | when)" end' ;;
+  undelete) [ $# -ge 2 ] || { echo "Use: dk-scores undelete NAME   (the names: dk-scores deleted)"; exit 1; }
+    post /undelete "$(js "$2" "" "" '{name: $a}')" && echo "${G}$2's account is back${N}, with its scores and progress. They sign in again with their password." ;;
+  wipe)
+    printf '%s' "Every board starts from nothing: all scores, runs waiting for review, Denied notes and playtime go (accounts and saved progress stay). Type WIPE: "
+    read -r again
+    [ "$again" = WIPE ] || { echo "Not wiped."; exit 1; }
+    out="$(curl -sS -m 10 -H "X-Admin-Token: $TOKEN" -d '{"sure":"WIPE"}' "http://127.0.0.1:$PORT/wipe")" || exit 1
+    printf '%s' "$out" | jq -e '.ok' >/dev/null && echo "${G}Wiped:${N} $(printf '%s' "$out" | jq -r .n) scores gone. Everything from now on goes on the boards." || echo "${R}$(printf '%s' "$out" | jq -r '.error')${N}" ;;
+  restore) [ $# -ge 4 ] || { echo "Use: dk-scores restore BOARD NAME SECONDS"; exit 1; }; post /restore "$(jq -n --arg a "$2" --arg b "$3" --arg c "$4" '{board: $a, name: $b, ms: (($c | tonumber) * 1000 | round)}')" && echo "${G}Put $4s back on $2 for $3.${N}" ;;
+  remove) [ $# -ge 3 ] || { echo "Use: dk-scores remove BOARD NAME"; exit 1; }; post /remove "$(js "$2" "$3" "" '{board: $a, name: $b}')" && echo "${G}Removed $3's score from $2.${N}" ;;
+  log) journalctl -u dk-scores -f -n 40 --no-pager ;;
+  *) sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

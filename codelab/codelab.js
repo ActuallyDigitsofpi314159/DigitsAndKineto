@@ -1,6 +1,6 @@
 // [2026-12-16] DK CODE LAB (/codelab): write programs in the browser (ProcessingJS, p5.js,
 // or HTML with CSS and JS), share them, vote, spin off and comment. The scores server keeps
-// them (/api/lab/..., scores-lab.js in Dash-Parkour), and decides everything: who owns what,
+// them (/api/lab/..., scores-lab.js in _server/), and decides everything: who owns what,
 // one vote each, the limits, the filter. This page only shows what it says.
 //
 // The programs themselves never run on this page: runner.html runs them, in an
@@ -2013,7 +2013,7 @@
     // it together. The server keeps the text everyone shares (scores-lab.js, "live editing"):
     // each change goes there as steps (insert or delete, by character), and comes back to the
     // others. Changes made at the same time are merged the same way here and there
-    // (xf: the same code as dash-server/scores-ot.js: change both together) ----
+    // (xf: the same code as _server/scores-ot.js: change both together) ----
     var OTX = (function () {
         function after(a, b, aWins) {
             if (a.f !== b.f) return [a];

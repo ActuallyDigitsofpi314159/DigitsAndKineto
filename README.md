@@ -13,7 +13,7 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
 | `/dash-parkour/` | DASH Parkour 1.1, the playable game | `dash-parkour/index.html` |
 | `/dashparkour/` | Old address; forwards to `/dash-parkour/` | (leave as-is) |
 | `/leaderboard/` | Leaderboard: every game's boards in tabs (the scores come from party.digitsandkineto.com/scores). The search finds games, boards, pages and players (from the scores server's `/api/find`) and opens the result with it lit up; arrow keys and Enter work too | `leaderboard/`, `assets/leaderboards.js` |
-| `/admin/` | Admin page for Digitsofpi, Kineto and helpers (signed in with their D&K accounts): Runs and Stats (with the parties open and Kick), and for Digits and Kineto also Players (each player's details in a dropdown, with their board scores and Remove, and a world map), Resets, Reports and Pi (with wiping every board). Opens a run, reset or report straight from a phone notice with `?run=ID`, `?reset=ID` or `?report=ID`. See `dash-server/README.md` in the Dash-Parkour repo | `admin/` |
+| `/admin/` | Admin page for Digitsofpi, Kineto and helpers (signed in with their D&K accounts): Runs and Stats (with the parties open and Kick), and for Digits and Kineto also Players (each player's details in a dropdown, with their board scores and Remove, and a world map), Resets, Reports and Pi (with wiping every board). Opens a run, reset or report straight from a phone notice with `?run=ID`, `?reset=ID` or `?report=ID`. See `_server/README.md` | `admin/` |
 | `/account/` | Account: log in, create a D&K account, change the password or username, sign out. `?reset=ID` (the link in a password reset phone notice) lets Digits or Kineto approve or deny it with a DASH admin key | `account/`, `assets/dk-scores.js` |
 | `/about/` | About Us: logo, intro, and our story as a timeline | `about/index.html` |
 | `/updates/` | Blog posts / dev updates | `updates/posts.js` |
@@ -34,6 +34,9 @@ The site is plain HTML, CSS and JavaScript with no build step: every page is a s
   - `no-zoom.js`: stops phones from zooming the page during a game; every playable game includes it
   - `game-audio.js`: music and sound effects for Wumpus Hunt, Maze Man 2, Path of Light and Generic Platformer (not DASH Parkour, which has its own in `dash-parkour/audio/`: see `dash-parkour/audio/README.md`, and the full list in `games/dash-parkour/AUDIO.md`). Everything is synthesized live from original note patterns in the file, so there are no sound files. Music and effects can each be turned off: in the pause menu (Maze Man 2, Generic Platformer) or on the title screen and with the M key (Wumpus Hunt, Path of Light). The choice is saved per game in the browser (localStorage key `dk-audio:<game>`).
   - `img/`: images used by pages
+- `_server/`: the server that runs on the Raspberry Pi (accounts, scores, Code Lab, parties). Setup: [_server/README.md](_server/README.md). The Pi installs changes pushed here by itself, about every 15 minutes
+- `_dash/`: DASH Parkour tools: `compress.py` (makes the small Khan Academy file, `dash-parkour.ka.html`, from `dash-parkour/index.html`) and the save editor
+- `_docs/`: notes for working on the project
 - `games/`: one folder per game, plus `games.js` (the homepage game list)
 - `updates/`: `posts.js` (all posts) and `images/` (post pictures)
 - `website-art/`: original art and design outlines (banner, logo, PDF outlines). Pages don't load these files.
@@ -167,7 +170,6 @@ Video and audio conversion use the browser-loaded FFmpeg.wasm core from jsDelivr
 
 ### Benchmarks and checks
 - `/dkconverterstats/` shows benchmark results; `/dkconverterstats/media-smoke.html` runs local media checks in the browser.
-- The `.cjs` scripts in dkconverterstats/ are Node.js tools. Run them from the repository root, e.g. `node dkconverterstats/benchmark.cjs`. The benchmark downloads a competitor's source from GitHub on its first run.
 
 ## Email updates
 

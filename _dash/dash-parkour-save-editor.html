@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DASH Parkour Save Editor</title>
+<style>
+:root {
+  --bg: #090a10; --card: #11131c; --line: #272a38; --line2: #393d4d;
+  --text: #f5f4f0; --dim: #9294a5; --accent: #b8f279; --red: #ff3b3b; --bad: #ff9b9b; --gold: #ffd75e;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 28px 16px 60px; }
+header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.dash { width: 46px; height: 46px; background: #f00; border-radius: 11px; position: relative; transform: rotate(-12deg); flex: none; }
+.dash:before, .dash:after { content: ""; position: absolute; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: inset -3px 0 0 4px #000; }
+.dash:before { left: 9px; } .dash:after { right: 9px; }
+h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
+.kicker { margin: 0; color: var(--accent); font: 11px monospace; letter-spacing: .18em; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
+h2 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+h2 .count { color: var(--dim); font-weight: 400; font-size: 13px; }
+h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--dim); letter-spacing: .03em; }
+textarea, input[type=text], input[type=number], select {
+  background: var(--bg); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; font: 13px monospace; padding: 8px 10px;
+}
+textarea { width: 100%; min-height: 74px; resize: vertical; }
+input[type=number] { width: 110px; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+button { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; background: var(--accent); color: #11131c; }
+button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line2); font-weight: 600; }
+button:hover { filter: brightness(1.1); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+#status { margin: 10px 0 0; min-height: 1.4em; color: var(--dim); }
+#status.ok { color: var(--accent); } #status.err { color: var(--bad); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { color: var(--dim); font-size: 12px; }
+.check { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; background: #0d0f16; }
+.check:hover { border-color: var(--line2); }
+.check input { margin: 3px 0 0; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.check .t { font-weight: 600; }
+.check .s { display: block; color: var(--dim); font-size: 12px; }
+.tag { display: inline-block; font-size: 10px; letter-spacing: .06em; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--line2); color: var(--dim); margin-left: 4px; vertical-align: 1px; }
+.r-Uncommon { color: #7fd1ff; border-color: #2b5a74; } .r-Rare { color: #c49bff; border-color: #4f3b74; }
+.r-Legendary { color: var(--gold); border-color: #6b5a22; } .r-Mythical { color: #ff7bd5; border-color: #74305f; }
+.r-Impossible { color: var(--red); border-color: #742b2b; } .r-Secret { color: var(--accent); border-color: #4b6b2b; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--dim); font-weight: 600; font-size: 12px; }
+td.mono, .mono { font-family: monospace; }
+.times input[type=text] { width: 90px; }
+.out { width: 100%; font: 13px monospace; word-break: break-all; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; padding: 10px; white-space: pre-wrap; user-select: all; }
+.note { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
+details summary { cursor: pointer; color: var(--dim); }
+.skinwear { accent-color: var(--red); }
+.sticky { position: sticky; top: 0; z-index: 2; box-shadow: 0 8px 30px #000a; }
+@media (max-width: 600px) { .grid { grid-template-columns: 1fr; } section { padding: 14px; } .sticky { position: static; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="dash"></div>
+    <div>
+      <p class="kicker">DASH PARKOUR 1.14</p>
+      <h1>Save Code Editor</h1>
+    </div>
+  </header>
+
+  <section>
+    <h2>Save code</h2>
+    <textarea id="input" spellcheck="false" placeholder='Paste a save code, or a whole line like  var savecodeversion1point1 = "uu...";'></textarea>
+    <div class="row">
+      <button id="load" type="button">Load code</button>
+      <button id="fresh" class="ghost" type="button">Start from a new save</button>
+      <label class="check" style="padding:6px 10px"><input type="checkbox" id="force"><span>Load even if the checksum is wrong</span></label>
+    </div>
+    <p id="status">Reads every save code: 1.0, 1.1 ("u…" and "uu…"), 1.5 ("uuu…"), 1.10 ("uuuu…") and 1.14 ("uuuuu…").</p>
+  </section>
+
+  <section class="sticky" id="outbox">
+    <h2>New save code</h2>
+    <div class="row" style="margin-top:0">
+      <select id="format">
+        <option value="Z">1.14 code ("uuuuu…", this version)</option>
+        <option value="X">1.10 code ("uuuu…")</option>
+        <option value="W">1.5 code ("uuu…")</option>
+        <option value="V">1.1 code ("uu…")</option>
+        <option value="11">1.1 test code ("u…")</option>
+        <option value="10">1.0 code (for the original game)</option>
+      </select>
+      <button id="copyCode" type="button">Copy code</button>
+      <button id="copyLine" class="ghost" type="button">Copy as  var savecodeversion1point1 = …</button>
+    </div>
+    <div class="out" id="output" style="margin-top:10px"></div>
+    <p class="note" id="outnote"></p>
+  </section>
+
+  <section>
+    <h2>Progress</h2>
+    <div class="grid">
+      <div class="field"><label for="f-lvlUnlock">Levels unlocked (1 = only 1-1, 17 = everything)</label><input type="number" id="f-lvlUnlock" min="1" max="17" step="1"></div>
+      <div class="field"><label for="f-vouchers">Vouchers</label><input type="number" id="f-vouchers" min="0" step="1"></div>
+      <div class="field"><label for="f-deaths">Deaths</label><input type="number" id="f-deaths" min="0" step="1"></div>
+      <div class="field"><label for="f-playerName">Player name (multiplayer, up to 16)</label><input type="text" id="f-playerName" maxlength="16"></div>
+    </div>
+    <div class="grid" id="flags" style="margin-top:12px"></div>
+    <h3>Multiplayer modes played <span style="font-weight:400">(1.10 codes and newer)</span></h3>
+    <div class="grid" id="mpmodes"></div>
+  </section>
+
+  <section>
+    <h2>Achievements <span class="count" id="achCount"></span></h2>
+    <div class="row" style="margin:0 0 10px"><button class="ghost" type="button" data-all="ach:1">All</button><button class="ghost" type="button" data-all="ach:0">None</button></div>
+    <div class="grid" id="achs"></div>
+    <h3>The 2027 badges <span style="font-weight:400">(1.14 codes; the game shows them from January 4, 2027)</span></h3>
+    <div class="grid" id="achs2"></div>
+    <p class="note">Absolute Legend's levels (each beaten without taking damage) are ticked in the Speedruns table below. A code can only add these badges: loading one never takes away a badge the game already has.</p>
+  </section>
+
+  <section>
+    <h2>Holiday event: Dashing All the Way <span class="count" id="holCount"></span></h2>
+    <p class="note" style="margin-top:0">1.14 codes. The main site and the /test site keep their own event progress in the same number, so each can be changed here.</p>
+    <h3>Main site</h3>
+    <div class="row" style="margin:0 0 10px"><button class="ghost" type="button" data-all="hol22:1">All presents</button><button class="ghost" type="button" data-all="hol22:0">No presents</button></div>
+    <div class="grid" id="holMain"></div>
+    <details style="margin-top:14px">
+      <summary>The /test site's progress <span id="holTestCount"></span></summary>
+      <div class="row" style="margin:10px 0"><button class="ghost" type="button" data-all="hol0:1">All presents</button><button class="ghost" type="button" data-all="hol0:0">No presents</button></div>
+      <div class="grid" id="holTest"></div>
+    </details>
+    <div class="field" style="margin-top:12px; max-width: 320px">
+      <label for="f-holiday">The number the save code stores (main site: bits 22–43, /test: bits 0–21)</label>
+      <input type="number" id="f-holiday" min="0" step="1" style="width:100%">
+    </div>
+  </section>
+
+  <section>
+    <h2>Skins <span class="count" id="skinCount"></span></h2>
+    <div class="row" style="margin:0 0 10px"><button class="ghost" type="button" data-all="skin:1">Own all</button><button class="ghost" type="button" data-all="skin:0">Only the default</button></div>
+    <table>
+      <thead><tr><th>Owned</th><th>Wearing</th><th>Skin</th><th>Area</th><th>Price</th></tr></thead>
+      <tbody id="skins"></tbody>
+    </table>
+    <p class="note">The skin being worn is saved as <span class="mono">currentSkin</span>. Skins with no price come from levels or achievements.</p>
+  </section>
+
+  <section>
+    <h2>Settings</h2>
+    <div class="grid" id="settings"></div>
+    <div class="field" style="margin-top:12px; max-width: 320px">
+      <label for="f-renderScale">Resolution: <span id="rsv"></span>%</label>
+      <input type="range" id="f-renderScale" min="50" max="100" step="5" style="accent-color:var(--accent)">
+    </div>
+    <div class="field" style="margin-top:12px; max-width: 320px">
+      <label for="f-musicVolume">Music volume: <span id="mvv"></span>% <span style="color:var(--dim)">(1.5 codes and newer)</span></label>
+      <input type="range" id="f-musicVolume" min="0" max="100" step="5" style="accent-color:var(--accent)">
+    </div>
+    <div class="field" style="margin-top:12px; max-width: 320px">
+      <label for="f-sfxVolume">Sound effects volume: <span id="svv"></span>% <span style="color:var(--dim)">(1.5 codes and newer)</span></label>
+      <input type="range" id="f-sfxVolume" min="0" max="100" step="5" style="accent-color:var(--accent)">
+    </div>
+  </section>
+
+  <section class="times">
+    <h2>Speedruns</h2>
+    <p class="note" style="margin-top:0">Best time per level, as minutes:seconds.hundredths (like 1:05.42; the hundredths can be left off). Leave a box empty for no time. "Beaten" ticks count toward Parkour Master. "No damage" ticks are Absolute Legend's levels (1.14 codes).</p>
+    <div class="row" style="margin:10px 0"><button class="ghost" type="button" data-all="fl:1">No damage on all</button><button class="ghost" type="button" data-all="fl:0">No damage on none</button></div>
+    <table>
+      <thead><tr><th>Level</th><th>Best time</th><th>Beaten own best</th><th>No damage</th></tr></thead>
+      <tbody id="times"></tbody>
+    </table>
+    <div class="field" style="margin-top:12px">
+      <label for="f-speedruns">Packed speedrun text (what the save code stores)</label>
+      <input type="text" id="f-speedruns" spellcheck="false">
+    </div>
+  </section>
+
+  <section>
+    <details>
+      <summary>Every value in the save code, in order</summary>
+      <table style="margin-top:10px">
+        <thead><tr><th>#</th><th>Key</th><th>Type</th><th>Value</th></tr></thead>
+        <tbody id="raw"></tbody>
+      </table>
+    </details>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ------------------------------------------------------------------
+  // The save code format, copied from the game (makeSaveSystem).
+  // ------------------------------------------------------------------
+  var CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#$%&()*+,-./:;<=>?@[]^_`{|}~";
+  var BASE = CHARS.length;
+  var LENCHARS = CHARS.replace("u", "");
+  function makeCheck(str) {
+    var a = 1, b = 7;
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      a = (a * 31 + c) % BASE;
+      b = (b * 17 + c) % BASE;
+    }
+    return CHARS[a] + CHARS[b];
+  }
+  function encodeUnsigned(n) {
+    if (n === 0) return LENCHARS[0] + CHARS[0];
+    var out = "";
+    while (n > 0) { out = CHARS[n % BASE] + out; n = Math.floor(n / BASE); }
+    return LENCHARS[out.length - 1] + out;
+  }
+  function decodeUnsignedAt(str, pos) {
+    if (pos >= str.length) return null;
+    var len = LENCHARS.indexOf(str[pos]);
+    if (len < 0) return null;
+    len += 1;
+    if (pos + 1 + len > str.length) return null;
+    var n = 0;
+    for (var i = 0; i < len; i++) {
+      var idx = CHARS.indexOf(str[pos + 1 + i]);
+      if (idx < 0) return null;
+      n = n * BASE + idx;
+    }
+    return { value: n, next: pos + 1 + len };
+  }
+  function encodeInt(n) { return encodeUnsigned(n >= 0 ? n * 2 : -n * 2 - 1); }
+  function decodeIntAt(str, pos) {
+    var r = decodeUnsignedAt(str, pos);
+    if (!r) return null;
+    return { value: r.value % 2 === 0 ? r.value / 2 : -((r.value + 1) / 2), next: r.next };
+  }
+
+  // the three layouts: [key, kind] in save order (b = true/false, n = number, s = text)
+  var B = "b", N = "n", S = "s";
+  var L10 = [];
+  ["startingSmall", "greenMeansGo", "nonStop", "parkourChampion", "lightwork", "twentyTwo", "trueDedication", "parkourMaster",
+   "hotStuff", "pointy", "bottomless", "fallingAnvil", "electrifying", "poisonous", "reallyPointy", "backForMore", "oneOfMany",
+   "tenOfMany", "hundredOfMany", "pixelPerfect", "soLong",
+   "generalSetting", "instantRespawn", "darkMode", "sceneTransitions", "fancyGraphics", "particles", "soundEffects", "playMusic"
+  ].forEach(function (k) { L10.push([k, B]); });
+  for (var si = 0; si <= 21; si++) L10.push(["skin_" + si, B]);
+  L10.push(["lvlUnlock", N], ["currentSkin", N], ["vouchers", N], ["deaths", N], ["area2Unlocked", B], ["area3Unlocked", B],
+    ["areaXUnlocked", B], ["allAreasComplete", B], ["allRunsComplete", B], ["speedruns", S]);
+  var L11 = L10.concat([["emotionalSupport", B], ["thatsNew", B], ["mpChat", B], ["playerName", S]]);
+  var LV = L11.concat([["skin_22", B], ["renderScale", N]]);
+  // 1.5 ("uuu..."): Receive Invites and the two volume sliders
+  var LW = LV.concat([["mpInvites", B], ["musicVolume", N], ["sfxVolume", N]]);
+  // 1.10 ("uuuu..."): the multiplayer modes played (bits 1 linked, 2 race, 4 relay,
+  // 8 freeze) and 16 for Full House
+  var LX = LW.concat([["mpModes", N]]);
+  // 1.14 ("uuuuu..."): the holiday event in one number (see HOL below), then the ten
+  // 2027 badges as more on/off values. Absolute Legend's levels (beaten without damage,
+  // 1-1 .. X-4) are the first switch block's bits 28-43 ("hi"). A 1.14 code from before
+  // the badges is the same layout with all of them off.
+  var A2KEYS = ["a2Chad", "a2Comeback", "a2BeGone", "a2Chaos", "a2Built", "a2Area0", "a2Legend", "a2Popular", "a2Photo", "a2Timing"];
+  var HI = [];
+  for (var hi = 0; hi < 16; hi++) HI.push("a2Fl" + hi);
+  var LZ = LX.concat([["holiday", N]], A2KEYS.map(function (k) { return [k, B]; }));
+  var LAYOUTS = { "10": { keys: L10, prefix: "", name: "1.0 code" }, "11": { keys: L11, prefix: "u", name: "1.1 test code" }, "V": { keys: LV, prefix: "uu", name: "1.1 code" },
+    "W": { keys: LW, prefix: "uuu", name: "1.5 code" }, "X": { keys: LX, prefix: "uuuu", name: "1.10 code" }, "Z": { keys: LZ, hi: HI, prefix: "uuuuu", name: "1.14 code" } };
+  var BY_US = ["10", "11", "V", "W", "X", "Z"]; // (the format by how many "u"s a code starts with)
+  var ALL = LZ.concat(HI.map(function (k) { return [k, B, "hi"]; })); // (every value this editor knows)
+
+  function saveData(layout, obj, hi) {
+    var m1 = 0, m2 = 0, bi = 0, body, i;
+    for (i = 0; i < layout.length; i++) {
+      if (layout[i][1] !== B) continue;
+      if (obj[layout[i][0]]) {
+        if (bi < 28) m1 += Math.pow(2, bi); else m2 += Math.pow(2, bi - 28);
+      }
+      bi++;
+    }
+    for (i = 0; hi && i < hi.length; i++) if (obj[hi[i]]) m1 += Math.pow(2, 28 + i);
+    body = encodeInt(m1) + encodeInt(m2);
+    for (i = 0; i < layout.length; i++) {
+      var key = layout[i][0], kind = layout[i][1], v = obj[key];
+      if (kind === B) continue;
+      if (kind === S) {
+        v = v === undefined || v === null ? "" : String(v);
+        body += encodeInt(v.length) + v;
+      } else {
+        body += encodeInt(Math.round(+v || 0));
+      }
+    }
+    return body + makeCheck(body);
+  }
+  function loadData(layout, str, force, hi) {
+    if (str.length < 3) throw new Error("The code is too short.");
+    var expected = str.slice(-2), body = str.slice(0, -2), checkOk = makeCheck(body) === expected;
+    if (!checkOk && !force) throw new Error("The checksum does not match: there is a typo in the code. (Tick \"Load even if the checksum is wrong\" to try anyway.)");
+    var pos = 0, a = decodeIntAt(body, pos);
+    if (!a) throw new Error("Could not read the code (first switch block).");
+    var b = decodeIntAt(body, a.next);
+    if (!b) throw new Error("Could not read the code (second switch block).");
+    pos = b.next;
+    var out = {}, bi = 0;
+    for (var i = 0; i < layout.length; i++) {
+      var key = layout[i][0], kind = layout[i][1];
+      if (kind === B) {
+        out[key] = bi < 28 ? Math.floor(a.value / Math.pow(2, bi)) % 2 === 1 : Math.floor(b.value / Math.pow(2, bi - 28)) % 2 === 1;
+        bi++;
+      } else if (kind === S) {
+        var r = decodeIntAt(body, pos);
+        if (!r || r.next + r.value > body.length) throw new Error("Could not read the text value \"" + key + "\".");
+        out[key] = body.substring(r.next, r.next + r.value);
+        pos = r.next + r.value;
+      } else {
+        var rn = decodeIntAt(body, pos);
+        if (!rn) throw new Error("Could not read the number \"" + key + "\".");
+        out[key] = rn.value;
+        pos = rn.next;
+      }
+    }
+    if (pos !== body.length) throw new Error("The code has " + (body.length - pos) + " extra characters at the end.");
+    for (var h = 0; hi && h < hi.length; h++) out[hi[h]] = Math.floor(a.value / Math.pow(2, 28 + h)) % 2 === 1;
+    return { data: out, checkOk: checkOk };
+  }
+  function decodeAny(str, force) {
+    str = String(str || "").replace(/^\s+|\s+$/g, "");
+    var decl = /^(?:save code:\s*)?var\s+(?:saveCode|savecode1dot1|savecodeversion1point1)\s*=\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*;?$/i.exec(str);
+    if (decl) str = decl[1].charAt(0) === '"' ? JSON.parse(decl[1]) : decl[1].slice(1, -1);
+    str = str.replace(/^\s+|\s+$/g, "");
+    if (!str) throw new Error("There is no code to read.");
+    // (a code's body never starts with "u", so the "u"s in front tell the layout)
+    var us = /^u*/.exec(str)[0].length, fmt = BY_US[us];
+    if (!fmt) throw new Error("This code starts with " + us + " \"u\"s: it comes from a newer DASH Parkour than this editor knows.");
+    var r = loadData(LAYOUTS[fmt].keys, str.slice(LAYOUTS[fmt].prefix.length), force, LAYOUTS[fmt].hi);
+    r.format = fmt;
+    return r;
+  }
+  function encode(fmt, obj) { return LAYOUTS[fmt].prefix + saveData(LAYOUTS[fmt].keys, obj, LAYOUTS[fmt].hi); }
+
+  // a bit of a number value ("mpModes:4" is Full House); bit 43 is past 32, so no | or &
+  function getBit(n, b) { return Math.floor((+n || 0) / Math.pow(2, b)) % 2 === 1; }
+  function setBit(n, b, on) { n = +n || 0; return on === getBit(n, b) ? n : on ? n + Math.pow(2, b) : n - Math.pow(2, b); }
+
+  // speedruns: "a-b-c...(.<1-1 time>.<beaten mask>(.<rest>))" (from packTimes): whole
+  // seconds in base 36, and since 1.7 each time's leftover frames (-30..29, two base-36
+  // letters after adding 30, level 1-1 first) so the exact time is kept. Times here
+  // are in frames (60 a second).
+  var PM_LEVELS = 16;
+  function unpackRuns(str) {
+    var fr = [], ext = (str || "").split("."), parts = ext[0] ? ext[0].split("-") : [], i;
+    for (i = 0; i < parts.length; i++) fr[i + 1] = (parseInt(parts[i], 36) || 0) * 60;
+    if (ext.length > 1) fr[0] = (parseInt(ext[1], 36) || 0) * 60;
+    if (ext.length > 3 && /^[0-9a-z]*$/.test(ext[3])) {
+      for (i = 0; i * 2 + 1 < ext[3].length; i++) {
+        var rest = (parseInt(ext[3].substr(i * 2, 2), 36) || 0) - 30;
+        if (fr[i] > 0 && rest >= -30 && rest <= 29) fr[i] += rest;
+      }
+    }
+    var mask = ext.length > 2 ? parseInt(ext[2], 36) || 0 : 0, improved = [];
+    for (var m = 0; m < PM_LEVELS; m++) improved[m] = Math.floor(mask / Math.pow(2, m)) % 2 === 1;
+    return { frames: fr, improved: improved };
+  }
+  function packRuns(fr, improved) {
+    var last = 0, i, out = [];
+    for (i = 1; i < 17; i++) if (Math.round((fr[i] || 0) / 60) > 0) last = i;
+    for (i = 1; i <= last; i++) out.push(Math.round((fr[i] || 0) / 60).toString(36));
+    var packed = out.join("-"), first = Math.round((fr[0] || 0) / 60), mask = 0, rest = "", any = false, anyRest = false;
+    for (var m = 0; m < PM_LEVELS; m++) if (improved[m]) mask += Math.pow(2, m);
+    for (i = 0; i <= last; i++) {
+      var f = Math.round(fr[i] || 0);
+      if (f > 0) any = true;
+      var left = f > 0 ? f - Math.round(f / 60) * 60 : 0;
+      if (left !== 0) anyRest = true;
+      var code = (Math.max(-30, Math.min(29, left)) + 30).toString(36);
+      rest += code.length < 2 ? "0" + code : code;
+    }
+    if (first > 0 || mask > 0 || anyRest) {
+      packed += "." + first.toString(36) + "." + mask.toString(36);
+      if (anyRest) packed += "." + rest; // (whole seconds only: left off)
+    }
+    return packed;
+  }
+
+  // ------------------------------------------------------------------
+  // What each value means
+  // ------------------------------------------------------------------
+  var ACH = [
+    ["startingSmall", "Starting Small", "Complete area 1.", "Uncommon"],
+    ["greenMeansGo", "Green Means Go", "Complete area 2.", "Rare"],
+    ["nonStop", "Non-Stop", "Complete area 3.", "Legendary"],
+    ["parkourChampion", "Parkour Champion", "Complete area X.", "Mythical"],
+    ["parkourMaster", "Parkour Master", "Beat your own best time on every level.", "Impossible"],
+    ["hotStuff", "Hot Stuff", "Touch lava.", "Uncommon"],
+    ["pointy", "Pointy", "Touch a spike.", "Uncommon"],
+    ["bottomless", "Bottomless", "Fall in a gap.", "Uncommon"],
+    ["fallingAnvil", "Falling Anvil", "Meet Boing.", "Rare"],
+    ["electrifying", "Electrifying", "Meet ZAPP.", "Rare"],
+    ["poisonous", "Poisonous", "Touch Poison.", "Legendary"],
+    ["reallyPointy", "Really Pointy", "Meet Thorn.", "Legendary"],
+    ["backForMore", "Back for More", "Use a savecode to rejoin. (The game turns this on whenever a code is loaded.)", "Common"],
+    ["oneOfMany", "One of Many", "Encounter your first death.", "Uncommon"],
+    ["tenOfMany", "Ten of Many", "Encounter your tenth death.", "Rare"],
+    ["hundredOfMany", "Hundred of Many", "Encounter your hundredth death.", "Legendary"],
+    ["pixelPerfect", "Pixel Perfect", "Beat a boss without taking any damage.", "Legendary"],
+    ["soLong", "So Long", "Send a boing into the void.", "Legendary"],
+    ["emotionalSupport", "Emotional Support", "Play a multiplayer game. (1.1 codes and newer)", "Uncommon"],
+    ["mpModes:4", "Full House", "Play all 4 multiplayer modes. (1.10 codes and newer)", "Rare"],
+    ["thatsNew", "That's new", "Get obliterated by an orbital cannon. (1.1 codes and newer)", "Secret"]
+  ];
+  // the 2027 badges (in the game's order)
+  var ACH2 = [
+    ["a2Chad", "What a Chad", "Beat a level without touching a checkpoint.", "Rare"],
+    ["a2Comeback", "Comeback Kid", "Finish a level after more than 20 deaths.", "Rare"],
+    ["a2BeGone", "So long, be Gone", "Send 2 Boings into the void within a minute of each other.", "Legendary"],
+    ["a2Chaos", "Chaos", "Play in a party with 12 people.", "Legendary"],
+    ["a2Built", "Built Different", "Get #1 on a level's leaderboard (with at least 5 players on it).", "Impossible"],
+    ["a2Area0", "Area 0", "Fall into Area 0.", "Legendary"],
+    ["a2Legend", "Absolute Legend", "Beat every level without taking damage.", "Impossible"],
+    ["a2Popular", "Popular", "Create a party that fills to the max for at least 5 minutes.", "Legendary"],
+    ["a2Photo", "Photo Finish", "Finish a multiplayer race within 0.5 seconds of another player.", "Legendary"],
+    ["a2Timing", "Timing Master", "Finish a FREEZE level without getting caught.", "Legendary"]
+  ];
+  var MPMODES = [["mpModes:0", "Linked"], ["mpModes:1", "Race"], ["mpModes:2", "Relay"], ["mpModes:3", "Freeze"]];
+  // the holiday event: 22 bits each (main site from bit 22, /test from bit 0): the 20
+  // presents (in the game's HOL_SPOTS order), then the event started (its cutscene
+  // watched) and Santa Dash and the badge earned (kept after the event)
+  var HOL = ["1-1", "1-2", "1-3", "1-4", "2-1", "2-2", "2-3", "2-4", "3-1", "3-2", "3-3", "3-4", "X-1", "X-2", "X-3",
+    "X-4, 1st part", "X-4, 2nd part", "X-4, 3rd part", "X-4, the Parkour Master's fall attack", "X-4, the vortex"];
+  var HOL_MAIN = 22, HOL_TEST = 0;
+  var SETTINGS = [
+    ["generalSetting", "Developer Keybinds", "Special keybinds."],
+    ["mpChat", "Multiplayer Chat", "Chat with other players (1.1 codes and newer)."],
+    ["instantRespawn", "Instant Respawn", "Skip the death screen."],
+    ["darkMode", "Dark Mode", "Dark settings page."],
+    ["sceneTransitions", "Scene Transitions", "Animation between screens."],
+    ["fancyGraphics", "Fancy Graphics", "Particles, cape, lava and background details."],
+    ["particles", "V-Sync", "One frame per screen refresh (this slot used to be Particles)."],
+    ["soundEffects", "Sound Effects", "Game sounds."],
+    ["playMusic", "Play Music", "Background music."],
+    ["mpInvites", "Receive Invites", "Invites from other players (1.5 codes and newer)."]
+  ];
+  var FLAGS = [
+    ["area2Unlocked", "Area 2 unlocked"], ["area3Unlocked", "Area 3 unlocked"], ["areaXUnlocked", "Area X unlocked"],
+    ["allAreasComplete", "All areas complete"], ["allRunsComplete", "All runs complete"]
+  ];
+  var SKINS = [
+    [0, "Dash Skin", "1", null], [1, "Classic Skin", "1", 1], [2, "Chef Costume", "1", 2], [3, "Minecraft Block", "1", 2],
+    [4, "Sphere Costume", "1", 3], [5, "Tower Dash", "1", null], [6, "Boing Costume", "2", "achievement"], [7, "Scary Larry", "2", 2],
+    [8, "Warrior Costume", "2", 2], [9, "8-bit Dash", "2", "achievement"], [10, "Multi Platform Dash", "2", null], [11, "Dino Dash", "3", 1],
+    [12, "Zapp Costume", "3", "achievement"], [13, "Ninja Costume", "3", 3], [14, "Mario Costume", "3", 3], [15, "Maze Dash", "3", null],
+    [16, "ECH0 Costume", "X", 2], [17, "Dash Brainrot", "X", 2], [18, "Kineto Costume", "X", 3], [19, "Digitsofpi Costume", "X", 3],
+    [20, "Champion Dash", "X", null], [21, "Parkour Master Costume", "Special", null], [22, "Skull Costume", "Special", "achievement"],
+    // "coming soon" skins: saved in the three unused achievement slots
+    [23, "Mustachioed Dash", "2", 1, "lightwork"], [24, "Party Dash", "2", 3, "twentyTwo"], [25, "Money Dash", "3", 2, "trueDedication"],
+    // the holiday event's skin: owned with the event's "earned" tick (main site's)
+    [26, "Santa Dash", "Events", "holiday event", "holiday:" + (HOL_MAIN + 21)]
+  ];
+  function skinKey(sk) { return sk[4] || "skin_" + sk[0]; }
+  var LEVELS = [];
+  ["1", "2", "3", "X"].forEach(function (a) { for (var q = 1; q <= 4; q++) LEVELS.push(a + "-" + q); });
+
+  // ------------------------------------------------------------------
+  // Page
+  // ------------------------------------------------------------------
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {}, runs = { frames: [], improved: [] };
+  function freshState() {
+    var s = {};
+    ALL.forEach(function (k) { s[k[0]] = k[1] === B ? false : k[1] === S ? "" : 0; });
+    ["sceneTransitions", "fancyGraphics", "particles", "soundEffects", "playMusic", "mpChat", "mpInvites", "skin_0"].forEach(function (k) { s[k] = true; });
+    s.lvlUnlock = 1; s.renderScale = 100; s.musicVolume = 100; s.sfxVolume = 100;
+    return s;
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  // a key is a value's name, or "name:bit" for one bit of a number value
+  function isOn(key) { var p = key.split(":"); return p.length > 1 ? getBit(state[p[0]], +p[1]) : !!state[key]; }
+  function setOn(key, on) { var p = key.split(":"); if (p.length > 1) state[p[0]] = setBit(state[p[0]], +p[1], on); else state[key] = on; }
+  function keyAttr(key) { return (key.indexOf(":") > 0 ? 'data-bit="' : 'data-key="') + key + '"'; }
+
+  function checkCard(key, title, sub, tag) {
+    return '<label class="check"><input type="checkbox" ' + keyAttr(key) + "><span><span class=\"t\">" + esc(title) + "</span>" +
+      (tag ? '<span class="tag r-' + tag + '">' + tag.toUpperCase() + "</span>" : "") + '<span class="s">' + esc(sub) + "</span></span></label>";
+  }
+  function holCards(base) {
+    return [checkCard("holiday:" + (base + 20), "Event started", "its cutscene watched on this save"),
+      checkCard("holiday:" + (base + 21), "Santa Dash and the badge earned", "kept after the event")].concat(
+      HOL.map(function (name, i) { return checkCard("holiday:" + (base + i), "Present " + (i + 1), name); })).join("");
+  }
+  $("achs").innerHTML = ACH.map(function (a) { return checkCard(a[0], a[1], a[2], a[3]); }).join("");
+  $("achs2").innerHTML = ACH2.map(function (a) { return checkCard(a[0], a[1], a[2], a[3]); }).join("");
+  $("mpmodes").innerHTML = MPMODES.map(function (a) { return checkCard(a[0], a[1], "saved as mpModes " + Math.pow(2, +a[0].split(":")[1])); }).join("");
+  $("holMain").innerHTML = holCards(HOL_MAIN);
+  $("holTest").innerHTML = holCards(HOL_TEST);
+  $("settings").innerHTML = SETTINGS.map(function (a) { return checkCard(a[0], a[1], a[2]); }).join("");
+  $("flags").innerHTML = FLAGS.map(function (a) { return checkCard(a[0], a[1], "saved as " + a[0]); }).join("");
+  $("skins").innerHTML = SKINS.map(function (s) {
+    var price = s[3] === null ? "level reward" : typeof s[3] === "string" ? s[3] : s[3] + " voucher" + (s[3] === 1 ? "" : "s");
+    var tag = s[0] === 22 ? "1.1 codes and newer" : s[0] === 26 ? "saved as the holiday event's \"earned\" tick (main site), 1.14 codes" : s[4] ? "saved as " + s[4] : "";
+    return '<tr><td><input type="checkbox" ' + keyAttr(skinKey(s)) + ' style="accent-color:var(--accent)"></td>' +
+      '<td><input type="radio" name="wear" class="skinwear" value="' + s[0] + '"></td>' +
+      "<td>" + esc(s[1]) + (tag ? ' <span class="tag">' + esc(tag) + "</span>" : "") + ' <span class="mono" style="color:var(--dim)">#' + s[0] + "</span></td>" +
+      "<td>" + s[2] + '</td><td style="color:var(--dim)">' + price + "</td></tr>";
+  }).join("");
+  $("times").innerHTML = LEVELS.map(function (name, i) {
+    return "<tr><td>" + name + '</td><td><input type="text" data-time="' + i + '" placeholder="—" spellcheck="false"> <span class="mono" style="color:var(--dim)" data-secs="' + i + '"></span></td>' +
+      '<td><input type="checkbox" data-imp="' + i + '" style="accent-color:var(--accent)"></td>' +
+      '<td><input type="checkbox" data-key="a2Fl' + i + '" style="accent-color:var(--accent)"></td></tr>';
+  }).join("");
+
+  // frames <-> "m:ss.hh" (as the game shows it)
+  function fmtTime(f) {
+    if (!f) return "";
+    var s = Math.floor(f / 60), h = Math.floor((f % 60) * 100 / 60);
+    return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2) + "." + ("0" + h).slice(-2);
+  }
+  function parseTime(t) {
+    t = String(t).replace(/\s+/g, "");
+    if (!t) return 0;
+    var m = /^(?:(\d+):)?(\d+)(?:\.(\d{1,2}))?$/.exec(t);
+    if (!m) return null;
+    var secs = (m[1] ? parseInt(m[1], 10) * 60 : 0) + parseInt(m[2], 10);
+    var hund = m[3] ? parseInt((m[3] + "0").slice(0, 2), 10) : 0;
+    return secs * 60 + Math.ceil(hund * 60 / 100 - 1e-9); // (shows back as the same hundredths)
+  }
+
+  function render() {
+    var n;
+    document.querySelectorAll("[data-key]").forEach(function (el) { el.checked = !!state[el.getAttribute("data-key")]; });
+    document.querySelectorAll("[data-bit]").forEach(function (el) { el.checked = isOn(el.getAttribute("data-bit")); });
+    ["lvlUnlock", "vouchers", "deaths", "playerName", "renderScale", "musicVolume", "sfxVolume", "speedruns", "holiday"].forEach(function (k) {
+      if (document.activeElement !== $("f-" + k)) $("f-" + k).value = state[k];
+    });
+    $("rsv").textContent = state.renderScale;
+    $("mvv").textContent = state.musicVolume;
+    $("svv").textContent = state.sfxVolume;
+    document.querySelectorAll("input[name=wear]").forEach(function (el) { el.checked = +el.value === state.currentSkin; });
+    document.querySelectorAll("[data-time]").forEach(function (el) {
+      var i = +el.getAttribute("data-time");
+      if (document.activeElement !== el) el.value = fmtTime(runs.frames[i] || 0);
+      el.style.borderColor = "";
+      document.querySelector('[data-secs="' + i + '"]').textContent = runs.frames[i] ? (runs.frames[i] / 60).toFixed(2) + " s" : "";
+    });
+    document.querySelectorAll("[data-imp]").forEach(function (el) { el.checked = !!runs.improved[+el.getAttribute("data-imp")]; });
+    var badges = ACH.concat(ACH2).filter(function (a) { return a[3]; });
+    n = badges.filter(function (a) { return isOn(a[0]); }).length;
+    $("achCount").textContent = n + " / " + badges.length + " earned";
+    n = SKINS.filter(function (s) { return isOn(skinKey(s)); }).length;
+    $("skinCount").textContent = n + " / " + SKINS.length + " owned";
+    var presents = function (base) { return HOL.filter(function (x, i) { return getBit(state.holiday, base + i); }).length; };
+    $("holCount").textContent = "main site: " + presents(HOL_MAIN) + " / " + HOL.length + " presents";
+    $("holTestCount").textContent = "(" + presents(HOL_TEST) + " / " + HOL.length + " presents)";
+    $("raw").innerHTML = ALL.map(function (k, i) {
+      var v = state[k[0]];
+      return "<tr><td style=\"color:var(--dim)\">" + (i + 1) + '</td><td class="mono">' + k[0] + "</td><td>" +
+        (k[2] === "hi" ? "on/off (first switch block, bit " + (28 + HI.indexOf(k[0])) + ")" : k[1] === B ? "on/off" : k[1] === N ? "number" : "text") +
+        '</td><td class="mono">' + esc(k[1] === S ? JSON.stringify(v) : String(v)) + "</td></tr>";
+    }).join("");
+    updateOutput();
+  }
+
+  function updateOutput() {
+    var fmt = $("format").value, code = encode(fmt, state), notes = [];
+    $("output").textContent = code;
+    if (fmt !== "Z") {
+      var has = {}, left = [];
+      LAYOUTS[fmt].keys.concat(LAYOUTS[fmt].hi || []).forEach(function (o) { has[typeof o === "string" ? o : o[0]] = 1; });
+      ALL.forEach(function (k) {
+        if (has[k[0]]) return;
+        var what = /^a2/.test(k[0]) ? "the 2027 badges and Absolute Legend's levels" : k[0] === "mpModes" ? "the multiplayer modes and Full House" :
+          k[0] === "holiday" ? "the holiday event (and Santa Dash)" : k[0];
+        if (left.indexOf(what) < 0) left.push(what);
+      });
+      notes.push("This older format has no room for: " + left.join(", ") + ".");
+    } else if (A2KEYS.concat(HI).some(function (k) { return state[k]; })) {
+      notes.push("The game shows the 2027 badges from January 4, 2027.");
+    }
+    if (!state.skin_0) notes.push("Tip: the default skin (#0) is normally always owned.");
+    var worn = SKINS.filter(function (sk) { return sk[0] === state.currentSkin; })[0];
+    if (state.currentSkin && worn && !isOn(skinKey(worn))) notes.push("The skin being worn is not owned; the game may switch back to the default.");
+    $("outnote").textContent = notes.join(" ");
+  }
+
+  function setStatus(msg, kind) { $("status").textContent = msg; $("status").className = kind || ""; }
+
+  function load() {
+    try {
+      var r = decodeAny($("input").value, $("force").checked);
+      state = freshState();
+      for (var k in r.data) if (r.data.hasOwnProperty(k)) state[k] = r.data[k];
+      runs = unpackRuns(state.speedruns);
+      $("format").value = "Z";
+      setStatus("Loaded a " + LAYOUTS[r.format].name + (r.checkOk ? " (checksum OK)." : " — the checksum was wrong, so some values may be off.") +
+        (r.format !== "Z" ? " Values it didn't have are set to their defaults." : ""), r.checkOk ? "ok" : "err");
+      render();
+    } catch (e) {
+      setStatus(e.message || String(e), "err");
+    }
+  }
+  $("load").onclick = load;
+  $("input").addEventListener("paste", function () { setTimeout(load, 0); });
+  $("fresh").onclick = function () { state = freshState(); runs = unpackRuns(""); setStatus("A brand new save.", "ok"); render(); };
+
+  document.addEventListener("change", function (e) {
+    var el = e.target, key = el.getAttribute && el.getAttribute("data-key");
+    if (key) { state[key] = el.checked; render(); return; }
+    var bit = el.getAttribute && el.getAttribute("data-bit");
+    if (bit) { setOn(bit, el.checked); render(); return; }
+    if (el.name === "wear") { state.currentSkin = +el.value; render(); return; }
+    if (el.hasAttribute("data-imp")) { runs.improved[+el.getAttribute("data-imp")] = el.checked; state.speedruns = packRuns(runs.frames, runs.improved); render(); }
+  });
+  document.addEventListener("input", function (e) {
+    var el = e.target, id = el.id || "";
+    if (id === "f-playerName") {
+      state.playerName = el.value.replace(/["'\\<>\x00-\x1f]/g, "").slice(0, 16);
+    } else if (id === "f-speedruns") {
+      state.speedruns = el.value.replace(/[^0-9a-z.\-]/gi, "").toLowerCase();
+      runs = unpackRuns(state.speedruns);
+    } else if (id === "f-holiday") {
+      var hv = Math.floor(+el.value || 0);
+      if (!(hv >= 0 && hv < Math.pow(2, 44))) { el.style.borderColor = "var(--bad)"; return; }
+      el.style.borderColor = "";
+      state.holiday = hv;
+    } else if (/^f-(lvlUnlock|vouchers|deaths|renderScale|musicVolume|sfxVolume)$/.test(id)) {
+      var v = Math.round(+el.value || 0);
+      if (id === "f-lvlUnlock") v = Math.max(1, Math.min(17, v));
+      if (id === "f-renderScale") v = Math.max(50, Math.min(100, v));
+      if (id === "f-musicVolume" || id === "f-sfxVolume") v = Math.max(0, Math.min(100, v));
+      if (id !== "f-lvlUnlock" && id !== "f-renderScale") v = Math.max(0, v);
+      state[id.slice(2)] = v;
+    } else if (el.hasAttribute && el.hasAttribute("data-time")) {
+      var s = parseTime(el.value);
+      if (s === null) { el.style.borderColor = "var(--bad)"; return; }
+      runs.frames[+el.getAttribute("data-time")] = s;
+      state.speedruns = packRuns(runs.frames, runs.improved);
+    } else {
+      return;
+    }
+    render();
+  });
+  $("format").onchange = updateOutput;
+  document.querySelectorAll("[data-all]").forEach(function (b) {
+    b.onclick = function () {
+      var p = b.getAttribute("data-all").split(":"), on = p[1] === "1";
+      if (p[0] === "ach") ACH.concat(ACH2).forEach(function (a) { if (a[3]) setOn(a[0], on); });
+      else if (p[0] === "fl") HI.forEach(function (k) { state[k] = on; });
+      else if (p[0] === "hol22" || p[0] === "hol0") HOL.forEach(function (x, i) { setOn("holiday:" + (+p[0].slice(3) + i), on); });
+      // (skins: Santa Dash is left alone, since it's the holiday event's "earned" tick)
+      else SKINS.forEach(function (s) { if (s[0] !== 26) state[skinKey(s)] = on || s[0] === 0; });
+      if (!on && p[0] === "skin" && state.currentSkin !== 26) state.currentSkin = 0;
+      render();
+    };
+  });
+  function copy(text, btn) {
+    var done = function () { var t = btn.textContent; btn.textContent = "Copied!"; setTimeout(function () { btn.textContent = t; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+    else fallback();
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+  $("copyCode").onclick = function () { copy($("output").textContent, this); };
+  $("copyLine").onclick = function () { copy("var savecodeversion1point1 = " + JSON.stringify($("output").textContent) + ";", this); };
+
+  window.DashSave = { decode: decodeAny, encode: encode, packRuns: packRuns, unpackRuns: unpackRuns }; // for testing
+  state = freshState();
+  render();
+}());
+</script>
+</body>
+</html>

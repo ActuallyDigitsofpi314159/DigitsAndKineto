@@ -1,6 +1,6 @@
 # DK CODE LAB DOCUMENTATION
 # [2026-12-18] The Docs page (Code Lab's Docs tab) now lists the entries from the server, which
-# first read its list from this file (dash-server/lab-docs-seed.json, made from it). To add one
+# first read its list from this file (_server/lab-docs-seed.json, made from it). To add one
 # for good, a moderator can press "Add an entry" on the Docs page: no push needed. This file
 # stays as the fallback when the server can't be reached.
 #
