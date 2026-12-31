@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.23
+Current Version - 1.1.24
 
 Patch Notes
 [
@@ -402,6 +402,9 @@ v1.1.22
 
 v1.1.23
   - Music for every background, sound effects, and volume sliders in Settings
+
+v1.1.24
+  - Sounds for the buttons inside the game, chat, players joining and leaving, and countdowns
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -7687,6 +7690,7 @@ var printGame = function() {
 
 var uiOn = true;            // false while something is covering the buttons
 var pointer = false;        // show the hand cursor this frame
+var pressed = false;        // a press that has not been drawn yet
 
 var over = function(x, y, w, h) {
     return mx >= x && mx < x + w && my >= y && my < y + h;
@@ -9892,7 +9896,10 @@ draw = function() {
         println("ERROR: " + crash);
     }
     cursor(pointer && !thumbnailMode ? HAND : ARROW);
-    clicked = false;
+    if (pressed && pointer) {       // the press landed on a button, switch or slot
+        sound("ui");
+    }
+    pressed = clicked = false;
 };
 
 mousePressed = function() {
@@ -9901,7 +9908,7 @@ mousePressed = function() {
     } else if (screenName === "intro" && !(online && online.home)) {
         endIntro();
     } else {
-        clicked = true;
+        clicked = pressed = true;
         mx = mouseX * mouseScale / U;
         my = mouseY * mouseScale / U;
         pressX = mx;

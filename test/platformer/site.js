@@ -342,9 +342,11 @@
     var SOUNDS = { jump: 'jump', airjump: 'launcher', super: 'launcher', land: 'land', boing: 'trampoline', death: 'death', respawn: 'respawn',
         win: 'levelComplete', exit: 'levelExit', checkpoint: 'checkpoint', coin: 'touchpoint', pickup: 'equip', switch: 'toggle', teleport: 'teleportIn',
         whoosh: 'skinWhoosh', launch: 'launcher', door: 'thornBreak', shoot: 'bossShoot', stomp: 'bulletPop', bosshit: 'bossHit', crack: 'skinTick',
-        crumble: 'icicleShatter', cannon: 'bombThrow', pop: 'skinPop', fuse: 'bombThrow', boom: 'bombExplode', place: 'skinTick', erase: 'skinPop' };
+        crumble: 'icicleShatter', cannon: 'bombThrow', pop: 'skinPop', fuse: 'bombThrow', boom: 'bombExplode', place: 'skinTick', erase: 'skinPop', ui: 'click' };
     var SONG_OF = { classic: 'area1', forest: 'area1', sunset: 'area2', snow: 'area2', volcano: 'area3', cavern: 'areaX', night: 'ech0' };
     function play(name, opt) { if (DA && SOUNDS[name]) DA.sfx(SOUNDS[name], 1, opt); }
+    function ping(name) { if (DA) DA.sfx(name); }     // (party sounds)
+    var counted = '';
     function startSound() {          // once the game is there
         if (!DA) return;
         try {
@@ -1274,8 +1276,8 @@
                 else if (ev === 'screen' && d.name === 'game' && !mp.isHost()) { if (d.data && d.data.v === 2) begin(d.data); }
                 else if (ev === 'message') heard(d.from, d.data);
                 else if (ev === 'players') { if (view === 'multi') show('multi'); renderDock(); }
-                else if (ev === 'left') pe.say(cleanText(d.name, 16) + ' left');
-                else if (ev === 'joined') pe.say(cleanText(d.name, 16) + ' joined');
+                else if (ev === 'left') { pe.say(cleanText(d.name, 16) + ' left'); ping('playerLeave'); }
+                else if (ev === 'joined') { pe.say(cleanText(d.name, 16) + ' joined'); ping('playerJoin'); }
                 else if (ev === 'chat') renderChat();
                 else if (ev === 'toast') flash(cleanText(d, 120));
                 else if (ev === 'join') { if (d.status === 'refused') flash(d.error || 'They didn’t let you in.'); }
@@ -1423,9 +1425,15 @@
         var st = pe.state();
         var counting = now < round.go;
         if (!view) pe.online.still = counting;
+        var count = counting ? String(Math.ceil((round.go - now) / 1000)) : '';
+        if (count !== counted) {
+            if (count) ping('countBeep');
+            else if (counted) ping('countGo');
+            counted = count;
+        }
         if (counting) {
             banner.hidden = false;
-            banner.textContent = String(Math.ceil((round.go - now) / 1000));
+            banner.textContent = count;
         } else if (!round.finished && !banner.hidden) banner.hidden = true;
         if (st.won && !round.sentWon && !counting && round.mode !== 'build') {
             round.sentWon = true;
@@ -1492,6 +1500,7 @@
         var key = lines.map(function (l) { return l.k; }).join();
         if (key === chatKey) return;
         chatKey = key;
+        if (lines.length) ping('chat');
         chatLog.textContent = '';
         lines.forEach(function (l) {
             var row = el('div', {}, [l.n ? el('b', { text: cleanText(l.n, 16) + ': ' }) : null, el('span', { text: cleanText(l.x, 200) })]);
