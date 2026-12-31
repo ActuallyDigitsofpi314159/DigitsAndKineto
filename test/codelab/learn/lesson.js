@@ -67,7 +67,9 @@ window.DKLesson = function (id, K) {
     document.title = item.name + ' · Learn';
     function crumbs() {
         return el('div', { 'class': 'cl-learnbar' }, [
-            el('a', { 'class': 'cl-link', href: K.base + 'learn/', text: 'Learn' }), el('span', { text: ' \u203A ' + item.name }), el('span', { style: 'flex:1' }),
+            // [2026-12-31] Learn (the opening page) \u203A p5.js (its map) \u203A the lesson
+            el('a', { 'class': 'cl-link', href: K.base + 'learn/', text: 'Learn' }), el('span', { text: '\u203A' }), el('a', { 'class': 'cl-link', href: K.base + 'learn/#p5js', text: 'p5.js' }),
+            el('span', { text: '\u203A' }), el('span', { text: item.name }), el('span', { style: 'flex:1' }),
             next ? btn('Up next: ' + next.name + ' \u203A', 'small', function () { K.go('?learn=' + next.id); }) : null
         ]);
     }
@@ -199,7 +201,7 @@ window.DKLesson = function (id, K) {
                 if (challenge) return;
                 editor.setOption('dragEnabled', false);
                 ['paste', 'drop'].forEach(function (name) {
-                    box.addEventListener(name, function (e) { e.preventDefault(); e.stopPropagation(); K.toast('No pasting in applications: type it yourself!', true); }, true);
+                    box.addEventListener(name, function (e) { e.preventDefault(); e.stopPropagation(); K.toast('No pasting in activities: type it yourself!', true); }, true);
                 });
             },
             actions: function (bar, B) {
