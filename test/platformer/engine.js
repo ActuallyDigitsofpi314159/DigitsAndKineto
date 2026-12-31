@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.22
+Current Version - 1.1.23
 
 Patch Notes
 [
@@ -399,6 +399,9 @@ v1.1.21
 
 v1.1.22
   - Every published level was beaten first, so "can't be beaten" is no longer a report
+
+v1.1.23
+  - Music for every background, sound effects, and volume sliders in Settings
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -2701,6 +2704,12 @@ var ghost = function(b) {
 };
 var hitboxes = 0;           // H: outlines. X: only hitboxes
 var mouseScale = 1;         // canvas pixels per screen pixel (sharp screens)
+// sounds are the website's job (there are none on Khan Academy, and the test bot is silent)
+var sound = function(name) {
+    if (online && online.sound && !botStepping) {
+        online.sound(name);
+    }
+};
 var tell = function(what) {
     if (online && online[what]) {
         return online[what]();
@@ -3287,6 +3296,7 @@ var popup = function(x, y, s) {
 };
 var popEnemy = function(i) {
     var e = enemies[i];
+    sound("stomp");
     var col = ENEMY_COLORS[e.kind], tones = col ? [col, shade(col, 0.15)] : TONES.E;
     spray(e.x + e.w / 2, e.y + e.h / 2, 18, 2.4, 1.5, 32, tones);
     split(e.x + e.w / 2, e.y + e.h / 2, 30, tones, 2);
@@ -3311,6 +3321,7 @@ var die = function() {
     cannonballs = [];
     doom = resetHold = 0;
     deaths++;
+    sound("death");
     deathTimer = 32;        // a short pause, so you can see what happened
     tell("died");
 };
@@ -3318,14 +3329,17 @@ var nextLevel = function() {
     if (level + 1 >= MAP.length) {
         won = true;
         fade = 255;
+        sound("win");
     } else {
         goToLevel(level + 1);
+        sound("win");
     }
 };
 // One key opens the whole door, however tall it is
 var openDoor = function(c, r) {
     var todo = [[c, r]], at, door = tileAt(c, r);
     useKey(door);
+    sound("door");
     while (todo.length) {
         at = todo.pop();
         if (tileAt(at[0], at[1]) === door) {
@@ -3471,6 +3485,7 @@ var shoot = function() {
     if (!p.endless) {
         p.ammo--;
     }
+    sound("shoot");
     shots.push({x: p.x + p.w / 2 + p.dir * 16, y: p.y + p.h * 0.55, vx: p.dir * 9, life: 60});
 };
 var stepCoinDoors = function() {
@@ -3480,6 +3495,7 @@ var stepCoinDoors = function() {
             splitTile(coinDoors[i].c, coinDoors[i].r, "D");
         }
         coinDoors = [];
+        sound("door");
         shakeScreen(4);
     }
 };
@@ -3496,6 +3512,7 @@ var teleport = function(c, r) {
         x = to.c * T + (T - p.w) / 2;
         y = to.r * T + T - p.h;
         if (roomFor(p, x, y, null)) {
+            sound("teleport");
             warp = {t: 0, fx: c * T + T / 2, fy: r * T + T / 2};
             spray(warp.fx, warp.fy, 10, 2.4, 0, 20, [[0, 190, 200], [110, 240, 235]]);
             p.x = p.lastX = x;
@@ -3520,6 +3537,7 @@ var touchBlock = function(t, c, r) {
         if (p.yVel > -9) {
             bump(c, r, 0.55);
             p.squash = -9;
+            sound("boing");
         }
         p.yVel = p.flip ? 10 : -10;
         p.late = 0;
@@ -3537,6 +3555,7 @@ var touchBlock = function(t, c, r) {
         if (p.onSwitch === 0) {
             switched = !switched;
             switchBusy = true;
+            sound("switch");
             shakeScreen(2);
             spray(midX, y + 14, 8, 2, 1, 24, TONES[switched ? 2 : 1]);
         }
@@ -3554,16 +3573,19 @@ var touchBlock = function(t, c, r) {
             p.onWarp = 3;
         }
     } else if (t === "p") {
+        sound("exit");
         leaving = {t: 22, full: 22, x: x + (T - p.w) / 2, y: y + (T - p.h) / 2};
     } else if (t === "C") {
         if (!checkpoint || checkpoint.c !== c || checkpoint.r !== r) {
             tell("checkpoint");
             makeCheckpoint(c, r);
+            sound("checkpoint");
             popup(midX, y - 24, "Checkpoint!");
             spray(midX, y, 14, 2, 1.5, 30, [[0, 200, 0], [255, 255, 0], [255, 255, 255]]);
         }
     } else if (t === "G" || t === "A" || t === "I") {
         setLive(c, r, "-");
+        sound("pickup");
         if (t === "G") {
             p.gun = true;
             popup(midX, y, "Press F to shoot");
@@ -3579,8 +3601,12 @@ var touchBlock = function(t, c, r) {
             return;
         }
         setLive(c, r, "-");
+        if (t !== "$") {
+            sound("pickup");
+        }
         if (t === "$") {
             coinsFound++;
+            sound("coin");
             spray(midX, y + T / 2, 6, 1.6, 0.8, 22, [[255, 220, 40], [255, 245, 150]]);
             flyers.push({t: "$", x: midX, y: y + T / 2, age: 0});
         } else if (t === "k") {
@@ -3702,6 +3728,7 @@ var stepPlayer = function() {
             p.yVel = -5.2;
             p.squash = -5;
             p.early = 0;
+            sound("airjump");
             superJumpActive = p.onTrampoline = false;
             if (p.ring > 0) {
                 rings.push({c: p.ringC, r: p.ringR, age: 0});
@@ -3711,6 +3738,7 @@ var stepPlayer = function() {
             p.yVel = p.lateSlime ? -4.3 : p.onHoney ? -3 : -5;
             p.early = p.late = 0;
             p.squash = -3;
+            sound("jump");
             if (p.ride && p.ride.vx) {
                 p.drift = p.ride.vx;        // keep the platform's speed when jumping off
             }
@@ -3748,6 +3776,7 @@ var stepPlayer = function() {
         p.late = 0;
         p.yVel = -11;
         p.squash = -7;
+        sound("super");
         superJumpCount--;
         puff(p.x + p.w / 2, p.y + p.h, 40);
         popup(p.x + p.w / 2, p.y, "-1");
@@ -3836,6 +3865,7 @@ var stepPlayer = function() {
         p.onSlime = p.floorA === "z" || p.floorB === "z";
         p.onIce = !p.onSlime && (p.floorA === "i" || p.floorB === "i");
         if (wasFalling > 3) {
+            sound("land");
             p.squash = Math.min(8, wasFalling * 1.3);
             dust(p.x + p.w / 2, p.y + p.h, 5);
             for (c = 0; c < 2; c++) {
@@ -3857,6 +3887,7 @@ var stepPlayer = function() {
             p.ride = null;
             superJumpActive = true;     // (letting go doesn't cut it short)
             p.squash = -5;
+            sound("boing");
         }
         for (c = 0; c < 2; c++) {
             if ((c ? p.floorB : p.floorA) === "B") {
@@ -3938,6 +3969,7 @@ var crumble = function(c, r) {
         }
     }
     crumbling.push({c: c, r: r, t: 1});
+    sound("crack");
     spray((c + 0.5) * T, r * T + 3, 9, 1.8, 1.2, 26, TONES.B);
     bump(c, r, 0.2);
 };
@@ -3949,6 +3981,7 @@ var stepCrumbling = function() {
         if (b.t > 44) {
             setLive(b.c, b.r, "-");
             splitTile(b.c, b.r, "B");
+            sound("crumble");
             spray((b.c + 0.5) * T, (b.r + 0.5) * T, 8, 2, 0.5, 34, TONES.B);
             shakeScreen(2);
             crumbling.splice(i, 1);
@@ -3982,6 +4015,7 @@ var stepCannons = function() {
             if (o.timer >= 90) {
                 o.timer = 0;
                 o.shot = true;
+                sound("cannon");
                 shakeScreen(2);
                 cannonballs.push({x: x + dx / far * 18, y: y + dy / far * 18, vx: dx / far * 6, vy: dy / far * 6});
                 dust(x + dx / far * 24, y + dy / far * 24, 5);
@@ -4063,6 +4097,7 @@ var stepGame = function() {
     if (deathTimer > 0) {
         deathTimer--;
         if (deathTimer === 0) {
+            sound("respawn");
             if (instantRespawn || (online && online.quick)) {
                 startLevel();
             } else {
@@ -4613,6 +4648,7 @@ var hurtEnemy = function(i, from) {
         }
         e.hp--;
         e.hurt = 60;
+        sound("bosshit");
         e.xSpeed *= 1.35;
         shakeScreen(5);
         spray(e.x + e.w / 2, e.y + e.h / 2, 14, 2.6, 1.5, 30, [ENEMY_COLORS["9"], [255, 255, 255]]);
@@ -4718,6 +4754,7 @@ var stepShots = function() {
         } else if (t === "!") {
             switched = !switched;
             switchBusy = true;
+            sound("switch");
             gone = true;
         } else if (t === "0") {
             lightBomb(c, r, 20);
@@ -4756,6 +4793,7 @@ var lightBomb = function(c, r, fuse) {
         return;
     }
     setLive(c, r, "-");
+    sound("fuse");
     things.push({kind: "bomb", c: c, r: r, fuse: fuse || 70});
 };
 var explode = function(c, r) {
@@ -4783,6 +4821,7 @@ var explode = function(c, r) {
         }
     }
     spray(x, y, 40, 4.5, 1.5, 36, [[255, 200, 60], [255, 110, 30], [90, 90, 110]]);
+    sound("boom");
     puff(x, y, 90);
     shakeScreen(9);
     if (shieldCount <= 0 && near(p.x + p.w / 2, p.y + p.h / 2)) {
@@ -4961,6 +5000,7 @@ var stepClouds = function() {
 };
 var popBalloon = function(i) {
     var e = things[i];
+    sound("pop");
     spray(e.x + T / 2, e.y + 14, 12, 2.4, 1, 26, [[240, 70, 110]]);
     if (e.crate) {
         e.crate.balloon = false;
@@ -5580,6 +5620,7 @@ var touchNew = function(t, c, r) {
     } else if (t === "f") {
         if (p.onFlip === 0) {
             p.flip = !p.flip;
+            sound("whoosh");
             p.jump = false;
             p.yVel *= 0.3;
             superJumpActive = p.onTrampoline = false;
@@ -5659,6 +5700,7 @@ var moveSpecial = function(up, down, left, right) {
             p.yVel = Math.sin(b.aim * Math.PI / 180) * 11;
             p.barrel = null;
             p.onBarrel = 24;
+            sound("launch");
             p.early = 0;
             keys[32] = false;
             superJumpActive = true;
@@ -5738,6 +5780,7 @@ var moveSpecial = function(up, down, left, right) {
         keys[67] = false;
         p.dashReady = false;
         p.dashT = 11;
+        sound("whoosh");
         p.dashX = side || (up || down ? 0 : p.dir);
         p.dashY = (down ? 1 : 0) - (up ? 1 : 0);
         shakeScreen(3);
@@ -7469,6 +7512,9 @@ var paintLine = function(from, to, t) {
     for (i = from === to ? steps : 1; i <= steps; i++) {
         c = Math.round(from.c + (to.c - from.c) * i / steps) + left;
         r = Math.round(from.r + (to.r - from.r) * i / steps) + top;
+        if (grid[r] && grid[r][c] !== undefined ? grid[r][c] !== t : t !== "-") {
+            sound(t === "-" ? "erase" : "place");
+        }
         moved = placeBlock(c, r, t);
         if (moved) {
             left += moved.left;
@@ -8289,6 +8335,14 @@ var drawGameSettings = function() {
     targetFPS = fps > 240 ? 0 : fps;
     if (targetFPS !== old) {
         applyFrameRate();
+    }
+    if (online && online.volume) {          // (the website remembers these)
+        var vol = online.volume, m = Math.round(vol.music * 100), f = Math.round(vol.sfx * 100);
+        m = slider(settingRow("Music"), "music", m, 0, 100, 5, m ? m + "%" : "Off");
+        f = slider(settingRow("Sounds"), "sounds", f, 0, 100, 5, f ? f + "%" : "Off");
+        if (m !== Math.round(vol.music * 100) || f !== Math.round(vol.sfx * 100)) {
+            online.setVolume(m / 100, f / 100);
+        }
     }
     settingToggle("Show FPS", "showFPS");
     settingToggle("Show timer", "timer");
@@ -10192,6 +10246,10 @@ dkSketch.pe = {
     say: say,
     home: function(h) {
         online.home = h;
+    },
+    soundState: function() {
+        return {editing: editingMode === true, theme: themeName(), won: won === true,
+            boss: !editingMode && enemies.some(function(e) { return e.kind === "9" && Math.abs(e.x - p.x) < 10 * T && Math.abs(e.y - p.y) < 7 * T; })};
     },
     panelName: function() {
         return panel;
