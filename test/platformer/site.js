@@ -336,15 +336,9 @@
         show('home');
     }
 
-    // ------------------------------------------------ sound and music (DASH Parkour's, all synthesized)
-    var DA = window.DashAudio || null, coinNote = 0;
-    // game event -> effect
-    var SOUNDS = { jump: 'jump', airjump: 'launcher', super: 'launcher', land: 'land', boing: 'trampoline', death: 'death', respawn: 'respawn',
-        win: 'levelComplete', exit: 'levelExit', checkpoint: 'checkpoint', coin: 'touchpoint', pickup: 'equip', switch: 'toggle', teleport: 'teleportIn',
-        whoosh: 'skinWhoosh', launch: 'launcher', door: 'thornBreak', shoot: 'bossShoot', stomp: 'bulletPop', bosshit: 'bossHit', crack: 'skinTick',
-        crumble: 'icicleShatter', cannon: 'bombThrow', pop: 'skinPop', fuse: 'bombThrow', boom: 'bombExplode', place: 'skinTick', erase: 'skinPop', ui: 'click' };
-    var SONG_OF = { classic: 'area1', forest: 'area1', sunset: 'area2', snow: 'area2', volcano: 'area3', cavern: 'areaX', night: 'ech0' };
-    function play(name, opt) { if (DA && SOUNDS[name]) DA.sfx(SOUNDS[name], 1, opt); }
+    // ------------------------------------------------ sound and music (the game's own: audio/pe-audio.js)
+    var DA = window.PEAudio || null, coinNote = 0;
+    var SONG_OF = { classic: 'meadow', forest: 'meadow', sunset: 'dusk', snow: 'snow', volcano: 'volcano', cavern: 'cavern', night: 'night' };
     function ping(name) { if (DA) DA.sfx(name); }     // (party sounds)
     var counted = '';
     function startSound() {          // once the game is there
@@ -353,10 +347,12 @@
             var saved = JSON.parse(localStorage.getItem('pe-volume') || 'null');
             if (saved) DA.setVolume(int(saved.music, 0, 100) / 100, int(saved.sfx, 0, 100) / 100);
         } catch (e) { /* no storage: the usual volume */ }
-        pe.online.sound = function (name) { play(name, name === 'coin' ? { n: coinNote++ } : undefined); };
+        pe.online.sound = function (name) { if (DA) DA.sfx(name, name === 'coin' ? { n: coinNote++ } : undefined); };
         pe.online.volume = DA.vol;
         pe.online.setVolume = function (music, sfx) {
+            var louder = sfx !== DA.vol.sfx;
             DA.setVolume(music, sfx);
+            if (louder) DA.sfx('coin');        // hear how loud that is
             try { localStorage.setItem('pe-volume', JSON.stringify({ music: Math.round(music * 100), sfx: Math.round(sfx * 100) })); } catch (e) { /* ignore */ }
         };
         // a soft tick for the buttons of the page
@@ -365,7 +361,7 @@
             if (!pe.soundState) return;
             var s = pe.soundState(), inMenu = document.body.classList.contains('athome') || (!menu.hidden && view === 'multi' && !(mp && mp.active()));
             DA.pause(view === 'pause' && !menu.hidden);
-            DA.music(inMenu || s.won ? 'title' : s.editing ? 'shop' : s.boss ? 'guard1' : SONG_OF[s.theme] || 'area1');
+            DA.music(inMenu || s.won ? 'title' : s.editing ? 'build' : s.boss ? 'boss' : SONG_OF[s.theme] || 'meadow');
         }, 300);
     }
 

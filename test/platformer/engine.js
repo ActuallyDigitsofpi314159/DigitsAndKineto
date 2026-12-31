@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.26
+Current Version - 1.1.27
 
 Patch Notes
 [
@@ -411,6 +411,10 @@ v1.1.25
 
 v1.1.26
   - Ultra lighting is much faster
+
+v1.1.27
+  - New original music and sound effects, made for this game
+  - Audio has its own tab in Settings
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -8386,14 +8390,6 @@ var drawGameSettings = function() {
     if (targetFPS !== old) {
         applyFrameRate();
     }
-    if (online && online.volume) {          // (the website remembers these)
-        var vol = online.volume, m = Math.round(vol.music * 100), f = Math.round(vol.sfx * 100);
-        m = slider(settingRow("Music"), "music", m, 0, 100, 5, m ? m + "%" : "Off");
-        f = slider(settingRow("Sounds"), "sounds", f, 0, 100, 5, f ? f + "%" : "Off");
-        if (m !== Math.round(vol.music * 100) || f !== Math.round(vol.sfx * 100)) {
-            online.setVolume(m / 100, f / 100);
-        }
-    }
     settingToggle("Show FPS", "showFPS");
     settingToggle("Show timer", "timer");
     if (settingToggle("Screen shake", "shake")) {
@@ -8435,6 +8431,14 @@ var drawGraphicsSettings = function() {
         settingY += 20;
     }
 };
+var drawSoundSettings = function() {
+    var vol = online.volume, m = Math.round(vol.music * 100), f = Math.round(vol.sfx * 100);
+    m = slider(settingRow("Music"), "music", m, 0, 100, 5, m ? m + "%" : "Off");
+    f = slider(settingRow("Sound effects"), "sounds", f, 0, 100, 5, f ? f + "%" : "Off");
+    if (m !== Math.round(vol.music * 100) || f !== Math.round(vol.sfx * 100)) {
+        online.setVolume(m / 100, f / 100);       // (the website remembers these)
+    }
+};
 var drawPausePanel = function() {
     card(150, 120, 300, 320, "Paused", "Q");
     if (button(190, 190, 220, 48, "Resume", true)) {
@@ -8454,9 +8458,9 @@ var drawPausePanel = function() {
     }
 };
 var drawSettingsPanel = function() {
-    var i, names = ["Game", "Graphics"];
+    var i, names = online && online.volume ? ["Game", "Graphics", "Audio"] : ["Game", "Graphics"];
     card(50, 40, 500, 520, "Settings", "O");
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < names.length; i++) {
         if (slot(72 + i * 120, 94, 112, 30, settingsTab === i) && clicked) {
             settingsTab = i;
             sliding = "";
@@ -8466,7 +8470,9 @@ var drawSettingsPanel = function() {
         write(names[i], 128 + i * 120, 109, 16, settingsTab === i ? UI.yellow : UI.cream, true);
     }
     settingY = 118;
-    if (settingsTab) {
+    if (settingsTab === 2) {
+        drawSoundSettings();
+    } else if (settingsTab) {
         drawGraphicsSettings();
     } else {
         drawGameSettings();
