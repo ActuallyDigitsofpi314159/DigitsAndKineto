@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.16
+Current Version - 1.1.17
 
 Patch Notes
 [
@@ -371,6 +371,14 @@ v1.1.15
 v1.1.16
   - Stacked slime wobbles no more than a single block
   - Honey blocks join up without seams
+
+v1.1.17
+  - Slime is bouncy to land on, and easier to jump from than before
+  - Joined slime wobbles as one, without seams
+  - The blinking spikes slide in and out
+  - One-way walls have their bar on the side that stops you
+  - Magnets show where they reach. Balloons pop if you jump on them
+  - The level with every block is the tutorial now, and you can open it in the editor
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -1822,7 +1830,7 @@ var BLOCKS = {
     b: {name: "Dark gray", tip: "Solid", solid: true, sides: true},
     g: {name: "Light gray", tip: "Solid", solid: true, sides: true},
     i: {name: "Ice", tip: "Slippery", solid: true, sides: true},
-    z: {name: "Slime", tip: "Sticky. Jump off its sides", solid: true, sides: true},
+    z: {name: "Slime", tip: "Bouncy to land on, a bit sticky. Jump off its sides", solid: true, sides: true},
     B: {name: "Crumbly", tip: "Breaks if you stand on it too long", solid: true},
     o: {name: "Plank", tip: "Jump up through it. Press down to drop"},
     x: {name: "Trampoline", tip: "Launches you up"},
@@ -2078,7 +2086,7 @@ var templates = [
 
 
 // Every block in one level, to try them all out
-var DEMO = {name: "Everything", map: [
+var DEMO = {name: "Tutorial", map: [
     "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
     "r---------------------------------------------------------bb--------------------------------------f--------------------------r",
     "r----------------------------------------------------------------------------------------------------------------------------r",
@@ -2115,13 +2123,13 @@ var DEMO = {name: "Everything", map: [
     "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
 ], signs: [
     {"level": 0, "sx": 175, "sy": 315, "sText": "Every block is in this level! Flags save your place."},
-    {"level": 0, "sx": 455, "sy": 315, "sText": "Ice, slime, honey, crumbly blocks and a plank"},
+    {"level": 0, "sx": 455, "sy": 315, "sText": "Ice, bouncy slime, honey, crumbly blocks and a plank"},
     {"level": 0, "sx": 1050, "sy": 315, "sText": "Trampoline, belts and a ladder"},
     {"level": 0, "sx": 1680, "sy": 315, "sText": "Moving lifts and a fan"},
     {"level": 0, "sx": 2275, "sy": 315, "sText": "Push the crate onto the plate. Gate B does the opposite of the gate"},
     {"level": 0, "sx": 2870, "sy": 315, "sText": "Jump ring, dash crystal (press C in the air) and gravity flippers"},
     {"level": 0, "sx": 3570, "sy": 315, "sText": "Cannon barrel, grapple point (hold jump) and zipline"},
-    {"level": 0, "sx": 4130, "sy": 700, "sText": "Bubble, clouds, one-way walls, a balloon and a magnet"},
+    {"level": 0, "sx": 4130, "sy": 700, "sText": "Bubble, clouds, one-way walls. Jump on the balloon to pop it. The magnet pulls crates"},
     {"level": 0, "sx": 3325, "sy": 700, "sText": "Spikes, a saw, timed spikes, lava, water and a cannon"},
     {"level": 0, "sx": 2520, "sy": 700, "sText": "Icicle, crusher, lasers (the switch turns them off) and a fire bar"},
     {"level": 0, "sx": 1715, "sy": 700, "sText": "Red and blue blocks, three kinds of keys and doors, teleporters"},
@@ -3551,7 +3559,7 @@ var stepPlayer = function() {
             }
             puff(p.x + p.w / 2, p.y + p.h, 34);
         } else if (!p.jumpLock && ((up && p.jump) || (p.early > 0 && p.late > 0))) {
-            p.yVel = p.lateSlime ? -2.5 : p.onHoney ? -3 : -5;
+            p.yVel = p.lateSlime ? -4.3 : p.onHoney ? -3 : -5;
             p.early = p.late = 0;
             p.squash = -3;
             if (p.ride && p.ride.vx) {
@@ -3562,7 +3570,7 @@ var stepPlayer = function() {
         if (!superJumpActive && !p.onTrampoline && !p.inWind && p.yVel < 0) {
             if (!up) {
                 p.yVel /= 1.15;
-            } else if (!p.onSlime) {
+            } else {
                 p.yVel *= 1.017;
             }
         }
@@ -3691,6 +3699,15 @@ var stepPlayer = function() {
                     }
                 }
             }
+        }
+        // a real fall onto slime springs you back. Holding jump gets more, holding down none
+        if (p.onSlime && wasFalling > 2.5 && !down) {
+            p.yVel = -(up ? Math.min(6.2, wasFalling * 0.85 + 1.4) : Math.min(5.2, wasFalling * 0.75));
+            p.jump = p.onSlime = false;
+            p.jumpLock = true;
+            p.ride = null;
+            superJumpActive = true;     // (letting go doesn't cut it short)
+            p.squash = -5;
         }
         for (c = 0; c < 2; c++) {
             if ((c ? p.floorB : p.floorA) === "B") {
@@ -4022,10 +4039,10 @@ var NEW_BLOCKS = {
     "#": {name: "Green door", tip: "Needs a green key", solid: true, sides: true},
     0: {name: "Bomb", tip: "Touch or shoot it. Breaks cracked walls"},
     "}": {name: "Cracked wall", tip: "A bomb breaks it", solid: true},
-    "{": {name: "Balloon", tip: "Lifts a crate that goes under it"},
+    "{": {name: "Balloon", tip: "Lifts a crate pushed under it. Jump on it or shoot it to pop it"},
     R: {name: "Mirror /", tip: "Bounces bullets", solid: true},
     "`": {name: "Mirror \\", tip: "Bounces bullets", solid: true},
-    ",": {name: "Magnet", tip: "Pulls crates toward it", solid: true}
+    ",": {name: "Magnet", tip: "Pulls crates along its row, and lifts ones under it", solid: true}
 };
 for (var newLetter in NEW_BLOCKS) {
     BLOCKS[newLetter] = NEW_BLOCKS[newLetter];
@@ -4042,7 +4059,7 @@ var tile = function(col) {
     triangle(T, 3, T, T, 3, T);
 };
 var spikeShape = function(out) {
-    var i, h = out ? 20 : 4;
+    var i, h = 4 + 16 * out;        // (true, false or part of the way)
     noStroke();
     fill(70, 74, 100);
     rect(0, T - 5, T, 5);
@@ -4131,7 +4148,7 @@ var oneWay = function(dir) {
     fill(120, 130, 170, 120);
     rect(0, 0, T, T);
     fill(235, 238, 250);
-    rect(dir > 0 ? 0 : T - 5, 0, 5, T);
+    rect(dir > 0 ? T - 5 : 0, 0, 5, T);
     for (i = 0; i < 2; i++) {
         triangle(T / 2 + dir * 9, 10 + i * 15, T / 2 - dir * 4, 4 + i * 15, T / 2 - dir * 4, 16 + i * 15);
     }
@@ -4563,11 +4580,7 @@ var stepShots = function() {
         for (j = things.length - 1; j >= 0 && !gone; j--) {
             e = things[j];
             if (e.kind === "{" && overlaps({x: o.x - 4, y: o.y - 3, w: 8, h: 6}, {x: e.x + 6, y: e.y, w: T - 12, h: 28})) {
-                spray(e.x + T / 2, e.y + 14, 12, 2.4, 1, 26, [[240, 70, 110]]);
-                if (e.crate) {
-                    e.crate.balloon = false;
-                }
-                things.splice(j, 1);
+                popBalloon(j);
                 gone = true;
             }
         }
@@ -4797,6 +4810,14 @@ var stepClouds = function() {
         }
     }
 };
+var popBalloon = function(i) {
+    var e = things[i];
+    spray(e.x + T / 2, e.y + 14, 12, 2.4, 1, 26, [[240, 70, 110]]);
+    if (e.crate) {
+        e.crate.balloon = false;
+    }
+    things.splice(i, 1);
+};
 var stepThings = function() {
     var i, j, o, x, y, k, a, c, r;
     thingTime++;
@@ -4885,6 +4906,23 @@ var stepThings = function() {
                     o.crate = a;
                     a.balloon = true;
                 }
+            }
+            var jumpers = everyone(), jj, hit = false;
+            for (jj = 0; jj < jumpers.length; jj++) {
+                a = jumpers[jj];
+                var falling = a === p ? p.yVel : a.vy !== undefined ? a.vy : a.yVel;
+                if (falling > 0.5 && a.x < o.x + T - 6 && a.x + a.w > o.x + 6 && a.y + a.h > o.y && a.y + a.h < o.y + 18) {
+                    hit = true;
+                    if (a === p) {
+                        p.yVel = -6;
+                        p.jump = false;
+                        superJumpActive = true;
+                    }
+                }
+            }
+            if (hit) {
+                popBalloon(i);
+                continue;
             }
             if (o.crate) {
                 o.x = o.crate.x - 1;
@@ -5615,6 +5653,22 @@ var moveSpecial = function(up, down, left, right) {
 };
 
 // ---- drawing them ----
+// Little arrows drifting in along everywhere a magnet reaches
+var magnetField = function(c, r) {
+    var ways = [[1, 0], [-1, 0], [0, 1]], i, k, dx, dy, at, x, y;
+    noStroke();
+    for (i = 0; i < 3; i++) {
+        dx = ways[i][0];
+        dy = ways[i][1];
+        for (k = 1; k <= 6 && !isSolid(tileAt(c + dx * k, r + dy * k)); k++) {
+            at = k - (time % 40) / 40;
+            x = (c + 0.5 + dx * at) * T;
+            y = (r + 0.5 + dy * at) * T;
+            fill(255, 120, 130, 150 - at * 20);
+            triangle(x - dx * 6, y - dy * 6, x + dx * 3 - dy * 6, y + dy * 3 - dx * 6, x + dx * 3 + dy * 6, y + dy * 3 + dx * 6);
+        }
+    }
+};
 var drawThings = function() {
     var i, j, o, k, a, x, y;
     noStroke();
@@ -5664,6 +5718,8 @@ var drawThings = function() {
             if (o.state < 3) {
                 stamp("M||0|", o.x + (o.state === 1 ? Math.sin(time * 2) * 1.5 : 0), o.y);
             }
+        } else if (o.kind === ",") {
+            magnetField(o.c, o.r);
         } else if (o.kind === "{") {
             stamp("{||0|", o.x, o.y + (o.crate ? 0 : Math.sin(time * 0.06 + i) * 2));
         } else if (o.kind === "bomb") {
@@ -5792,16 +5848,28 @@ var bump = function(c, r, power) {
         bumps.push({c: c, r: r, power: power, age: 0});
     }
 };
-// A whole column of slime squashes as one, standing on its bottom block
+// Slime that touches squashes as one lump, standing on its lowest block
 var bumpStack = function(c, r, power) {
-    var base = r, i;
-    while (tileAt(c, base + 1) === "z" && base - r < 12) {
-        base++;
+    var todo = [[c, r]], seen = {}, cells = [], at, i, low = r, left = c, right = c;
+    while (todo.length && cells.length < 40) {
+        at = todo.shift();
+        if (seen[at[0] + "," + at[1]] || tileAt(at[0], at[1]) !== "z") {
+            continue;
+        }
+        seen[at[0] + "," + at[1]] = true;
+        cells.push(at);
+        low = Math.max(low, at[1]);
+        left = Math.min(left, at[0]);
+        right = Math.max(right, at[0]);
+        todo.push([at[0] + 1, at[1]], [at[0] - 1, at[1]], [at[0], at[1] + 1], [at[0], at[1] - 1]);
     }
-    for (i = r; i <= base; i++) {
-        bump(c, i, power);
+    for (i = 0; i < cells.length; i++) {
+        bump(cells[i][0], cells[i][1], power);
         if (bumps.length) {
-            bumps[bumps.length - 1].base = base;
+            at = bumps[bumps.length - 1];
+            at.base = low;
+            at.mid = (left + right + 1) * T / 2;
+            at.wide = (right - left + 1) * T;
         }
     }
 };
@@ -5985,16 +6053,28 @@ var drawBlocks = function(water) {
                 low = b.base === undefined ? T : (b.base - r + 1) * T;
                 k *= T / low;       // (a tall stack moves no further than one block does)
                 sy = 1 - k;
-                sx = 1 + k * 0.3;
+                sx = 1 + k * 0.3 * (b.wide ? T / b.wide : 1);
             } else if (b) {
                 sx = sy = pop(b.age / 12);
             }
             bent = sx !== 1 || sy !== 1;
             if (bent) {
                 pushMatrix();
-                translate(x + T / 2, y + low);
+                var mid = b && b.mid !== undefined ? b.mid : x + T / 2;
+                translate(mid, y + low);
                 scale(sx, sy);
-                translate(-x - T / 2, -y - low);
+                translate(-mid, -y - low);
+                if (b && b.mid !== undefined) {
+                    // (fills the hairline between blocks while they're stretched)
+                    noStroke();
+                    ink(TONES.z[0]);
+                    if (tileAt(c + 1, r) === "z") {
+                        rect(x + T - 1.5, y + 7, 3, T - 7);
+                    }
+                    if (tileAt(c, r + 1) === "z") {
+                        rect(x, y + T - 1.5, T, 3);
+                    }
+                }
             }
             if (!editingMode && (t === "T" || t === "U" || t === "5" || t === "6") && logicTime % BLINK > BLINK - 30) {
                 x += Math.sin(logicTime * 1.6) * 1.5;       // about to change
@@ -6020,8 +6100,11 @@ var drawBlocks = function(water) {
                 paintSpin(x, y, -time * 6);
             } else if ((t === "_" || t === "V") && !editingMode) {
                 pushMatrix();
-                translate(x, y);
-                spikeShape(spikesOut(t));
+                k = Math.min(1, (logicTime % BLINK) / 12);
+                k = k * k * (3 - 2 * k);
+                // they shiver just before moving
+                translate(x + (logicTime % BLINK > BLINK - 24 ? Math.sin(logicTime * 1.7) : 0), y);
+                spikeShape(spikesOut(t) ? k : 1 - k);
                 popMatrix();
             } else if (t === "t") {
                 paintWarp(x, y, time);

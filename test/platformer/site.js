@@ -364,6 +364,16 @@
         close();
     }
 
+    // the tutorial is yours to poke at: the editor works, and nothing is saved
+    function tutorial() {
+        quiet();
+        editing = false;
+        pe.color(0);
+        load(pe.demo(), true);
+        pe.begin();
+        close();
+    }
+
     // ------------------------------------------------ menus
     var view = '', doomed = '', flashText = '', shared = null, sharedNote = '', tab = 'mine';
     function flash(t) { flashText = t || ''; if (view) show(view); else if (t) pe.say(t.slice(0, 60)); }
@@ -473,7 +483,7 @@
             card('Build', function () { show('home'); }, [
                 el('div', { 'class': 'row two' }, [
                     button('New empty game', function () { var e = addGame('My game', blankGame()); if (e) build(e); }, 'go big'),
-                    button('New from the tour', function () { var e = addGame('The tour', starter); if (e) build(e); }, 'big')
+                    button('New from the tutorial', function () { var e = addGame('Tutorial', starter); if (e) build(e); }, 'big')
                 ]),
                 el('h3', { text: 'Your games' })
             ].concat(rows, [el('p', { text: 'To share a game you have to beat it yourself first, without admin tools.' })]), true);
@@ -501,7 +511,7 @@
                 });
             }
             card('Play', function () { show('home'); }, [
-                button('Try every block (demo level)', function () { capture(); solo(pe.demo()); }, 'go big'),
+                button('Tutorial', function () { capture(); tutorial(); }, 'go big'),
                 el('div', { 'class': 'row two' }, [
                     button('My games', function () { tab = 'mine'; show('solo'); }, tab === 'mine' ? 'picked' : 'quiet'),
                     button('Everyone’s games', function () { tab = 'all'; fetchList(); show('solo'); }, tab === 'all' ? 'picked' : 'quiet')
@@ -1343,7 +1353,7 @@
         P.redraw();
     }
     function ready() {
-        starter = cleanGame(pe.exportGame());
+        starter = cleanGame(pe.demo());
         openShelf();
         pe.skipIntro();
         pe.color(0);
