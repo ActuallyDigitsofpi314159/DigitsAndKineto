@@ -161,8 +161,6 @@ button.picked { --c: var(--blue); --hi: var(--blue-hi); box-shadow: inset 0 0 0 
 .card input, .card select { border-radius: 8px; }
 /* (narrow screens: under the editor's top bar, not on it) */
 @media (max-width: 700px) { body:not(.athome):not(.inmenu) header { top: 48px; } }
-/* (tall screens: the title is at the top, so Back and the account go low) */
-@media (orientation: portrait) { body.athome header { top: auto; bottom: 64px; } }
 
 /* ---- between screens: a giant block that splits into its two triangles ---- */
 #wipe { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
@@ -171,3 +169,34 @@ button.picked { --c: var(--blue); --hi: var(--blue-hi); box-shadow: inset 0 0 0 
 @keyframes sweep-a { to { transform: translate(-52%, -52%); } }
 @keyframes sweep-b { to { transform: translate(52%, 52%); } }
 @media (prefers-reduced-motion: reduce) { #wipe { display: none; } }
+
+/* ---- the library: a big block title, tabs, and a wall of levels ---- */
+#menu.front { padding-top: 54px; }
+.shelf { margin: 0 auto auto; width: min(760px, 100%); display: flex; flex-direction: column; animation: rise .2s ease-out; }
+#menu.still .shelf { animation: none; }
+.brand { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 14px; }
+.logo { margin: 0; line-height: 0; }
+.logo svg { display: block; height: clamp(34px, 9vw, 60px); max-width: 100%; }
+.logo.small svg { height: clamp(20px, 5vw, 32px); }
+.logo .face { fill: #fff; }
+.logo.small .face { fill: var(--yellow); }
+.logo .shade { fill: #000; }
+.tabs { display: flex; gap: 4px; }
+#menu .tabs button { flex: 1; margin: 0; border-radius: 12px 12px 0 0; box-shadow: none; --c: var(--slot); padding: 11px 6px; }
+#menu .tabs button:hover { transform: none; box-shadow: none; }
+#menu .tabs button.on { --c: var(--accent); }
+#menu .tabs button.gear { flex: 0 0 52px; font-size: 18px; }
+#menu .shelf .card { width: 100%; margin: 0; border-radius: 0 0 14px 14px; animation: none; }
+.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
+.games .game { min-width: 0; }
+.games .row { margin: 0; gap: 5px; flex-wrap: nowrap; }
+.games button { padding: 6px 9px; font-size: 13px; }
+.games .row > button.go { flex: 1; }
+.thumb { display: block; width: 100%; aspect-ratio: 240 / 132; border-radius: 8px; image-rendering: auto; }
+.name { flex-shrink: 0; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game input { width: 100%; }
+.game.current { box-shadow: inset 0 0 0 2px var(--yellow); }
+.game.new { justify-content: center; border: 3px dashed var(--line); text-align: center; font-size: 18px; }
+#menu button.like { --c: var(--slot); }
+#menu button.like.on { --c: #d63064; }
+#menu button.big.gold { --c: var(--yellow); color: var(--panel); }

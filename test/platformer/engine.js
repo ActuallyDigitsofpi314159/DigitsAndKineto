@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.19
+Current Version - 1.1.20
 
 Patch Notes
 [
@@ -389,6 +389,10 @@ v1.1.19
   - Screens sweep open when you change between them
   - Remix other people's published games. Share is now called Publish
   - No more hairlines in lava
+
+v1.1.20
+  - One library with tabs: Discover, My levels and Party
+  - Levels show a picture of themselves, and can be liked. Trending, Top and Recent
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -10095,8 +10099,9 @@ var drawHome = function(h) {
         paintEnemy(VW - side * 0.5 - 15, gy - 30, 30, 30, Math.sin(time * 0.02), undefined);
         paintEnemy(VW - side * 0.6 - 15, 190 + Math.sin(time * 0.04) * 40, 30, 30, -1, "F");
     }
-    if (h.backdrop) {       // (the website's other menus sit on top of this)
+    if (h.backdrop) {       // (the website's menus sit on top of this)
         uiOn = true;
+        drawPanels();
         return;
     }
     pushMatrix();
@@ -10181,6 +10186,9 @@ dkSketch.pe = {
     say: say,
     home: function(h) {
         online.home = h;
+    },
+    panelName: function() {
+        return panel;
     },
     // a heading in the game's block letters, as an SVG path
     lettering: function(s) {
