@@ -401,8 +401,8 @@ a.game-card.is-upcoming:hover .cover img,
 }
 .featured-cover .soon-ribbon { top: 26px; right: -46px; width: 210px; padding: 8px 0; font-size: 0.8rem; }
 
-/* [2026-12-16] an event going on in a game (game.js `event`): a tag at the top of its card */
-.featured.has-event { padding-top: calc(clamp(20px, 3.8vw, 42px) + 34px); }
+/* [2026-12-16] an event going on in a game (game.js `event`): a tag at the bottom of its cover,
+   clear of the logo */
 .event-tag {
     position: absolute;
     z-index: 3;
@@ -418,15 +418,16 @@ a.game-card.is-upcoming:hover .cover img,
     box-shadow: 0 6px 18px rgba(216, 30, 42, 0.45);
     animation: event-glow 1.6s ease-in-out infinite alternate;
 }
-.featured .event-tag {
-    top: 14px;
+.featured-cover .event-tag {
+    bottom: 12px;
     left: 50%;
     transform: translateX(-50%);
     font-size: clamp(0.85rem, 1.6vw, 1.05rem);
     padding: 6px 18px 5px;
 }
+.featured.has-event .play-chip { bottom: 58px; }
 .game-card .cover .event-tag {
-    top: 8px;
+    bottom: 8px;
     left: 50%;
     transform: translateX(-50%);
     font-size: 0.72rem;

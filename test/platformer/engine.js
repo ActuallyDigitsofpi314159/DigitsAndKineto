@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.21
+Current Version - 1.1.22
 
 Patch Notes
 [
@@ -396,6 +396,9 @@ v1.1.20
 
 v1.1.21
   - Report a level and say why, from its card or the pause menu
+
+v1.1.22
+  - Every published level was beaten first, so "can't be beaten" is no longer a report
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.

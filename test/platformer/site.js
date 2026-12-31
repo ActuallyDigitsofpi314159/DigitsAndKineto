@@ -578,7 +578,7 @@
         return b;
     }
     // ---- reporting a level: pick why
-    var REASONS = [['words', 'Bad words'], ['picture', 'Rude picture'], ['stolen', 'Copied'], ['broken', 'Can’t be beaten'], ['other', 'Something else']];
+    var REASONS = [['words', 'Bad words'], ['picture', 'Rude picture'], ['stolen', 'Copied'], ['other', 'Something else']];
     var reporting = '', reported = {}, playing = null;
     function reasonPicker(g, redraw) {
         return el('div', { 'class': 'reasons' }, [el('span', { 'class': 'count', text: 'What is wrong with it?' })].concat(REASONS.map(function (r) {
