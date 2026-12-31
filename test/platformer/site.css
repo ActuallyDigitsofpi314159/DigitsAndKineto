@@ -2,10 +2,20 @@
 :root { --panel: #121220; --slot: #26263c; --slot-hi: #3b3b55; --line: #5c5c80; --mute: #a0a2be; --blue: #2468f0; --blue-hi: #5096ff; --green: #00b068; --green-hi: #28d282; --yellow: #ffd63c; --red: #f03232; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--panel); color: #fff; font: 700 14px "Courier New", Courier, monospace; }
 body { display: flex; flex-direction: column; }
-header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; height: 44px; white-space: nowrap; }
-header a { color: var(--mute); text-decoration: none; }
-header a:hover { color: #fff; }
-#status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--mute); text-align: right; font-size: 13px; }
+/* no top bar: a few buttons float over the game, dressed like the game's own */
+header { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; z-index: 5; pointer-events: none; white-space: nowrap; }
+header > * { pointer-events: auto; }
+header a, header button { display: flex; align-items: center; justify-content: center; height: 38px; min-width: 38px; border-radius: 19px; background: rgba(16, 18, 40, .9); color: #fff; text-decoration: none; padding: 0 14px; border: 2px solid rgba(255, 255, 255, .25); }
+header a:hover, header button:hover:not(:disabled) { border-color: var(--yellow); }
+header .beta { display: none; }
+#homeBtn, #pauseBtn { padding: 0; width: 38px; }
+header svg { width: 15px; height: 15px; fill: #fff; }
+#homeBtn { margin-left: auto; }
+#pauseBtn { margin-right: auto; }
+#accountBtn { margin-left: auto; }
+body:not(.athome) header a, body:not(.athome) #accountBtn, body.athome #homeBtn, body.athome #pauseBtn, body.inmenu #homeBtn, body.inmenu #pauseBtn { display: none; }
+#status { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: 90%; overflow: hidden; text-overflow: ellipsis; background: rgba(16, 18, 40, .92); color: var(--yellow); padding: 6px 14px; border-radius: 16px; font-size: 13px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#status.show { opacity: 1; }
 main { flex: 1; min-height: 0; }
 /* (Processing.js rewrites the canvas's own style on touch screens, so the size is set here) */
 canvas { display: block; outline: none; touch-action: none; width: 100% !important; height: 100% !important; }
@@ -30,7 +40,7 @@ html, body { -webkit-user-select: none; user-select: none; }
 input { -webkit-user-select: text; user-select: text; }
 .beta { background: var(--yellow); color: var(--panel); font-size: 11px; letter-spacing: .08em; padding: 2px 6px; }
 [hidden] { display: none !important; }
-#menu { position: fixed; inset: 44px 0 0 0; display: flex; padding: 12px; overflow: auto; background: rgba(0, 0, 0, .6); z-index: 3; }
+#menu { position: fixed; inset: 0; display: flex; padding: 12px; overflow: auto; background: rgba(0, 0, 0, .6); z-index: 3; }
 .card { margin: auto; width: min(420px, 100%); background: var(--panel); padding: 18px 18px 34px; display: flex; flex-direction: column; gap: 10px; animation: rise .18s ease-out;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 34px), calc(100% - 34px) 100%, 0 100%); }
 .card { max-height: max-content; }
@@ -87,8 +97,6 @@ button.picked { --c: var(--blue); --hi: var(--blue-hi); box-shadow: inset 0 0 0 
 .pad button { pointer-events: auto; width: 66px; height: 66px; border-radius: 50%; font-size: 22px; background: rgba(36, 104, 240, .6); touch-action: none; padding: 0; }
 .pad button.small { width: 54px; height: 54px; font-size: 12px; background: rgba(52, 52, 76, .7); }
 .pad button.down { background: #ffd23f; color: #121220; }
-/* the game draws the title screen itself: its in-game buttons aren't needed there */
-body.athome #homeBtn, body.athome #pauseBtn { visibility: hidden; }
 /* the title screen: DASH's tilted grid, a big name and a little guy */
 #menu.still .card { animation: none; }
 #menu.title { background: #f4f8ff; color: #121220; overflow-x: hidden; clip-path: inset(0); }
@@ -131,4 +139,27 @@ body.athome #homeBtn, body.athome #pauseBtn { visibility: hidden; }
 .drift i:nth-child(11) { left: 71%; animation-delay: -13s; } .drift i:nth-child(12) { left: 28%; animation-delay: -10s; }
 @media (prefers-reduced-motion: reduce) { #menu.title::before, .guy, .drift i { animation: none !important; } .drift { display: none; } }
 @media (pointer: coarse) { input, select { font-size: 16px; } #chat { bottom: 100px; } }
-@media (max-width: 520px) { header { gap: 4px; padding: 6px; } header a { font-size: 0; } header a::first-letter { font-size: 18px; } header .beta { display: none; } #status { visibility: hidden; } .pad button { width: 58px; height: 58px; } }
+@media (max-width: 520px) { .pad button { width: 58px; height: 58px; } }
+
+/* ---- the menus, made of the same stuff as the title screen ---- */
+#menu { --accent: #9264e6; }
+#menu[data-kind="play"] { --accent: var(--green); }
+#menu[data-kind="build"], #menu[data-kind="pause"] { --accent: var(--blue); }
+#menu.scenery { background: none; }
+#menu:not(.side):not(.title) .card { clip-path: none; background: rgba(16, 18, 40, .94); border: 3px solid var(--accent); border-radius: 14px; box-shadow: 0 8px 0 rgba(0, 0, 0, .43); padding: 18px; }
+#menu.side { border-right: 4px solid var(--accent); background: rgba(16, 18, 40, .96); }
+.top h2 { flex: 1; min-width: 0; line-height: 0; }
+.top h2 svg { display: block; height: 30px; max-width: 100%; }
+.top h2 .face { fill: #fff; }
+.top h2 .shade { fill: #000; }
+.card .top .beta { border-radius: 9px; }
+#menu button { border-radius: 10px; box-shadow: 0 4px 0 rgba(0, 0, 0, .45); margin-bottom: 4px; background: var(--c); transition: transform .12s, box-shadow .12s, filter .12s; }
+#menu button:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 7px 0 rgba(0, 0, 0, .45); filter: brightness(1.15); }
+#menu button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
+#menu button.picked { box-shadow: inset 0 0 0 3px var(--yellow), 0 4px 0 rgba(0, 0, 0, .45); }
+.card .row.party, .game { border-radius: 10px; }
+.card input, .card select { border-radius: 8px; }
+/* (narrow screens: under the editor's top bar, not on it) */
+@media (max-width: 700px) { body:not(.athome):not(.inmenu) header { top: 48px; } }
+/* (tall screens: the title is at the top, so Back and the account go low) */
+@media (orientation: portrait) { body.athome header { top: auto; bottom: 64px; } }

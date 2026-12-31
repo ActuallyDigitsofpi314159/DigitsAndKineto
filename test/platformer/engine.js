@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.17
+Current Version - 1.1.18
 
 Patch Notes
 [
@@ -379,6 +379,9 @@ v1.1.17
   - One-way walls have their bar on the side that stops you
   - Magnets show where they reach. Balloons pop if you jump on them
   - The level with every block is the tutorial now, and you can open it in the editor
+
+v1.1.18
+  - The website's menus look like the game, and its top bar is gone
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -9752,6 +9755,10 @@ var drawHome = function(h) {
         paintEnemy(VW - side * 0.5 - 15, gy - 30, 30, 30, Math.sin(time * 0.02), undefined);
         paintEnemy(VW - side * 0.6 - 15, 190 + Math.sin(time * 0.04) * 40, 30, 30, -1, "F");
     }
+    if (h.backdrop) {       // (the website's other menus sit on top of this)
+        uiOn = true;
+        return;
+    }
     pushMatrix();
     translate(OX, 0);
     mx -= OX;
@@ -9834,6 +9841,20 @@ dkSketch.pe = {
     say: say,
     home: function(h) {
         online.home = h;
+    },
+    // a heading in the game's block letters, as an SVG path
+    lettering: function(s) {
+        var x = 0, i, j, rowsOf, path, d = "";
+        for (i = 0; i < s.length; i++) {
+            rowsOf = letterOf(s.charAt(i));
+            path = outlineOf(rowsOf);
+            for (j = 0; j < path.length; j++) {
+                d += (j ? "L" : "M") + (x + path[j][0]) + " " + path[j][1];
+            }
+            d += path.length ? "Z" : "";
+            x += rowsOf[0].length + 0.5;
+        }
+        return {d: d, w: x - 0.5, h: 5};
     },
     // slot: your place in a party (0 is red, like DASH)
     color: function(slot) {

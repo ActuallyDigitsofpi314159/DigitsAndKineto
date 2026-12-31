@@ -28,7 +28,13 @@
         get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
         set: function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
     };
-    function status(t) { statusEl.textContent = t; }
+    var statusTimer = 0;
+    function status(t) {                 // a note that shows for a moment
+        statusEl.textContent = t;
+        statusEl.classList.add('show');
+        clearTimeout(statusTimer);
+        statusTimer = setTimeout(function () { statusEl.classList.remove('show'); }, 4000);
+    }
     function el(tag, props, kids) {
         var n = document.createElement(tag), k;
         for (k in props || {}) {
@@ -380,7 +386,7 @@
     var leavingSide = 0, drawn = '';
     var invites = [], here = null;     // party invites waiting, and how many are online
     function close() {
-        document.body.classList.remove('athome');
+        document.body.classList.remove('athome', 'inmenu');
         if (pe) pe.home(null);
         var wasSide = view === 'pause';
         view = '';
@@ -395,11 +401,27 @@
         canvas.focus();
         layoutTouch();
     }
+    // headings are built from the same blocks as the game's title
+    function heading(title) {
+        var h = el('h2', { 'aria-label': title }), art = pe.lettering(title), NS = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 ' + (art.w + 0.5) + ' ' + (art.h + 0.5));
+        svg.setAttribute('aria-hidden', 'true');
+        [['shade', 'translate(0.45 0.45)'], ['face', '']].forEach(function (layer) {
+            var path = document.createElementNS(NS, 'path');
+            path.setAttribute('class', layer[0]);
+            path.setAttribute('transform', layer[1]);
+            path.setAttribute('d', art.d);
+            svg.appendChild(path);
+        });
+        h.appendChild(svg);
+        return h;
+    }
     function card(title, back, kids, wide) {
         var box = el('div', { 'class': 'card' + (wide ? ' wide' : '') }, [
             el('div', { 'class': 'top' }, [
                 back ? button('←', back, 'quiet') : null,
-                el('h2', { text: title }),
+                heading(title),
                 el('span', { 'class': 'beta', text: 'BETA' })
             ])
         ]);
@@ -421,7 +443,12 @@
         menu.classList.toggle('side', name === 'pause');
         menu.hidden = false;
         document.body.classList.toggle('athome', name === 'home');
-        if (name !== 'home') pe.home(null);
+        // the menus sit on the game's own scenery, unless there is a game going on behind them
+        var scenery = name !== 'home' && name !== 'pause' && !(mp && mp.active() && round);
+        if (name !== 'home') pe.home(scenery ? { backdrop: true, go: function () {} } : null);
+        document.body.classList.toggle('inmenu', name !== 'home');
+        menu.classList.toggle('scenery', scenery);
+        menu.setAttribute('data-kind', name === 'solo' ? 'play' : name === 'build' ? name : name === 'pause' ? 'pause' : 'multi');
         if (!(mp && mp.active())) pe.online.paused = true;
         else pe.online.still = true;
         pe.release();
@@ -1339,7 +1366,7 @@
     // as sharp as the screen, and drawn in step with it
     function size() {
         if (!pe) return;
-        var w = Math.max(200, window.innerWidth), h = Math.max(200, window.innerHeight - 44);
+        var w = Math.max(200, window.innerWidth), h = Math.max(200, window.innerHeight);
         var scale = Math.min(2, window.devicePixelRatio || 1);
         pe.size(Math.round(w * scale), Math.round(h * scale), scale);
     }
@@ -1400,7 +1427,7 @@
     }
     var sketch = new window.Processing.Sketch(function (p) {
         P = p;
-        p.size(Math.max(200, window.innerWidth), Math.max(200, window.innerHeight - 44));
+        p.size(Math.max(200, window.innerWidth), Math.max(200, window.innerHeight));
         p.frameRate(60);
         // what Khan Academy does differently from plain Processing.js
         var R = Math.PI / 180, rot = p.rotate, arc = p.arc;
