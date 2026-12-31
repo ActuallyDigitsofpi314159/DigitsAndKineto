@@ -35,19 +35,11 @@ a.lr-link { color: var(--accent); }
 .lr-checks label { align-items: flex-start; } .lr-checks input { flex: none; }
 /* [2026-12-31] Learn's new look (Kineto's sketch). The opening page: Learn, and a button for each language.
    A language's page: its sections in a tab down the left (always there on wide screens, pulled out with the
-   arrow at the start of the header on phones) and the map. Outlines float behind both pages. */
-html { --lr-purple: #a9a2f7; --lr-shade: rgba(155, 89, 255, .2); --lr-shade-2: rgba(155, 89, 255, .28); --lr-line: rgba(165, 139, 255, .3); }
-html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, .11); --lr-shade-2: rgba(124, 92, 255, .17); --lr-line: rgba(124, 92, 255, .24); }
+   arrow at the start of the header on phones) and the map. Outlines float behind both pages (backdrop.js). */
+html { --lr-purple: #a9a2f7; --lr-shade: rgba(155, 89, 255, .2); --lr-shade-2: rgba(155, 89, 255, .28); }
+html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, .11); --lr-shade-2: rgba(124, 92, 255, .17); }
 #app { position: relative; z-index: 1; }
 .lr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* the outlines behind: four shapes that drift across and turn (they stay still when motion is turned off) */
-.lr-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.lr-bg i { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); transform: translate(var(--xm), var(--ym)); animation: lr-drift var(--t) linear var(--d) infinite; will-change: transform; }
-.lr-bg svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--lr-line); stroke-width: 2; stroke-linejoin: round; animation: lr-turn var(--r) linear var(--e) infinite var(--w); }
-.lr-bg svg * { vector-effect: non-scaling-stroke; }
-@keyframes lr-drift { from { transform: translate(var(--x0), var(--y0)); } to { transform: translate(var(--x1), var(--y1)); } }
-@keyframes lr-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .lr-bg i, .lr-bg svg { animation: none; } }
 /* the opening page: Learn sits at the left edge of the centered line under it */
 .lr-open { display: flex; flex-direction: column; align-items: center; padding: clamp(34px, 9vh, 104px) 0 40px; }
 .lr-intro { max-width: 100%; }
@@ -198,6 +190,7 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 <div class="lr-up" id="up" style="display:none"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/ace.js"></script>
+<script src="backdrop.js"></script>
 <script src="course.js"></script>
 <script>
 (function () {
@@ -402,29 +395,6 @@ function langPage(L) {
     cleanups.push(on(window, 'resize', function () { if (open && !narrow()) setOpen(false); fit(); spy(); }));
 }
 
-// ---- the outlines behind the opening page and the language pages ----
-// (a square with round corners, a four-pointed star, a half circle and a circle, drifting across and turning)
-var bg = null;
-var OUTLINES = ['<rect x="20" y="20" width="60" height="60" rx="15"/>', '<path d="M50 5Q55.5 44.5 95 50 55.5 55.5 50 95 44.5 55.5 5 50 44.5 44.5 50 5Z"/>', '<path d="M12 63H88A38 38 0 0 0 12 63Z"/>', '<circle cx="50" cy="50" r="37"/>'];
-function backdrop(show) {
-    if (bg) { bg.hidden = !show; return; }
-    if (!show) return;
-    bg = el('div', { 'class': 'lr-bg', 'aria-hidden': 'true' });
-    var w = innerWidth, h = innerHeight, phone = w < 600, n = Math.max(6, Math.min(20, Math.round(w * h / 95000)));
-    function px(v) { return Math.round(v) + 'px'; }
-    for (var k = 0; k < n; k++) {
-        var s = Math.round((phone ? 28 : 36) + Math.random() * (phone ? 44 : 64)), across = k % 5 < 3, flip = Math.random() < 0.5;
-        var from = Math.random() * 100, to = Math.max(-5, Math.min(105, from + Math.random() * 40 - 20)), t = 80 + Math.random() * 90, r = 30 + Math.random() * 50;
-        var ends = across ? ['-' + px(s + 40), 'calc(100vw + 40px)'] : ['calc(100vh + 40px)', '-' + px(s + 40)];
-        if (flip) ends.reverse();
-        var unit = across ? 'vh' : 'vw', side0 = 'calc(' + r1(from) + unit + ' - ' + px(s / 2) + ')', side1 = 'calc(' + r1(to) + unit + ' - ' + px(s / 2) + ')';
-        var i = el('i', { style: '--s:' + px(s) + ';--x0:' + (across ? ends[0] : side0) + ';--y0:' + (across ? side0 : ends[0]) + ';--x1:' + (across ? ends[1] : side1) + ';--y1:' + (across ? side1 : ends[1]) +
-            ';--xm:calc(' + r1(Math.random() * 100) + 'vw - ' + px(s / 2) + ');--ym:calc(' + r1(Math.random() * 100) + 'vh - ' + px(s / 2) + ');--t:' + r1(t) + 's;--d:-' + r1(Math.random() * t) + 's;--r:' + r1(r) + 's;--e:-' + r1(Math.random() * r) + 's;--w:' + (Math.random() < 0.5 ? 'normal' : 'reverse') });
-        i.innerHTML = '<svg viewBox="0 0 100 100" focusable="false">' + OUTLINES[k % 4] + '</svg>';
-        bg.appendChild(i);
-    }
-    document.body.insertBefore(bg, document.body.firstChild);
-}
 var cleanups = [];
 function on(t, n, f) { t.addEventListener(n, f); return function () { t.removeEventListener(n, f); }; }
 
@@ -667,7 +637,7 @@ function route() {
     app.textContent = ''; setUp(null);
     if (/#$/.test(location.href)) history.replaceState(null, '', location.pathname + location.search); // (Learn's link is #: no bare # left behind)
     var h = location.hash.slice(1), r = /^record\/(\w+)$/.exec(h), it = ITEMS[itemIndex(r ? r[1] : h)], lang = langById(h);
-    backdrop(!it);
+    DKLearnBg(!it); // (Learn's outlines, backdrop.js: behind the opening page and a language's page)
     if (lang) langPage(lang);
     else if (!it) opening();
     else if (r && it.type === 'video') recorder(it);

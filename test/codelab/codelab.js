@@ -4555,7 +4555,7 @@
     function lessonPage(id) {
         page.classList.remove('is-wide');
         root.innerHTML = '<p class="cl-wait">Loading the lesson\u2026</p>';
-        lessonFiles = lessonFiles || ['course.js', 'coach.js', 'lesson.js'].reduce(function (before, f) {
+        lessonFiles = lessonFiles || ['backdrop.js', 'course.js', 'coach.js', 'lesson.js'].reduce(function (before, f) {
             return before.then(function () {
                 return new Promise(function (ok, no) {
                     var s = document.createElement('script');
@@ -4575,6 +4575,7 @@
         onWho = null;
         if (menuOpen) menuOpen.close();
         hideHover();
+        if (window.DKLearnBg) window.DKLearnBg(false); // [2026-12-31] Learn's floating outlines are only behind a lesson (it shows them again)
         var prof = profileName();
         var q0 = qs();
         markNav(prof !== null ? '' : q0.get('contests') || q0.get('contest') ? 'contests' : q0.get('contributors') ? 'contributors' : q0.get('faq') ? 'faq' : (q0.get('docs') || q0.get('doc')) && !q0.get('new') ? 'docs' : q0.get('p') || q0.get('new') || q0.get('notes') ? '' : 'browse');
