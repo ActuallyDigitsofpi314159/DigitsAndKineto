@@ -163,3 +163,11 @@ button.picked { --c: var(--blue); --hi: var(--blue-hi); box-shadow: inset 0 0 0 
 @media (max-width: 700px) { body:not(.athome):not(.inmenu) header { top: 48px; } }
 /* (tall screens: the title is at the top, so Back and the account go low) */
 @media (orientation: portrait) { body.athome header { top: auto; bottom: 64px; } }
+
+/* ---- between screens: a giant block that splits into its two triangles ---- */
+#wipe { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+#wipe i { position: absolute; inset: -2px; background: #121220; clip-path: polygon(0 0, 100% 0, 0 100%); animation: sweep-a .45s cubic-bezier(.5, 0, .3, 1) forwards; }
+#wipe i + i { background: #1d1d2b; clip-path: polygon(100% 0, 100% 100%, 0 100%); animation-name: sweep-b; }
+@keyframes sweep-a { to { transform: translate(-52%, -52%); } }
+@keyframes sweep-b { to { transform: translate(52%, 52%); } }
+@media (prefers-reduced-motion: reduce) { #wipe { display: none; } }

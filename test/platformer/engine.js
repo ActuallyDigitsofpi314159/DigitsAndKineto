@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.18
+Current Version - 1.1.19
 
 Patch Notes
 [
@@ -383,6 +383,13 @@ v1.1.17
 v1.1.18
   - The website's menus look like the game, and its top bar is gone
 
+v1.1.19
+  - Ultra quality (beta): lights, shadows and glow
+  - Nine new templates, and the list scrolls
+  - Screens sweep open when you change between them
+  - Remix other people's published games. Share is now called Publish
+  - No more hairlines in lava
+
 ]
 I allow the levels in this to be used in a collection of platformer levels.
 (remove that if you don't want them to be)
@@ -474,7 +481,8 @@ var settings = {
     wobble: true,       // blocks that bounce, float and pop in
     grid: true,         // the grid in the editor
     showFPS: false,
-    timer: false        // show how long you have been playing
+    timer: false,       // show how long you have been playing
+    ultra: false        // (beta) real lights and shadows
 };
 
 
@@ -2144,6 +2152,134 @@ var DEMO = {name: "Tutorial", map: [
     {"level": 0, "sx": 3465, "sy": 1085, "sText": "Pass the line and the lava rises. Climb to the portal!"}
 ]};
 templates.push(DEMO);
+templates.push({name: "Ice rink", map: [
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r--------$-------$$-------$------------r",
+    "r---------------iii--------------------r",
+    "r--------------------------------------r",
+    "r-@---------s--------s-------s------p--r",
+    "rrrrriiiiiiiiiiiiiiiiiiiiiiiiiiiiirrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
+templates.push({name: "Slime park", map: [
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r------------------$------$---p--r",
+    "r------------$---------rrrrrrrrrrr",
+    "r-@--------rrrrr-------rrrrrrrrrrr",
+    "rrrrrrzzzrrrrrrrrrzzzrrrrrrrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
+templates.push({name: "Lava hop", map: [
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r--------------------------------------r",
+    "r------$------$-------$-------$--------r",
+    "r--------------------------------------r",
+    "r-@---------------C-----------------p--r",
+    "rrrrrrlllrrrrllllrrrrlllrrrrrllllrrrrrrr",
+    "rrrrrrlllrrrrllllrrrrlllrrrrrllllrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
+templates.push({name: "Crate push", map: [
+    "r------------------------------r",
+    "r-------------------r----------r",
+    "r-------------------r----------r",
+    "r-------------------r----------r",
+    "r-------------------r----------r",
+    "r-------------------r----------r",
+    "r-------------------Q----------r",
+    "r---------$---------Q----------r",
+    "r-@----X------q-----Q---$---p--r",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
+templates.push({name: "Cloud climb", map: [
+    "r----------------------------r",
+    "r----------------------------r",
+    "r----------------------------r",
+    "r----------------------------r",
+    "r----------------------------r",
+    "r----------------------------r",
+    "r-----------------$-------p--r",
+    "r-------------$--mmm-rrrrrrrrr",
+    "r---------$--mmm-------------r",
+    "r-----$--mmm-----------------r",
+    "r-@--mmm---------------------r",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
+templates.push({name: "Factory", map: [
+    "r------------------------------------------r",
+    "r------------------------------------------r",
+    "r------------------------------------------r",
+    "r------------------------------------------r",
+    "r------------------------------------------r",
+    "r---------$----------------------$---------r",
+    "r------------------------------------------r",
+    "r------------------------------------------r",
+    "r-@---------s----C----_---V-------------p--r",
+    "rrrrrr)))))))))rrrrrrrrrrrrrr((((((((rrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
+templates.push({name: "Lagoon", map: [
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r--------------------------------r",
+    "r-@---------------------------p--r",
+    "rrrrrrrwwwwwwwwwwwwwwwwwwwwrrrrrrr",
+    "rrrrrrrwwwwwwwww$wwwwwwwwwwrrrrrrr",
+    "rrrrrrrwwww$wwwrrwwwwwwwwwwrrrrrrr",
+    "rrrrrrrwwwwwwwwrrwwwww$wwwwrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
+templates.push({name: "Lock and key", map: [
+    "r----------------------------------r",
+    "r-------------------r--------------r",
+    "r-------------------r--------------r",
+    "r-------------------r--------------r",
+    "r-------------------r--------------r",
+    "r-------------------r--------------r",
+    "r-------------------r------$-------r",
+    "r----------------$--K--------------r",
+    "r--------rrr--------K--------------r",
+    "r-@------rrr--k-----K---E------p---r",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
+templates.push({name: "Boss arena", map: [
+    "r------------------------------r",
+    "r------------------------------r",
+    "r------------------------------r",
+    "r------------------------------r",
+    "r------------------------------r",
+    "r------------------------------r",
+    "r------------------------------r",
+    "r------------------------------r",
+    "r--------oooo--------oooo------r",
+    "r------------------------------r",
+    "r-@-G-I----------9----------p--r",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+]});
 
 
 // ========================== 4. LEVEL LOADING ==========================
@@ -6001,7 +6137,10 @@ var drawPieces = function(c0, c1, r0, r1, water, liquidsOnly) {
             w = (to - c) * T;
             h = (down - r) * T;
             if (LIQUIDS[t]) {
-                paintLiquid(x, y, w, h, k === 2, !settings.waves ? 0 : time, LIQUIDS[t][0], LIQUIDS[t][1]);
+                // lava laps over its neighbours by a hair, or a line shows between the pieces
+                // (water is see-through, so there an overlap would show as a line)
+                i = t === "l" ? 0.35 : 0;
+                paintLiquid(x - i, y - (k === 2 ? 0 : i), w + i * 2, h + (k === 2 ? i : i * 2), k === 2, !settings.waves ? 0 : time, LIQUIDS[t][0], LIQUIDS[t][1]);
             } else {
                 ink(t === "r" ? th.body : TONES[t][0]);
                 rect(x - 0.25, y - 0.25, w + 0.5, h + 0.5);
@@ -6852,6 +6991,141 @@ var drawStrikes = function() {
     }
     noStroke();
 };
+// ---- Ultra (beta): the level is dim, and things in it give off real light ----
+// What shines: colour and how far it reaches
+var SHINES = {
+    l: ["255,120,40", 150], p: ["120,230,255", 190], $: ["255,205,70", 80], C: ["110,255,150", 120], x: ["255,80,200", 100],
+    "]": ["255,60,60", 110], "[": ["255,60,60", 110], ";": ["255,60,60", 110], "*": ["255,130,30", 140], d: ["90,220,255", 110],
+    O: ["255,230,90", 100], k: ["255,215,90", 90], w: ["60,140,255", 80], f: ["190,120,255", 100]
+};
+var lightSheet = null;
+// Where a light can see: rays step out until they hit something solid
+var lightReach = function(x, y, far) {
+    var out = [], i, d, a, dx, dy;
+    for (i = 0; i < 360; i++) {
+        a = i / 360 * Math.PI * 2;
+        dx = Math.cos(a);
+        dy = Math.sin(a);
+        for (d = 4; d < far && !isSolid(tileAt(fl((x + dx * d) / T), fl((y + dy * d) / T))); d += 4) {}
+        d = Math.min(far, d + 12);      // (a little way in, so the face it hits is lit)
+        out.push([x + dx * d, y + dy * d]);
+    }
+    return out;
+};
+var glow = function(g, x, y, far, rgb, strength) {
+    var fade = g.createRadialGradient(x, y, 0, x, y, far);
+    fade.addColorStop(0, "rgba(" + rgb + "," + strength + ")");
+    fade.addColorStop(0.45, "rgba(" + rgb + "," + strength * 0.45 + ")");
+    fade.addColorStop(1, "rgba(" + rgb + ",0)");
+    g.fillStyle = fade;
+};
+var drawLight = function() {
+    var ctx = context(), c, r, t, i, m, g, seen, lamps = [], x, y, far, me = null, shadows = 5;
+    if (!ctx || !ctx.getTransform || typeof document === "undefined") {
+        return;
+    }
+    var halfW = MIDX / cam.zoom + T * 4, halfH = MIDY / cam.zoom + T * 4;
+    for (r = Math.max(0, fl((cam.y - halfH) / T)); r <= Math.min(rows - 1, fl((cam.y + halfH) / T)); r++) {
+        for (c = Math.max(0, fl((cam.x - halfW) / T)); c <= Math.min(cols - 1, fl((cam.x + halfW) / T)); c++) {
+            t = live[r][c];
+            // only the surface of a pool shines, and every other block of it is enough
+            if (!SHINES[t] || ((t === "l" || t === "w") && (c % 2 || tileAt(c, r - 1) === t))) {
+                continue;
+            }
+            x = c * T + T / 2 + (t === "l" || t === "w" ? T / 2 : 0);
+            lamps.push({x: x, y: r * T + (t === "l" || t === "w" ? 2 : T / 2), rgb: SHINES[t][0], far: SHINES[t][1], flicker: t === "l" || t === "*"});
+        }
+    }
+    // the closest ones get shadows
+    lamps.sort(function(a, b) {
+        return Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y);
+    });
+    lamps.length = Math.min(lamps.length, 48);
+    if (deathTimer === 0 && !dead) {
+        me = {x: p.x + p.w / 2, y: p.y + p.h / 2, rgb: "255,236,200", far: 330, mine: true};
+    }
+    for (i = 0; i < shots.length && i < 12; i++) {
+        lamps.push({x: shots[i].x, y: shots[i].y, rgb: "255,220,120", far: 90});
+    }
+    if (!lightSheet) {
+        lightSheet = document.createElement("canvas");
+    }
+    var W = Math.ceil(ctx.canvas.width / 2), H = Math.ceil(ctx.canvas.height / 2);
+    if (lightSheet.width !== W || lightSheet.height !== H) {
+        lightSheet.width = W;
+        lightSheet.height = H;
+    }
+    g = lightSheet.getContext("2d");
+    m = ctx.getTransform();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = "rgb(112,116,170)";                     // how dark it is where no light falls
+    g.fillRect(0, 0, W, H);
+    g.setTransform(m.a / 2, m.b / 2, m.c / 2, m.d / 2, m.e / 2, m.f / 2);
+    g.globalCompositeOperation = "lighter";
+    var all = me ? [me].concat(lamps) : lamps;
+    for (i = 0; i < all.length; i++) {
+        t = all[i];
+        far = t.far * (t.flicker ? 1 + Math.sin(time * 0.17 + t.x) * 0.06 : 1);
+        glow(g, t.x, t.y, far, t.rgb, 0.95);
+        g.beginPath();
+        if (t.mine || shadows > 0) {
+            if (!t.mine) {
+                shadows--;
+            }
+            seen = lightReach(t.x, t.y, far);
+            g.moveTo(seen[0][0], seen[0][1]);
+            for (c = 1; c < seen.length; c++) {
+                g.lineTo(seen[c][0], seen[c][1]);
+            }
+        } else {
+            g.arc(t.x, t.y, far, 0, Math.PI * 2);
+        }
+        g.fill();
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.filter = "blur(" + Math.round(5 * cam.zoom * U) + "px)";         // soft edges to the shadows
+    ctx.drawImage(lightSheet, -20, -20, W * 2 + 40, H * 2 + 40);
+    ctx.restore();
+    // bloom: bright things spill over what's around them
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (i = 0; i < lamps.length; i++) {
+        t = lamps[i];
+        far = t.far * 0.42;
+        glow(ctx, t.x, t.y, far, t.rgb, 0.32);
+        ctx.fillRect(t.x - far, t.y - far, far * 2, far * 2);
+    }
+    if (me) {
+        glow(ctx, me.x, me.y, 46, "255,230,190", 0.22);
+        ctx.fillRect(me.x - 46, me.y - 46, 92, 92);
+    }
+    // slanting shafts of moonlight, and darker corners
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    var wide = ctx.canvas.width, tall = ctx.canvas.height;
+    for (i = 0; i < 4; i++) {
+        x = wrapTo(i * wide * 0.31 + Math.sin(time * 0.004 + i * 2) * 60 - cam.x * 0.3, wide * 1.4) - wide * 0.2;
+        g = ctx.createLinearGradient(0, 0, 0, tall);
+        g.addColorStop(0, "rgba(170,200,255," + (0.085 + Math.sin(time * 0.02 + i) * 0.025) + ")");
+        g.addColorStop(1, "rgba(170,200,255,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + wide * 0.07, 0);
+        ctx.lineTo(x - wide * 0.12, tall);
+        ctx.lineTo(x - wide * 0.27, tall);
+        ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    g = ctx.createRadialGradient(wide / 2, tall / 2, Math.min(wide, tall) * 0.35, wide / 2, tall / 2, Math.max(wide, tall) * 0.75);
+    g.addColorStop(0, "rgba(0,0,20,0)");
+    g.addColorStop(1, "rgba(0,0,20,0.4)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, wide, tall);
+    ctx.restore();
+};
 var drawWorld = function() {
     var i, o, sx = 0, sy = 0;
     if (shake > 0.2) {
@@ -6965,6 +7239,9 @@ var drawWorld = function() {
     drawEffects();
     if (!editingMode) {
         drawStrikes();
+    }
+    if (settings.ultra && !editingMode) {
+        drawLight();
     }
     drawPopups();
     if (hitboxes) {
@@ -7241,7 +7518,7 @@ var chooseBlock = function(t) {
 };
 var setEditing = function(on) {
     if (on && visiting()) {
-        say("This is the host's level. Leave the party to edit yours");
+        say(online.live ? "This is the host's level. Leave the party to edit yours" : "You're in play mode!");
         return;
     }
     if (editingMode) {
@@ -7775,27 +8052,78 @@ var drawBlocksPanel = function() {
     drawHotbar(0, top);
     drawDrag(0, top);
 };
+var NEW = {x: 66, y: 94, w: 462, h: 450, step: 148};
+var newScroll = 0, newPress = null;
+var newMost = function() {
+    return Math.max(0, Math.ceil((templates.length + 1) / 3) * NEW.step - NEW.h);
+};
+var scrollNew = function(by) {
+    newScroll = limit(newScroll + by, 0, newMost());
+};
 var drawNewPanel = function() {
-    var i, x, y, copy;
+    var i, x, y, copy, k, hot, picked = -1, ctx = context(), most = newMost();
     card(50, 40, 500, 520, "New level", "N");
+    var inside = over(NEW.x, NEW.y, NEW.w, NEW.h), bar = Math.max(30, NEW.h * NEW.h / (NEW.h + most));
+    // drag to scroll. A press that doesn't move picks what's under it
+    if (clicked && over(530, NEW.y, 20, NEW.h)) {
+        newPress = {bar: true, y: my, from: newScroll, moved: true};
+        clicked = false;
+    } else if (clicked && inside) {
+        newPress = {y: my, from: newScroll, moved: false};
+    }
+    if (newPress && mouseIsPressed) {
+        k = my - newPress.y;
+        newPress.moved = newPress.moved || Math.abs(k) > 8;
+        if (newPress.moved) {
+            newScroll = limit(newPress.from + (newPress.bar ? k * most / (NEW.h - bar) : -k), 0, most);
+        }
+    }
+    var release = newPress !== null && !mouseIsPressed;
+    if (keys[UP] || keys[DOWN]) {
+        scrollNew((keys[DOWN] ? 9 : -9) * dt);
+    }
+    if (ctx) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(NEW.x, NEW.y, NEW.w, NEW.h);
+        ctx.clip();
+    }
     for (i = 0; i <= templates.length; i++) {
         copy = i === templates.length;          // the last one copies this level
-        x = 70 + (i % 3) * 157;
-        y = 98 + fl(i / 3) * 148;
-        var hot = slot(x, y, 146, 138), k = glideTo("map" + i, hot ? 1 : 0, 0.2);
-        drawMiniMap(copy ? grid : templates[i].map, x + 12 - k * 5, y + 10 - k * 4, 122 + k * 10, 94 + k * 8);
-        textAlign(CENTER, CENTER);
-        write(copy ? "Copy this one" : templates[i].name, x + 73, y + 122, 16, UI.cream, true);
-        if (hot && clicked) {
-            if (copy) {
-                duplicateLevel();
-            } else {
-                addLevel(templates[i].map, templates[i].name);
-                placeSigns(templates[i].signs);
-            }
-            closePanel();
-            return;
+        x = 70 + (i % 3) * 153;
+        y = 98 + fl(i / 3) * NEW.step - newScroll;
+        // (without a canvas to clip with, only what fits whole is drawn)
+        if (y + 138 < NEW.y || y > NEW.y + NEW.h || (!ctx && (y < NEW.y || y + 138 > NEW.y + NEW.h))) {
+            continue;
         }
+        hot = slot(x, y, 142, 138) && inside;
+        k = glideTo("map" + i, hot ? 1 : 0, 0.2);
+        drawMiniMap(copy ? grid : templates[i].map, x + 11 - k * 5, y + 10 - k * 4, 120 + k * 10, 94 + k * 8);
+        textAlign(CENTER, CENTER);
+        write(copy ? "Copy this one" : templates[i].name, x + 71, y + 122, 15, UI.cream, true);
+        if (hot && release && !newPress.moved) {
+            picked = i;
+        }
+    }
+    if (ctx) {
+        ctx.restore();
+    }
+    noStroke();
+    ink(UI.slot);
+    rect(534, NEW.y, 8, NEW.h, 4);
+    ink(UI.cream, 190);
+    rect(534, NEW.y + (NEW.h - bar) * (most ? newScroll / most : 0), 8, bar, 4);
+    if (release) {
+        newPress = null;
+    }
+    if (picked >= 0) {
+        if (picked === templates.length) {
+            duplicateLevel();
+        } else {
+            addLevel(templates[picked].map, templates[picked].name);
+            placeSigns(templates[picked].signs);
+        }
+        closePanel();
     }
 };
 // a template's signs, onto the level just made from it
@@ -7974,14 +8302,23 @@ var drawGraphicsSettings = function() {
             now = i;
         }
     }
-    picked = choice(settingRow("Quality"), ["Low", "Medium", "High"], [0, 1, 2], now);
+    if (now === 2 && settings.ultra) {
+        now = 3;
+    }
+    picked = choice(settingRow("Quality"), ["Low", "Med", "High", "Ultra"], [0, 1, 2, 3], now);
     if (picked !== now) {
-        q = QUALITY[picked];
+        q = QUALITY[Math.min(2, picked)];
+        settings.ultra = picked === 3;
         settings.particles = q[0];
         settings.dots = q[1];
         settings.waves = q[2];
         settings.wobble = q[3];
         delag = q[4];
+    }
+    if (settings.ultra) {
+        textAlign(LEFT, CENTER);
+        write("Ultra is a beta: real lights and shadows", 72, settingY + 24, 13, UI.yellow, true);
+        settingY += 20;
     }
 };
 var drawPausePanel = function() {
@@ -9522,6 +9859,8 @@ mousePressed = function() {
 mouseScrolled = function() {
     if (panel === "blocks") {
         scrollInventory(-mouseScroll * 48);     // (ProcessingJS counts up as positive)
+    } else if (panel === "new") {
+        scrollNew(-mouseScroll * 48);
     }
 };
 mouseReleased = function() {
@@ -9595,13 +9934,14 @@ keyPressed = function() {
         return;
     }
     if (k === 71) {                             // G
-        var level3 = delag ? 0 : settings.dots ? 2 : 1, q = QUALITY[(level3 + 1) % 3];
+        var level3 = settings.ultra ? 3 : delag ? 0 : settings.dots ? 2 : 1, next = (level3 + 1) % 4, q = QUALITY[Math.min(2, next)];
+        settings.ultra = next === 3;
         settings.particles = q[0];
         settings.dots = q[1];
         settings.waves = q[2];
         settings.wobble = q[3];
         delag = q[4];
-        say("Quality: " + ["Low", "Medium", "High"][(level3 + 1) % 3]);
+        say("Quality: " + ["Low", "Medium", "High", "Ultra (beta)"][next]);
         return;
     }
     if ((dead || won) && (k === ENTER || k === RETURN || k === 32)) {

@@ -229,7 +229,7 @@
             var at = num(x.at, 0, 1e14);
             if (x.del) { out.games.push({ id: x.id, at: at, del: 1 }); return; }
             var game = cleanGame(x.game);
-            if (game) out.games.push({ id: x.id, at: at, name: cleanText(x.name, 40) || 'My game', game: game, pub: x.pub ? 1 : 0, beat: cleanText(x.beat, 24) });
+            if (game) out.games.push({ id: x.id, at: at, name: cleanText(x.name, 40) || 'My game', game: game, pub: x.pub ? 1 : 0, beat: cleanText(x.beat, 24), base: cleanText(x.base, 24) });
         });
         out.cur = typeof j.cur === 'string' ? j.cur : '';
         return out;
@@ -385,7 +385,17 @@
     function flash(t) { flashText = t || ''; if (view) show(view); else if (t) pe.say(t.slice(0, 60)); }
     var leavingSide = 0, drawn = '';
     var invites = [], here = null;     // party invites waiting, and how many are online
+    // the same two triangles the game uses between its own screens
+    var sweep = byId('wipe'), sweepTimer = 0;
+    function wipe() {
+        sweep.hidden = true;
+        void sweep.offsetWidth;          // (so the animation starts over)
+        sweep.hidden = false;
+        clearTimeout(sweepTimer);
+        sweepTimer = setTimeout(function () { sweep.hidden = true; }, 500);
+    }
     function close() {
+        if (view && view !== 'pause') wipe();
         document.body.classList.remove('athome', 'inmenu');
         if (pe) pe.home(null);
         var wasSide = view === 'pause';
@@ -434,6 +444,7 @@
         var typing = document.activeElement && menu.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
         if (typing && name === view && name !== 'pause') return;     // don't pull a box away mid-word
         if (name !== view) { flashText = ''; doomed = ''; }
+        if (name !== view && name !== 'pause' && view !== 'pause') wipe();
         view = name;
         clearTimeout(leavingSide);
         menu.classList.remove('out');
@@ -491,7 +502,7 @@
                     name,
                     el('div', { 'class': 'row' }, [
                         button('Edit', function () { build(g); }, 'go'),
-                        button(g.pub ? 'Stop sharing' : 'Share', function () { if (g.pub) setShared(g, false); else askShare(g); }),
+                        button(g.pub ? 'Unpublish' : 'Publish', function () { if (g.pub) setShared(g, false); else askShare(g); }),
                         button('Copy', function () { if (addGame((g.name + ' copy').slice(0, 40), g.game)) show('build'); }, 'quiet'),
                         button(doomed === g.id ? 'Sure?' : 'Delete', function () {
                             if (doomed !== g.id) { doomed = g.id; show('build'); return; }
@@ -513,7 +524,7 @@
                     button('New from the tutorial', function () { var e = addGame('Tutorial', starter); if (e) build(e); }, 'big')
                 ]),
                 el('h3', { text: 'Your games' })
-            ].concat(rows, [el('p', { text: 'To share a game you have to beat it yourself first, without admin tools.' })]), true);
+            ].concat(rows, [el('p', { text: 'To publish a game you have to beat it yourself first, without admin tools.' })]), true);
         },
         solo: function () {
             var rows;
@@ -524,7 +535,7 @@
             } else if (!shared) {
                 rows = [el('p', { text: sharedNote || 'Looking for games…' })];
             } else if (!shared.length) {
-                rows = [el('p', { text: 'Nobody has shared a game yet. Share one of yours from Build.' })];
+                rows = [el('p', { text: 'Nobody has published a game yet. Publish one of yours from Build.' })];
             } else {
                 rows = shared.map(function (g) {
                     var staff = S && S.player && S.player.role;
@@ -532,6 +543,7 @@
                         el('span', { 'class': 'grow', text: g.name + (g.held ? ' (hidden until checked)' : '') }),
                         el('span', { 'class': 'count', text: g.by }),
                         button('Play', function () { fetchShared(g.id, solo); }, 'go'),
+                        g.mine ? null : button('Remix', function () { fetchShared(g.id, function (game) { spinOff(game, g.name, g.by); }); }),
                         g.held ? button('Show again', function () { showShared(g); }, 'quiet') : null,
                         g.mine ? null : button(staff ? 'Remove' : 'Report', function () { flagShared(g, staff); }, 'quiet')
                     ]);
@@ -595,7 +607,7 @@
     }
 
     // ------------------------------------------------ shared games
-    function serverSays(e) { return e && e.code === 404 ? 'Shared games aren’t on the server yet.' : (e && e.error) || 'Can’t reach the server.'; }
+    function serverSays(e) { return e && e.code === 404 ? 'Published games aren’t on the server yet.' : (e && e.error) || 'Can’t reach the server.'; }
     function fetchList() {
         if (!S) { sharedNote = 'Can’t reach the server.'; return; }
         sharedNote = '';
@@ -613,16 +625,26 @@
             else flash('That game couldn’t be opened.');
         }, function (e) { flash(serverSays(e)); });
     }
+    // your own copy of someone's game, to change. It keeps their name on it
+    function spinOff(game, name, by) {
+        var tail = by ? ' (' + by + ' remix)' : ' remix';
+        var e = addGame(name.slice(0, Math.max(1, 40 - tail.length)) + tail, game);
+        if (!e) return;
+        e.base = stamp(e.game);
+        keep();
+        build(e);
+    }
     var trial = null;                  // {id, stamp, fair}: beating your own game to share it
     function askShare(g) {
         if (!S || !S.player) { logIn(); return; }
         var why = unshareable(g);
         if (why) { flash(why); return; }
+        if (g.base && g.base === stamp(g.game)) { flash('Change something first: this spin-off is still the same as the original.'); return; }
         if (g.beat === stamp(g.game)) { setShared(g, true); return; }
         capture();
         solo(g.game);
         trial = { id: g.id, stamp: stamp(g.game), fair: true };
-        pe.say('Beat every level to share it');
+        pe.say('Beat every level to publish it');
     }
     function checkTrial() {
         if (!trial || view || (mp && mp.active())) return;
@@ -634,7 +656,7 @@
         trial = null;
         if (!g || t.stamp !== stamp(g.game)) return;
         show('build');
-        if (!t.fair) { flash('Admin tools were on, so that run doesn’t count. Share it again to retry.'); return; }
+        if (!t.fair) { flash('Admin tools were on, so that run doesn’t count. Press Publish to retry.'); return; }
         g.beat = t.stamp;
         setShared(g, true);
     }
@@ -646,7 +668,7 @@
             g.at = Date.now();
             shared = null;
             keep();
-            flash(on ? '“' + g.name + '” is shared. Share again after changes to update it.' : 'Not shared any more.');
+            flash(on ? '“' + g.name + '” is published. Publish again after changes to update it.' : 'Not published any more.');
         }, function (e) { flash(serverSays(e)); });
     }
     function showShared(g) { // staff: a game the automatic check hid
