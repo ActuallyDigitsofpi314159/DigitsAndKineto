@@ -200,3 +200,5 @@ button.picked { --c: var(--blue); --hi: var(--blue-hi); box-shadow: inset 0 0 0 
 #menu button.like { --c: var(--slot); }
 #menu button.like.on { --c: #d63064; }
 #menu button.big.gold { --c: var(--yellow); color: var(--panel); }
+.reasons { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.reasons > span { width: 100%; }

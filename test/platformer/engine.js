@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.20
+Current Version - 1.1.21
 
 Patch Notes
 [
@@ -393,6 +393,9 @@ v1.1.19
 v1.1.20
   - One library with tabs: Discover, My levels and Party
   - Levels show a picture of themselves, and can be liked. Trending, Top and Recent
+
+v1.1.21
+  - Report a level and say why, from its card or the pause menu
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.

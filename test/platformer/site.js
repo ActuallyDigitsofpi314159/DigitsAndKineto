@@ -344,6 +344,8 @@
     function quiet() {                 // back to a normal game: no admin tools, no party tricks
         var o = pe.online;
         trial = null;
+        playing = null;
+        reporting = '';
         o.visiting = o.live = o.paused = o.still = o.worldStop = o.quick = o.passThrough = false;
         pe.share(null);
         o.follow = null;
@@ -575,6 +577,37 @@
         paint();
         return b;
     }
+    // ---- reporting a level: pick why
+    var REASONS = [['words', 'Bad words'], ['picture', 'Rude picture'], ['stolen', 'Copied'], ['broken', 'Can’t be beaten'], ['other', 'Something else']];
+    var reporting = '', reported = {}, playing = null;
+    function reasonPicker(g, redraw) {
+        return el('div', { 'class': 'reasons' }, [el('span', { 'class': 'count', text: 'What is wrong with it?' })].concat(REASONS.map(function (r) {
+            return button(r[1], function () {
+                S.call('/pe/report', { id: g.id, why: r[0] }).then(function () {
+                    reporting = '';
+                    reported[g.id] = true;
+                    status('Reported. Thank you.');
+                    redraw();
+                }, function (e) { status(serverSays(e)); });
+            }, 'quiet');
+        }), [button('Cancel', function () { reporting = ''; redraw(); })]));
+    }
+    function reportButton(g, label, redraw) {
+        if (reported[g.id]) return el('span', { 'class': 'count', text: 'Reported' });
+        var b = button(label, function () {
+            if (!S || !S.player) { logIn(); return; }
+            reporting = g.id;
+            redraw();
+        }, 'quiet flag');
+        b.setAttribute('aria-label', 'Report this level');
+        b.title = 'Report this level';
+        return b;
+    }
+    function reportNote(g) {
+        var said = REASONS.filter(function (r) { return g.why && g.why[r[0]]; }).map(function (r) { return r[1] + ' ' + int(g.why[r[0]], 0, 999); });
+        return el('div', { 'class': 'row' }, [el('span', { 'class': 'count grow', text: '⚑ ' + g.reports + (said.length ? ': ' + said.join(', ') : '') }),
+            button('Clear', function () { showShared(g); }, 'quiet')]);
+    }
     function publishedCard(g) {
         var staff = S && S.player && S.player.role;
         return el('div', { 'class': 'game' }, [
@@ -582,11 +615,17 @@
             el('b', { 'class': 'name', text: g.name + (g.held ? ' (hidden until checked)' : '') }),
             el('div', { 'class': 'row' }, [el('span', { 'class': 'count grow', text: 'by ' + g.by }), likeButton(g)]),
             el('div', { 'class': 'row' }, [
-                button('Play', function () { fetchShared(g.id, solo); }, 'go'),
+                button('Play', function () { fetchShared(g.id, function (game) { solo(game); playing = g; }); }, 'go'),
                 g.mine ? null : button('Remix', function () { fetchShared(g.id, function (game) { spinOff(game, g.name, g.by); }); }),
-                g.held ? button('Show', function () { showShared(g); }, 'quiet') : null,
-                g.mine ? null : button(staff ? '✕' : '⚑', function () { flagShared(g, staff); }, 'quiet flag')
-            ])
+                g.mine ? null : reportButton(g, '⚑', function () { show('solo'); }),
+                staff && !g.mine ? button(doomed === g.id ? 'Sure?' : '✕', function () {
+                    if (doomed !== g.id) { doomed = g.id; show('solo'); return; }
+                    doomed = '';
+                    removeShared(g);
+                }, 'quiet flag') : null
+            ]),
+            reporting === g.id ? reasonPicker(g, function () { show('solo'); }) : null,
+            staff && g.reports ? reportNote(g) : null
         ]);
     }
     function ownCard(g) {
@@ -689,6 +728,7 @@
                 editing || inParty ? null : el('p', { text: 'Hold R to go back to your checkpoint.' }),
                 !inParty && !editing ? button('Restart level', function () { close(); pe.restart(); }, 'big') : null,
                 button('Settings', function () { close(); pe.openSettings(); }, 'big'),
+                playing && !playing.mine && !inParty ? (reporting === playing.id ? reasonPicker(playing, function () { show('pause'); }) : reportButton(playing, 'Report this level', function () { show('pause'); })) : null,
                 editing && !inParty ? button('My games', function () { capture(); show('build'); }, 'big') : null,
                 inParty ? button('Party', function () { openMulti(); }, 'big') : null,
                 inParty ? button('Leave party', function () { mp.leave(); }, 'quiet big') : button('Main menu', function () { capture(); show('home'); }, 'quiet big'),
@@ -723,6 +763,7 @@
                 var t = g.thumb, rows = t && Array.isArray(t.rows) ? t.rows.slice(0, 16).map(function (r) { return String(r).slice(0, 32); }) : null;
                 return { id: String(g.id), name: rude(cleanText(g.name, 40)), by: cleanText(g.by, 16), mine: g.mine === true, held: g.held === true,
                     likes: g.likes === undefined ? undefined : int(g.likes, 0, 1000000), liked: g.liked === true,
+                    reports: int(g.reports, 0, 999), why: g.why && typeof g.why === 'object' ? g.why : null,
                     thumb: rows ? { rows: rows, bg: String(t.bg) } : null };
             }).filter(function (g) { return /^[a-z0-9]{6,32}$/.test(g.id); });
             if (view === 'solo' || view === 'multi') show(view);
@@ -782,21 +823,11 @@
         }, function (e) { flash(serverSays(e)); });
     }
     function showShared(g) { // staff: a game the automatic check hid
-        S.call('/pe/show', { id: g.id }).then(function () { flash('It is back in the list.'); fetchList(); }, function (e) { flash(serverSays(e)); });
+        S.call('/pe/show', { id: g.id }).then(function () { flash('Reports cleared.'); fetchList(); }, function (e) { flash(serverSays(e)); });
     }
-    function flagShared(g, staff) {
-        if (!S || !S.player) { logIn(); return; }
-        S.call(staff ? '/pe/remove' : '/pe/report', { id: g.id }).then(function () {
-            flash(staff ? 'Removed.' : 'Reported. Thank you.');
-            if (staff) fetchList();
-        }, function (e) { flash(serverSays(e)); });
+    function removeShared(g) {          // staff
+        S.call('/pe/remove', { id: g.id }).then(function () { flash('Removed.'); fetchList(); }, function (e) { flash(serverSays(e)); });
     }
-
-    // ------------------------------------------------ parties and game modes
-    var found = [], linked = '', listing = false, listed = false, listKey = '', wantPass = false, passText = '', pick = '', mode = 'together';
-    var round = null;                  // the round being played
-    var turnNo = 0, seenAt = {}, gameNo = '';
-
     function me() { return mp.players().filter(function (p) { return p.me; })[0]; }
     function playerName(id) {
         var p = mp.players().filter(function (x) { return x.id === id; })[0];
