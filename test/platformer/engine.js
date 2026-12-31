@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.25
+Current Version - 1.1.26
 
 Patch Notes
 [
@@ -408,6 +408,9 @@ v1.1.24
 
 v1.1.25
   - Fixed the game crashing when you died, and multiplayer not working, since 1.1.21
+
+v1.1.26
+  - Ultra lighting is much faster
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -7064,16 +7067,49 @@ var SHINES = {
 var lightSheet = null;
 // Where a light can see: rays step out until they hit something solid
 var lightReach = function(x, y, far) {
-    var out = [], i, d, a, dx, dy;
-    for (i = 0; i < 360; i++) {
-        a = i / 360 * Math.PI * 2;
-        dx = Math.cos(a);
-        dy = Math.sin(a);
-        for (d = 4; d < far && !isSolid(tileAt(fl((x + dx * d) / T), fl((y + dy * d) / T))); d += 4) {}
+    var out = [], i, a, dx, dy, c, r, d, sc, sr, nextX, nextY, stepX, stepY;
+    for (i = 0; i < 240; i++) {
+        a = i / 240 * Math.PI * 2;
+        dx = Math.cos(a) || 0.000001;
+        dy = Math.sin(a) || 0.000001;
+        // walk from one square's edge to the next until something solid is in the way
+        c = fl(x / T);
+        r = fl(y / T);
+        sc = dx > 0 ? 1 : -1;
+        sr = dy > 0 ? 1 : -1;
+        stepX = Math.abs(T / dx);
+        stepY = Math.abs(T / dy);
+        nextX = ((dx > 0 ? (c + 1) * T - x : x - c * T) / Math.abs(dx));
+        nextY = ((dy > 0 ? (r + 1) * T - y : y - r * T) / Math.abs(dy));
+        d = 0;
+        while (d < far && !isSolid(tileAt(c, r))) {
+            if (nextX < nextY) {
+                d = nextX;
+                nextX += stepX;
+                c += sc;
+            } else {
+                d = nextY;
+                nextY += stepY;
+                r += sr;
+            }
+        }
         d = Math.min(far, d + 12);      // (a little way in, so the face it hits is lit)
         out.push([x + dx * d, y + dy * d]);
     }
     return out;
+};
+// lamps mostly stay put, so their shadows are only worked out a few times a second
+var lightMemo = {}, lightMemoSize = 0;
+var lightShape = function(x, y, far) {
+    var key = level + ":" + Math.round(x) + ":" + Math.round(y) + ":" + far, memo = lightMemo[key];
+    if (!memo || time - memo.at > 9 || time < memo.at) {
+        if (!memo && ++lightMemoSize > 200) {
+            lightMemo = {};
+            lightMemoSize = 1;
+        }
+        memo = lightMemo[key] = {at: time, seen: lightReach(x, y, far)};
+    }
+    return memo.seen;
 };
 var glow = function(g, x, y, far, rgb, strength) {
     var fade = g.createRadialGradient(x, y, 0, x, y, far);
@@ -7113,7 +7149,9 @@ var drawLight = function() {
     if (!lightSheet) {
         lightSheet = document.createElement("canvas");
     }
-    var W = Math.ceil(ctx.canvas.width / 2), H = Math.ceil(ctx.canvas.height / 2);
+    // Drawn small and stretched back up: the stretching softens the shadow edges for free
+    // (blurring the whole screen every frame was far too slow)
+    var small = 8, W = Math.ceil(ctx.canvas.width / small), H = Math.ceil(ctx.canvas.height / small);
     if (lightSheet.width !== W || lightSheet.height !== H) {
         lightSheet.width = W;
         lightSheet.height = H;
@@ -7124,7 +7162,7 @@ var drawLight = function() {
     g.globalCompositeOperation = "source-over";
     g.fillStyle = "rgb(112,116,170)";                     // how dark it is where no light falls
     g.fillRect(0, 0, W, H);
-    g.setTransform(m.a / 2, m.b / 2, m.c / 2, m.d / 2, m.e / 2, m.f / 2);
+    g.setTransform(m.a / small, m.b / small, m.c / small, m.d / small, m.e / small, m.f / small);
     g.globalCompositeOperation = "lighter";
     var all = me ? [me].concat(lamps) : lamps;
     for (i = 0; i < all.length; i++) {
@@ -7136,7 +7174,8 @@ var drawLight = function() {
             if (!t.mine) {
                 shadows--;
             }
-            seen = lightReach(t.x, t.y, far);
+            // (yours moves with you; a flickering one keeps its shadows' shape)
+            seen = t.mine ? lightReach(t.x, t.y, far) : lightShape(t.x, t.y, Math.round(t.far * 1.06));
             g.moveTo(seen[0][0], seen[0][1]);
             for (c = 1; c < seen.length; c++) {
                 g.lineTo(seen[c][0], seen[c][1]);
@@ -7149,8 +7188,8 @@ var drawLight = function() {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "multiply";
-    ctx.filter = "blur(" + Math.round(5 * cam.zoom * U) + "px)";         // soft edges to the shadows
-    ctx.drawImage(lightSheet, -20, -20, W * 2 + 40, H * 2 + 40);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(lightSheet, 0, 0, W * small, H * small);
     ctx.restore();
     // bloom: bright things spill over what's around them
     ctx.save();
