@@ -51,7 +51,7 @@ EDITING BUGS:
 
 ]
 
-Current Version - 1.1.24
+Current Version - 1.1.25
 
 Patch Notes
 [
@@ -405,6 +405,9 @@ v1.1.23
 
 v1.1.24
   - Sounds for the buttons inside the game, chat, players joining and leaving, and countdowns
+
+v1.1.25
+  - Fixed the game crashing when you died, and multiplayer not working, since 1.1.21
 
 ]
 I allow the levels in this to be used in a collection of platformer levels.
@@ -2715,7 +2718,11 @@ var sound = function(name) {
 };
 var tell = function(what) {
     if (online && online[what]) {
-        return online[what]();
+        try {
+            return online[what]();
+        } catch (e) {           // a fault on the website's side shouldn't stop the game
+            println("ERROR in " + what + ": " + e.message);
+        }
     }
 };
 var visiting = function() {

@@ -861,6 +861,11 @@
     function removeShared(g) {          // staff
         S.call('/pe/remove', { id: g.id }).then(function () { flash('Removed.'); fetchList(); }, function (e) { flash(serverSays(e)); });
     }
+
+    // ------------------------------------------------ parties and game modes
+    var found = [], linked = '', listing = false, listed = false, listKey = '', wantPass = false, passText = '', pick = '', mode = 'together';
+    var round = null;                  // the round being played
+    var turnNo = 0, seenAt = {}, gameNo = '';
     function me() { return mp.players().filter(function (p) { return p.me; })[0]; }
     function playerName(id) {
         var p = mp.players().filter(function (x) { return x.id === id; })[0];
