@@ -70,9 +70,13 @@ window.DKLesson = function (id, K) {
         return el('div', { 'class': 'cl-learnbar' }, [
             // [2026-12-31] Learn (the opening page) \u203A p5.js (its map) \u203A the lesson
             el('a', { 'class': 'cl-link', href: K.base + 'learn/', text: 'Learn' }), el('span', { text: '\u203A' }), el('a', { 'class': 'cl-link', href: K.base + 'learn/#p5js', text: 'p5.js' }),
-            el('span', { text: '\u203A' }), el('span', { text: item.name }), el('span', { style: 'flex:1' }),
-            next ? btn('Up next: ' + next.name + ' \u203A', 'small', function () { K.go('?learn=' + next.id); }) : null
+            el('span', { text: '\u203A' }), el('span', { text: item.name })
         ]);
+    }
+    // the big button on to the next part (back to the map after the last one)
+    function onward() {
+        var kind = { video: 'video', article: 'article', apply: 'activity', challenge: 'challenge', final: 'challenge' };
+        return el('div', { 'class': 'cl-next' }, [btn(next ? 'Next ' + kind[next.type] + ': ' + next.name + ' \u2192' : 'Back to the map \u2192', 'go', function () { if (next) K.go('?learn=' + next.id); else location.href = K.base + 'learn/#p5js'; })]);
     }
     function talk(box) {
         var tab = 'talk';
@@ -96,6 +100,7 @@ window.DKLesson = function (id, K) {
         var headV = el('div', {}, [crumbs(), el('h1', { 'class': 'cl-title', text: (record ? 'Record: ' : '') + item.name })]);
         var underV = el('div'), talkBox = el('div'); underV.appendChild(talkBox); talk(talkBox);
         if (record) return window.DKStudio(K, item, headV, underV, null);
+        underV.insertBefore(onward(), talkBox);
         K.root.innerHTML = '<p class="cl-wait">Loading the video\u2026</p>';
         var still = function () { return new URLSearchParams(location.search).get('learn') === id; };
         var blankV = function () {
@@ -122,7 +127,7 @@ window.DKLesson = function (id, K) {
         K.root.appendChild(crumbs());
         K.root.appendChild(el('h1', { 'class': 'cl-h1', text: item.name }));
         var body = el('div', { 'class': 'cl-learnbody' }), below = el('div', { 'class': 'cl-below' });
-        K.root.appendChild(body); K.root.appendChild(below);
+        K.root.appendChild(body); K.root.appendChild(onward()); K.root.appendChild(below);
         var blank = function (words) {
             body.appendChild(el('div', { 'class': 'cl-learnblank' }, [el('b', { text: words })]));
         };
@@ -151,6 +156,7 @@ window.DKLesson = function (id, K) {
     function allTicked() { var boxes = list.querySelectorAll('input'); return boxes.length > 0 && [].every.call(boxes, function (b) { return b.checked; }); }
     function show() {
         list.innerHTML = '';
+        if (finished) list.appendChild(onward());
         if (challenge) {
             title.textContent = 'Challenge: ' + item.name;
             task.textContent = A.say;

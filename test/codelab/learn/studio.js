@@ -7,6 +7,8 @@
 (function () {
 'use strict';
 var START = 'function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n}\n';
+// a video that begins with something already drawn
+var STARTS = { shapes: START.replace('  background(220);\n', '  background(220);\n  circle(200, 300, 150);\n  circle(200, 190, 100);\n  circle(200, 110, 70);\n') };
 var CSS = '.st-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.st-bar input[type=range]{flex:1;min-width:120px}' +
     '.st-rec{width:44px;height:44px;border-radius:50%;background:#e5383b;border:3px solid #ff8a8c;cursor:pointer}.st-rec.on{border-radius:10px}' +
     '.st-meter{width:90px;height:8px;border-radius:4px;background:var(--border);overflow:hidden}.st-meter i{display:block;height:100%;width:0;background:#3ecf6e}' +
@@ -48,7 +50,7 @@ function words(K, o) {
 function style(K) { if (!document.getElementById('st-css')) document.head.appendChild(K.el('style', { id: 'st-css', text: CSS })); }
 
 window.DKStudio = function (K, item, head, below, L) {
-    var el = K.el, btn = K.btn, recording = !L, startCode = L ? L.start : START;
+    var el = K.el, btn = K.btn, recording = !L, startCode = L ? L.start : STARTS[item.id] || START;
     var ed = null, parts = null, applying = false, changedCb = function () {};
     style(K);
 
