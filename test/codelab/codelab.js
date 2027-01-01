@@ -1932,11 +1932,11 @@
                     var ha = hm.index + hm[1].length + hm[2].length, hb = ha + hm[3].length;
                     if (pos.column >= hm.index && pos.column <= hb + 1) return colorPicker(pos.row, ha, hb, 'hex');
                 }
-                // [2027-01-01] a gray, like background(220): clicking the word opens the picker (the number has the slider)
-                var gre = /\b(fill|stroke|background)(\s*\(\s*)(\d{1,3})(\s*\))/g, gm;
+                // [2027-01-01] a gray, like background(220): clicking it, or its number, opens the picker
+                var gre = /\b(fill|stroke|background|color|tint)(\s*\(\s*)(\d{1,3})(\s*\))/g, gm;
                 while ((gm = gre.exec(line))) {
                     var ga = gm.index + gm[1].length + gm[2].length, gb = ga + gm[3].length;
-                    if (pos.column >= gm.index && pos.column < ga) return colorPicker(pos.row, ga, gb, 'gray');
+                    if (pos.column >= gm.index && pos.column <= gb + gm[4].length) return colorPicker(pos.row, ga, gb, 'gray');
                 }
                 if (!tok) return;
                 var start = tok.start, text = tok.value;
@@ -2485,7 +2485,7 @@
         // looks once it stops). One step at a time: the next is sent when the program has drawn the last
         var dragSent = 0, dragMore = false;
         function dragApply() {
-            if (!auto.checked || SINGLE[format] || format === 'html') return;
+            if (!(lesson || auto.checked) || SINGLE[format] || format === 'html') return; // (a lesson is always live)
             if (dragSent && Date.now() - dragSent < 700) { dragMore = true; return; }
             dragMore = false;
             var now = JSON.stringify(files);
@@ -2496,7 +2496,7 @@
         // there replaced it, so an edit never reached Error Guy or the running program)
         function afterEdit() {
             check().then(function (list) {
-                if (list === null || list.length || !auto.checked) return;
+                if (list === null || list.length || !(lesson || auto.checked)) return;
                 if (SINGLE[format]) return; // (Python, Lua and C# run when Restart is pressed: loading them takes a moment)
                 var now = JSON.stringify(files);
                 if (now === ran) return; // (undone, or typed back: nothing to restart)
