@@ -125,9 +125,10 @@ const AUTO_REASONS = { letters: "Unusual letters (automatic)", explicit: "Explic
 //   hot = votes / (hours since it was made + HOT_OFFSET) ^ HOT_GRAVITY
 // (the usual time-decayed form). A bigger HOT_GRAVITY lets new programs take over sooner.
 // [2026-12-17] Was 1.8 and 2: a couple of quick votes put a new program on top. Now a day's
-// head start (24) and a gentler fall (1.5): 3 votes in its first hour (0.026) is about 10
-// votes a day old (0.030) or 30 votes three days old (0.032), so a good one lasts days.
-const HOT_GRAVITY = 1.5, HOT_OFFSET = 24;
+// head start (24) and a gentler fall (1.5), so a good one lasts days.
+// [2027-01-01] Good ones stayed a little too long, so the fall is 1.8 again (the day's head start
+// stays): 30 votes now beats a new program with 3 for about 3 and a half days, not 5.
+const HOT_GRAVITY = 1.8, HOT_OFFSET = 24;
 const PAGE = 30;
 const INDEX_EVERY = 15000;
 const MIT = "Released under the MIT license: https://opensource.org/licenses/MIT";

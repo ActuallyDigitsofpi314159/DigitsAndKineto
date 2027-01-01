@@ -399,7 +399,7 @@ test("Recent, Votes and Hot: hidden programs and banned creators' programs aren'
   const want = [a.id, b.id, c.id, h.id];
   assert.deepStrictEqual(ids(await whole("/api/lab/list?sort=recent"), want), [c.id, b.id, a.id], "newest first, no hidden one");
   assert.deepStrictEqual(ids(await whole("/api/lab/list?sort=votes"), want), [a.id, b.id, c.id], "most votes first");
-  // Hot: A's 3 votes / (72 + 24)^1.5 is less than B's 1 vote / (0 + 24)^1.5
+  // Hot: A's 3 votes / (72 + 24)^1.8 is less than B's 1 vote / (0 + 24)^1.8
   assert.deepStrictEqual(ids(await whole("/api/lab/list?sort=hot"), want), [b.id, a.id, c.id], "new votes count more");
   assert.strictEqual((await call("/api/lab/list?sort=oldest")).code, 400);
   // a banned creator: out of the lists, and the link doesn't open either

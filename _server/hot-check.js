@@ -5,8 +5,8 @@ const LIST = "https://party.digitsandkineto.com/scores/api/lab/list?sort=hot&pag
 
 // each gives a score from votes and age in hours
 const WAYS = {
-  "Code Lab now": (v, h) => v / Math.pow(h + 24, 1.5),
-  "Code Lab, faster fall": (v, h) => v / Math.pow(h + 24, 1.8),
+  "Code Lab now": (v, h) => v / Math.pow(h + 24, 1.8),
+  "Code Lab before": (v, h) => v / Math.pow(h + 24, 1.5),
   // from CloverCode's public code (its hot_score function, January 2027)
   "CloverCode": (v, h) => (v + 1) / Math.pow(h + 2, 1.5),
   // Khan Academy publishes no formula. This is the Reddit-style one in an old gist by Pamela Fox;
