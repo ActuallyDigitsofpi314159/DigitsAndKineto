@@ -8,7 +8,7 @@
 'use strict';
 var START = 'function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n}\n';
 // a video that begins with something already drawn
-var STARTS = { shapes: START.replace('  background(220);\n', '  background(220);\n  circle(200, 300, 150);\n  circle(200, 190, 100);\n  circle(200, 110, 70);\n') };
+var STARTS = { shapes: START.replace('  background(220);\n', '  background(220);\n  circle(200, 300, 150);\n  circle(200, 190, 100);\n  circle(200, 110, 70);\n'), color: START.replace('  background(220);\n', '  background(220);\n  square(140, 60, 120);\n  ellipse(175, 105, 30, 20);\n  ellipse(225, 105, 30, 20);\n  rect(170, 140, 60, 15);\n  rect(120, 180, 160, 130);\n  rect(145, 310, 35, 70);\n  rect(220, 310, 35, 70);\n') };
 var CSS = '.st-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.st-bar input[type=range]{flex:1;min-width:120px}' +
     '.st-rec{width:44px;height:44px;border-radius:50%;background:#e5383b;border:3px solid #ff8a8c;cursor:pointer}.st-rec.on{border-radius:10px}' +
     '.st-meter{width:90px;height:8px;border-radius:4px;background:var(--border);overflow:hidden}.st-meter i{display:block;height:100%;width:0;background:#3ecf6e}' +
