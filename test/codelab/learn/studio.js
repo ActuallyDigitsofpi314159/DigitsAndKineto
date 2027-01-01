@@ -2,14 +2,17 @@
    picker and Error Guy are the editor's). lesson.js calls DKStudio(K, item, head, below, lesson or null):
    with no lesson it is the recorder. A lesson: { v: 2, title, start, segments: [{ dur, audio, events }] },
    events { t, k }: 'e' an edit, 's' selection, 'm' mouse over the code, 'p' mouse over the program,
-   'd' pen, 'c' erase the pen, 'cap' a caption. */
+   'd' pen, 'c' erase the pen, 'cap' a caption. The words of the video (CC and the transcript) are in
+   lessons/ID.cc.json, [start, end, words], made by _server/learn-captions.py; without it, the 'cap's. */
 (function () {
 'use strict';
 var START = 'function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n}\n';
 var CSS = '.st-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.st-bar input[type=range]{flex:1;min-width:120px}' +
     '.st-rec{width:44px;height:44px;border-radius:50%;background:#e5383b;border:3px solid #ff8a8c;cursor:pointer}.st-rec.on{border-radius:10px}' +
     '.st-meter{width:90px;height:8px;border-radius:4px;background:var(--border);overflow:hidden}.st-meter i{display:block;height:100%;width:0;background:#3ecf6e}' +
-    '.st-cap{flex:1;min-width:160px}.st-note{width:100%;color:var(--text-2);font-size:13px}.st-said{min-height:1.4em;width:100%;font-weight:700}' +
+    '.st-cap{flex:1;min-width:160px}.st-lines{max-height:320px;overflow:auto;margin:0 0 16px;border:1px solid var(--border);border-radius:10px;padding:6px}' +
+    '.st-line{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:5px 8px;color:inherit;font:inherit;cursor:pointer}' +
+    '.st-line b{flex:none;width:3.2em;color:var(--text-2)}.st-line.on{background:var(--border)}.st-note{width:100%;color:var(--text-2);font-size:13px}.st-said{min-height:1.4em;width:100%;font-weight:700}' +
     '.st-mouse{position:absolute;z-index:60;pointer-events:none;line-height:0}.st-mouse[hidden]{display:none}' +
     '.st-ink{position:absolute;left:0;top:0;z-index:5;pointer-events:none}.st-cover{position:absolute;inset:0;z-index:6;touch-action:none}';
 
@@ -117,7 +120,7 @@ window.DKStudio = function (K, item, head, below, L) {
             mouse.show(seen.e);
         }
         function stateAt(t) { setDoc(lesson.start); ed.clearSelection(); strokes = []; seen = null; mouse.hide(); said = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
-        function paint() { ui.scrub.value = String(Math.round(tNow / dur * 1000)); ui.time.textContent = fmt(tNow) + ' / ' + fmt(dur); ui.said.textContent = said; ui.play.textContent = playing ? '\u275A\u275A' : '\u25B6'; }
+        function paint() { ui.scrub.value = String(Math.round(tNow / dur * 1000)); ui.time.textContent = fmt(tNow) + ' / ' + fmt(dur); ui.said.textContent = said; ui.play.textContent = playing ? '\u275A\u275A' : '\u25B6'; if (ui.tick) ui.tick(tNow); }
         function sound() { // each recorded piece has its own audio
             audios.forEach(function (a) {
                 if (!a.el) return;
@@ -165,15 +168,43 @@ window.DKStudio = function (K, item, head, below, L) {
         var ui = playerUI(), P = null;
         var speed = el('select', { 'aria-label': 'Speed' }, ['0.75', '1', '1.25', '1.5', '2'].map(function (v) { return el('option', { value: v, text: v + '\u00D7' }); }));
         speed.value = '1';
-        [ui.play, ui.scrub, ui.time, speed, ui.said, ui.note, guyHost].forEach(function (n) { bar.appendChild(n); });
+        var cc = btn('CC', '', function () {}), script = btn('Transcript', '', function () {});
+        cc.hidden = script.hidden = true;
+        [ui.play, ui.scrub, ui.time, speed, cc, script, ui.said, ui.note, guyHost].forEach(function (n) { bar.appendChild(n); });
         ui.play.onclick = function () { if (P) P.toggle(); };
         ui.scrub.oninput = function () { if (P) P.seek(ui.scrub.value / 1000 * P.dur()); };
         speed.onchange = function () { if (P) P.speed(Number(speed.value)); };
         return function () {
             P = player(L, ui); changedCb = P.took; cleanups.push(P.close);
-            var caps = P.captions();
-            if (caps.length) below.insertBefore(el('div', {}, caps.map(function (x) { return el('div', {}, [el('button', { type: 'button', 'class': 'cl-link', text: fmt(x.at) + '  ' + x.e.text, onclick: function () { P.seek(x.at); } })]); })), below.firstChild);
+            fetch(K.base + 'learn/lessons/' + item.id + '.cc.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(words);
         };
+        // the CC under the program and the transcript below: the captions file, or else the typed captions
+        function words(lines) {
+            if (!lines.length) lines = P.captions().map(function (x, i, all) { return [x.at, i + 1 < all.length ? all[i + 1].at : P.dur(), x.e.text]; });
+            if (!lines.length) return;
+            var on = true, now = -1, t = 0;
+            try { on = localStorage.getItem('dk-learn-cc') !== 'off'; } catch (e) {}
+            var rows = lines.map(function (c) { return el('button', { type: 'button', 'class': 'st-line', onclick: function () { P.seek(c[0]); } }, [el('b', { text: fmt(c[0]) }), el('span', { text: c[2] })]); });
+            var list = el('div', { 'class': 'st-lines' }, rows);
+            list.hidden = true; below.insertBefore(list, below.firstChild);
+            function show() {
+                var i = -1;
+                while (i + 1 < lines.length && lines[i + 1][0] <= t + 0.05) i++;
+                cc.classList.toggle('go', on); cc.setAttribute('aria-pressed', String(on));
+                ui.said.hidden = !on; ui.said.textContent = i >= 0 && t < lines[i][1] + 1.5 ? lines[i][2] : '';
+                if (i === now) return;
+                if (rows[now]) rows[now].classList.remove('on');
+                now = i;
+                if (!rows[i]) return;
+                rows[i].classList.add('on');
+                if (!list.hidden) list.scrollTop = rows[i].offsetTop - rows[0].offsetTop - list.clientHeight / 3;
+            }
+            cc.onclick = function () { on = !on; try { localStorage.setItem('dk-learn-cc', on ? 'on' : 'off'); } catch (e) {} show(); };
+            script.onclick = function () { list.hidden = !list.hidden; script.classList.toggle('go', !list.hidden); script.setAttribute('aria-expanded', String(!list.hidden)); now = -1; show(); if (!list.hidden) list.scrollIntoView({ block: 'nearest' }); };
+            cc.hidden = script.hidden = false;
+            ui.tick = function (v) { t = v; show(); };
+            show();
+        }
     }
 
     // ---- recording: press record and talk while you type. Stop whenever you like; record again for the next piece ----
