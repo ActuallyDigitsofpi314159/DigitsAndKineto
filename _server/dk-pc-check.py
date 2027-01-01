@@ -6,6 +6,8 @@
 #   python dk-pc-check.py            run once (does nothing unless the PC is idle)
 #   python dk-pc-check.py --now N    check up to N now, idle or not, and only print (flags nothing)
 #   python dk-pc-check.py --recheck  forget what was checked
+#   python dk-pc-check.py --force    check everything new now, idle or not (and flag, as usual)
+# A file called "paused" in DK-Checks stops the runs while idle (Redline's PAUSE button).
 import base64, ctypes, hashlib, io, json, os, subprocess, sys, time, urllib.request
 
 API = "https://party.digitsandkineto.com/scores/api/lab"
@@ -190,8 +192,9 @@ def main():
     limit = int(sys.argv[sys.argv.index("--now") + 1]) if now else 100000
     if "--recheck" in sys.argv and os.path.exists(SEEN):
         os.remove(SEEN)
-    away = lambda: idle_seconds() >= IDLE_S
-    if not now and (not away() or gpu_busy()):
+    force = "--force" in sys.argv
+    away = lambda: force or idle_seconds() >= IDLE_S
+    if not now and not force and (os.path.exists(os.path.join(DIR, "paused")) or not away() or gpu_busy()):
         return
     if os.name == "nt":   # (one at a time)
         ctypes.windll.kernel32.CreateMutexW(None, False, "dk-pc-check")
