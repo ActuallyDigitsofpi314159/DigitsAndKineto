@@ -14,6 +14,11 @@
 .adm-chatmeta b { color: var(--text-1, #fff); }
 .adm-chattext { display: inline-block; text-align: left; background: rgba(255, 255, 255, .08); border-radius: 12px; padding: 7px 11px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
 .adm-chatmsg.mine .adm-chattext { background: rgba(80, 140, 255, .3); }
+.adm-chatmsg.same { margin-top: -5px; }
+.adm-chatmsg.same .adm-chatmeta { display: none; }
+.adm-chatpic { display: block; max-width: min(260px, 100%); max-height: 260px; border-radius: 12px; margin-top: 3px; cursor: zoom-in; }
+.adm-chatmsg.mine .adm-chatpic { margin-left: auto; }
+.adm-chatpic.big { max-width: 100%; max-height: none; cursor: zoom-out; }
 .adm-chatform { display: flex; gap: 8px; align-items: flex-end; }
 .adm-chatin { flex: 1; resize: vertical; min-height: 44px; max-height: 160px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(0, 0, 0, .25); color: inherit; padding: 8px 10px; font: inherit; }
 .adm-chaterr { color: #ff8a80; font-size: 13px; min-height: 0; }

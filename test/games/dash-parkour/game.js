@@ -16,6 +16,8 @@ DKGames.register({
     event: {
         tag: 'EVENT ACTIVE!',
         title: 'Dashing All the Way!',
-        text: 'The holiday event is on: Santa Parkour Master has hidden presents all over the Parkour Challenge. Find them all to win the Santa Dash costume!'
+        text: 'The holiday event is on: Santa Parkour Master has hidden presents all over the Parkour Challenge. Find them all to win the Santa Dash costume!',
+        from: '2026-12-21', // shown from Dec 21 (the game's event start) ...
+        to: '2027-01-02'    // ... until the end of Jan 1 (the game's event end)
     }
 });

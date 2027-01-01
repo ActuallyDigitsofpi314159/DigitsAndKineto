@@ -1340,7 +1340,13 @@ function gpPos() { return [player.position.x, player.position.y, player.position
 function gpEv(e, pos, extra) {
     var tm = gpTm();
     if (!tm || tm.off) return null;
-    return tm.ev(e, pos, extra);
+    // the game's own clock for this level (pauses not counted), so a slow connection
+    // can't stretch or shrink the time
+    var x = {};
+    for (var k in extra || {}) x[k] = extra[k];
+    if (e === 'cp' || e === 'goal' || e === 'pause' || e === 'resume')
+        x.gameMs = Math.round((pauseStartTime === null ? performance.now() : pauseStartTime) - levelStartTime);
+    return tm.ev(e, pos, x);
 }
 // a level starts (the ticket from the title screen; if the server let it go, a new one)
 function gpGo(level) {
@@ -2104,6 +2110,13 @@ function animate(){
             desiredVz = moveDir.z * SPEED;
         }
 
+        // Physics in small steps: on a slow screen (an iPad) one big step could carry the
+        // player right through a thin floor or trampoline.
+        var steps = Math.max(1, Math.ceil(delta * 120 - 0.01));
+        var frameDelta = delta;
+        for(var step = 0; step < steps; step++){
+        var delta = frameDelta / steps;
+
         // Apply gravity & movement 
         velocityY -= GRAVITY * delta;
         player.position.x += desiredVx * delta;
@@ -2226,6 +2239,8 @@ function animate(){
             gpDied();
             gpSpawn();
         }
+        } // (end of the small physics steps)
+        delta = frameDelta;
         
         // Rotate player smoothly toward movement dir like in path of light yay
         if(moveDir.lengthSq() > 0.000001){

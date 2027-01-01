@@ -40,7 +40,7 @@
         featuredEl.innerHTML =
             '<a class="featured-cover" href="' + esc(game.page) + '" aria-label="' + esc(game.title) + (soon ? ' (' + esc(soon.toLowerCase()) + ')' : '') + ' — open game page">' +
                 '<img src="' + esc(game.cover) + '" alt="" width="800" height="800">' +
-                (soon ? '<span class="soon-ribbon">' + esc(soon) + '</span>' : '') +
+                (soon ? '<span class="soon-ribbon"><span class="soon-text">' + esc(soon) + '</span></span>' : '') +
                 (game.event && game.event.tag ? '<span class="event-tag">' + esc(game.event.tag) + '</span>' : '') +
                 '<span class="play-chip">' + (soon ? LOCK_ICON + 'See the game' : PLAY_ICON + 'Play') + '</span>' +
             '</a>' +
@@ -80,7 +80,7 @@
             (upcoming ? ' aria-label="' + esc(game.title) + ' (' + esc(upcoming.toLowerCase()) + ')"' : '') + '>' +
             '<div class="cover"><img src="' + esc(game.cover) + '" alt="" loading="lazy" width="800" height="800">' +
                 (game.event && game.event.tag ? '<span class="event-tag">' + esc(game.event.tag) + '</span>' : '') +
-                (upcoming ? '<span class="soon-ribbon">' + esc(upcoming) + '</span>' : '') + '</div>' +
+                (upcoming ? '<span class="soon-ribbon"><span class="soon-text">' + esc(upcoming) + '</span></span>' : '') + '</div>' +
             '<span class="title">' + esc(game.title) + '</span></a>';
     }
 

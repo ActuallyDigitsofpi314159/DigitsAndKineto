@@ -209,6 +209,39 @@
                 location.reload();
             });
         });
+        // [2026-12-30] raid lockdown: sign-ups closed and only trusted accounts post. 20 taps, so it
+        // can't happen by accident: they start one (6 hours), end one, or cancel a planned one
+        var state = { from: 0, until: 0 }, taps = 0, wait = 0;
+        var lock = button('Raid lockdown', 'ghost', function () {
+            clearTimeout(wait);
+            wait = setTimeout(function () { taps = 0; draw(); }, 4000);
+            if (++taps < 20) return draw();
+            taps = 0;
+            clearTimeout(wait);
+            adm('/lockdown', { hours: state.until > Date.now() ? 0 : 6 }).then(shown, function (e) { draw(); window.alert(errText(e)); });
+        });
+        lock.style.touchAction = 'manipulation';
+        // the banner over the whole page while a lockdown is on
+        var alarm = el('div', '', 'RAID ALERT<br><span style="font-size:.55em;letter-spacing:0"></span>');
+        alarm.setAttribute('role', 'alert');
+        alarm.style.cssText = 'display:none;margin:0 0 14px;padding:14px;border:6px solid #ff8c00;border-radius:12px;text-align:center;font-weight:900;font-size:1.9rem;letter-spacing:.12em;color:#111;background:repeating-linear-gradient(45deg,#ffd400 0 18px,#ffab00 18px 36px)';
+        function at(t) { return new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+        function draw() {
+            var on = state.until > Date.now(), later = on && state.from > Date.now();
+            alarm.style.display = on && !later ? 'block' : 'none';
+            alarm.lastChild.textContent = 'Lockdown on until ' + at(state.until);
+            var text = later ? 'Lockdown set: ' + at(state.from) + ' to ' + at(state.until) : on ? 'LOCKDOWN until ' + at(state.until) : 'Raid lockdown';
+            lock.textContent = text + (taps ? ' (' + taps + '/20)' : later ? ' (20 taps cancels)' : on ? ' (20 taps ends it)' : '');
+        }
+        function shown(j) { state = { from: j.from || 0, until: j.until || 0 }; draw(); }
+        function look() {
+            if (!top.isConnected) return clearInterval(watch);
+            adm('/lockdown').then(shown, function () {});
+        }
+        var watch = setInterval(look, 30000); // (so a planned one, or someone else's, shows up by itself)
+        adm('/lockdown').then(shown, function () {});
+        host.appendChild(alarm);
+        top.appendChild(lock);
         top.appendChild(out);
         host.appendChild(top);
         bar = el('nav', 'adm-tabs');
@@ -256,9 +289,48 @@
         var send = el('button', 'adm-btn', 'Send');
         send.type = 'submit';
         var err = el('div', 'adm-chaterr');
+        // [2026-12-30] a picture: the button, or paste one. It is made a small JPEG here first
+        var pick = el('input');
+        pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true;
+        var add_pic = el('button', 'adm-btn ghost', 'Picture');
+        add_pic.type = 'button';
+        add_pic.onclick = function () { pick.click(); };
+        pick.onchange = function () { if (pick.files[0]) sendPic(pick.files[0]); pick.value = ''; };
+        ta.addEventListener('paste', function (ev) {
+            var f = [].filter.call((ev.clipboardData || {}).files || [], function (x) { return /^image\//.test(x.type); })[0];
+            if (f) { ev.preventDefault(); sendPic(f); }
+        });
+        function smaller(file, done) {
+            var img = new Image(), url = URL.createObjectURL(file);
+            img.onload = function () {
+                URL.revokeObjectURL(url);
+                var side = 1400, quality = 0.85, data = '';
+                do {
+                    var s = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+                    var g = c.getContext('2d');
+                    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+                    g.drawImage(img, 0, 0, c.width, c.height);
+                    data = c.toDataURL('image/jpeg', quality).split(',')[1];
+                    side = Math.round(side * 0.8); quality = Math.max(0.5, quality - 0.08);
+                } while (data.length > 500000 && side > 200);
+                done(data);
+            };
+            img.onerror = function () { URL.revokeObjectURL(url); err.textContent = 'That file isn\u2019t a picture this browser can read.'; };
+            img.src = url;
+        }
+        function sendPic(file) {
+            err.textContent = 'Sending the picture\u2026';
+            smaller(file, function (data) {
+                S.call('/admin/chat/send', { text: ta.value.trim(), pic: data }, 40000).then(function (j) {
+                    err.textContent = ''; ta.value = ''; told = 0;
+                    take({ messages: [j.message], last: j.message.id, here: null });
+                }, function (e) { err.textContent = (e && e.error) || 'That didn\u2019t send.'; });
+            });
+        }
         var writing = el('div', 'adm-chattyping'); // [2026-12-28] "Kineto is typing…"
         writing.setAttribute('aria-live', 'polite');
-        form.appendChild(ta); form.appendChild(send);
+        form.appendChild(add_pic); form.appendChild(pick); form.appendChild(ta); form.appendChild(send);
         box.appendChild(here); box.appendChild(logEl); box.appendChild(writing); box.appendChild(err); box.appendChild(form);
         pane.appendChild(box);
         var last = 0, seen = {}, day = '', alive = true;
@@ -269,11 +341,34 @@
             var d = new Date(m.at), dk = d.toDateString();
             if (dk !== day) { day = dk; logEl.appendChild(el('div', 'adm-chatday', esc(d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })))); }
             var row = el('div', 'adm-chatmsg' + (m.name === me.name ? ' mine' : ''));
+            row.dataset.by = m.name; row.dataset.day = dk;
+            row.title = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             row.appendChild(el('div', 'adm-chatmeta', '<b>' + esc(m.name) + '</b> ' + esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))));
-            var tx = el('div', 'adm-chattext');
-            tx.textContent = m.text; // (as text: nothing in it runs)
-            row.appendChild(tx);
+            if (m.text) {
+                var tx = el('div', 'adm-chattext');
+                tx.textContent = m.text; // (as text: nothing in it runs)
+                row.appendChild(tx);
+            }
+            if (m.pic) {
+                var pic = el('img', 'adm-chatpic');
+                pic.alt = 'Picture from ' + m.name;
+                pic.title = 'Click to make it bigger';
+                pic.onclick = function () { pic.classList.toggle('big'); };
+                row.appendChild(pic);
+                S.call('/admin/chat/pic', { id: m.id }, 40000).then(function (j) {
+                    var low = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 80;
+                    pic.onload = function () { if (low) logEl.scrollTop = logEl.scrollHeight; };
+                    pic.src = 'data:image/jpeg;base64,' + j.pic;
+                }, function () { pic.alt = 'Picture not available'; });
+            }
             logEl.appendChild(row);
+        }
+        // shows a name only above the first of a run of messages
+        function tidy() {
+            [].forEach.call(logEl.querySelectorAll('.adm-chatmsg'), function (r) {
+                var p = r.previousElementSibling;
+                r.classList.toggle('same', !!p && p.dataset.by === r.dataset.by && p.dataset.day === r.dataset.day);
+            });
         }
         // (shown until the next word from the server, or 6 seconds without one)
         var quiet = 0, told = 0;
@@ -294,6 +389,7 @@
             if (j.typing) typingNow(j.typing);
             var low = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 80;
             (j.messages || []).forEach(add);
+            tidy();
             if (j.last > last) last = j.last;
             if (j.here) { var others = j.here.filter(function (n) { return n !== me.name; });
             here.innerHTML = others.length ? '<span class="adm-chatdot"></span>' + esc(others.join(', ')) + ' is here' : 'Only you are here right now'; }
