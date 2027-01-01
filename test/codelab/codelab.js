@@ -1803,6 +1803,7 @@
             } else {
                 nums = txt.split(',').map(function (x) { return clamp(parseFloat(x)); });
                 if (nums.length > 3) alpha = nums[3];
+                if (mode === 'gray') nums = [nums[0], nums[0], nums[0]]; // (becomes three numbers once it is changed)
             }
             var h = 0, sat = 0, val = 0;
             function toHsv(r, g, bl) {
@@ -1860,7 +1861,7 @@
             sv.addEventListener('pointermove', function (e) { if (drag) at(e); });
             sv.addEventListener('pointerup', function () { drag = false; });
             sv.addEventListener('pointercancel', function () { drag = false; });
-            hue.addEventListener('input', function () { h = Number(hue.value); apply(); });
+            hue.addEventListener('input', function () { h = Number(hue.value); if (sat < 0.05) { sat = 1; val = 1; } apply(); }); // (a gray has no color to turn: make it a full one)
             if (alp) alp.addEventListener('input', apply);
             chip.style.background = 'rgb(' + nums.slice(0, 3).join(',') + ')';
             label.textContent = txt;
@@ -1930,6 +1931,12 @@
                 while ((hm = hre.exec(line))) {
                     var ha = hm.index + hm[1].length + hm[2].length, hb = ha + hm[3].length;
                     if (pos.column >= hm.index && pos.column <= hb + 1) return colorPicker(pos.row, ha, hb, 'hex');
+                }
+                // [2027-01-01] a gray, like background(220): clicking the word opens the picker (the number has the slider)
+                var gre = /\b(fill|stroke|background)(\s*\(\s*)(\d{1,3})(\s*\))/g, gm;
+                while ((gm = gre.exec(line))) {
+                    var ga = gm.index + gm[1].length + gm[2].length, gb = ga + gm[3].length;
+                    if (pos.column >= gm.index && pos.column < ga) return colorPicker(pos.row, ga, gb, 'gray');
                 }
                 if (!tok) return;
                 var start = tok.start, text = tok.value;
@@ -4555,7 +4562,7 @@
     function lessonPage(id) {
         page.classList.remove('is-wide');
         root.innerHTML = '<p class="cl-wait">Loading the lesson\u2026</p>';
-        lessonFiles = lessonFiles || ['backdrop.js', 'course.js', 'coach.js', 'studio.js?v=7', 'lesson.js?v=8'] // (raise a number when that file changes)
+        lessonFiles = lessonFiles || ['backdrop.js', 'course.js', 'coach.js', 'studio.js?v=8', 'lesson.js?v=8'] // (raise a number when that file changes)
            .reduce(function (before, f) {
             return before.then(function () {
                 return new Promise(function (ok, no) {

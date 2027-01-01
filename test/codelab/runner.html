@@ -368,6 +368,13 @@ body.full.html { display: block; background: #fff; }
         main += src.slice(last);
         return { hoist: hoist, main: main };
     }
+    // fewer calls of a drawing setting than before?
+    function takenOut(was, now) {
+        return ['fill', 'noFill', 'stroke', 'noStroke', 'strokeWeight', 'rectMode', 'ellipseMode', 'colorMode', 'textSize', 'textAlign'].some(function (name) {
+            var re = new RegExp('\\b' + name + '\\s*\\(', 'g');
+            return (now.match(re) || []).length < (was.match(re) || []).length;
+        });
+    }
     // an edit: what changed goes into the running program, or 'rerun' (from the start)
     function update(src) {
         var f = flagsOf(src);
@@ -376,6 +383,8 @@ body.full.html { display: block; background: #fff; }
         try { ast = parse(src); } catch (e) { readable(src); return 'kept'; }
         var now = pieces(src, ast), was = LIVE.pieces;
         if (now.some(function (p) { return p.bad; })) return 'rerun';
+        // [2027-01-01] a color or line setting taken out stays on the canvas until the program starts again
+        if (takenOut(was.map(function (p) { return p.src; }).join('\n'), now.map(function (p) { return p.src; }).join('\n'))) return 'rerun';
         var other = function (list) { return list.filter(function (p) { return p.kind !== 'fn'; }); };
         var a = other(was), b = other(now), run = [];
         if (a.length !== b.length) return 'rerun';
