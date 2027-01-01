@@ -81,19 +81,31 @@ window.DKStudio = function (K, item, head, below, L) {
         var at = 0;
         lesson.segments.forEach(function (g) { g.events.forEach(function (e) { all.push({ at: at + e.t, e: e }); }); audios.push({ at: at, dur: g.dur, el: g.audio ? new Audio(g.audio) : null }); at += g.dur; });
         dur = Math.max(1, at);
-        function apply(x, done) {
+        function apply(x) {
             var e = x.e;
-            if (e.k === 'e') {
-                applying = true; ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); applying = false;
-                if (/^[-.\d]+$/.test((e.d.lines || []).join('\n'))) done.number = true; // (a slider, a color, or a typed number)
-            } else if (e.k === 's') ed.selection.setRange({ start: { row: e.r[0], column: e.r[1] }, end: { row: e.r[2], column: e.r[3] } }, false);
+            if (e.k === 'e') { applying = true; ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); applying = false; }
+            else if (e.k === 's') ed.selection.setRange({ start: { row: e.r[0], column: e.r[1] }, end: { row: e.r[2], column: e.r[3] } }, false);
             else if (e.k === 'cap') said = e.text;
             else { if (e.k === 'm' || e.k === 'p' || e.k === 'd') seen = x; mark(e); }
         }
+        // a slider or the color picker changes a number as two edits at once: the old one out, the new one in
+        function swap(a, b) {
+            var x = a.e.d, y = b && b.e.d, digits = function (d) { return /^[-.,\d ]+$/.test(d.lines.join('\n')); };
+            return !!y && x.action === 'remove' && y.action === 'insert' && b.at - a.at < 0.02 && x.start.row === y.start.row && x.start.column === y.start.column && digits(x) && digits(y);
+        }
         function upTo(t) {
-            var done = {};
-            while (idx < all.length && all[idx].at <= t) apply(all[idx++], done);
-            if (done.number && ed.dkDrag) ed.dkDrag(); // (straight into the running program, as while dragging)
+            var number = false;
+            while (idx < all.length && all[idx].at <= t) {
+                var x = all[idx++];
+                apply(x);
+                if (x.e.k !== 'e') continue;
+                var j = idx; while (j < all.length && all[j].e.k !== 'e' && all[j].at - x.at < 0.02) j++;
+                if (all[j] && all[j].e.k === 'e' && swap(x, all[j])) { // (both now: half of it is not a program)
+                    while (idx <= j) apply(all[idx++]);
+                    number = true;
+                }
+            }
+            if (number && ed.dkDrag) ed.dkDrag(); // (straight into the running program, as while dragging)
             paintInk(); glide(t);
         }
         function glide(t) {
