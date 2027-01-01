@@ -458,40 +458,46 @@ function workbench() { // [editor | program] and the messages under it
 
 // ---- the teacher's marks over the program: a pointer and pen strokes ----
 function inkPainter(cv) {
-    var g = cv.getContext('2d'), strokes = [], pt = null;
+    var g = cv.getContext('2d'), strokes = [];
     function paint() {
         g.clearRect(0, 0, 400, 400); g.lineWidth = 3; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#ff2d78';
         strokes.forEach(function (s) { g.beginPath(); s.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.stroke(); });
-        if (pt) { g.fillStyle = '#ff9f1a'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pt[0], pt[1]); g.lineTo(pt[0] + 4, pt[1] + 17); g.lineTo(pt[0] + 8, pt[1] + 12); g.lineTo(pt[0] + 14, pt[1] + 11); g.closePath(); g.fill(); g.stroke(); }
     }
     return {
-        apply: function (e) { if (e.k === 'p') pt = [e.x, e.y]; else if (e.k === 'd') { if (e.n || !strokes.length) strokes.push([]); strokes[strokes.length - 1].push([e.x, e.y]); } else if (e.k === 'c') strokes = []; },
-        clear: function () { strokes = []; pt = null; paint(); }, paint: paint
+        apply: function (e) { if (e.k === 'd') { if (e.n || !strokes.length) strokes.push([]); strokes[strokes.length - 1].push([e.x, e.y]); } else if (e.k === 'c') strokes = []; },
+        clear: function () { strokes = []; paint(); }, paint: paint
     };
 }
 
-// ---- [2026-12-31] the teacher's mouse over the editor. Kept as a place in the code (line and column,
-// with fractions), so it lands on the same spot on any screen ----
-function editorMouse(box) {
-    var node = el('div', { 'class': 'lr-mouse', 'aria-hidden': 'true' }), at = null;
+// ---- [2026-12-31] the teacher's mouse: one arrow over the editor and the program. Over the code it is kept
+// as a place in the code (line and column, with fractions), so it lands on the same spot on any screen;
+// over the program, as a point of the 400 x 400 canvas ----
+function pointer(bench) {
+    var box = bench.box, node = el('div', { 'class': 'lr-mouse', 'aria-hidden': 'true' }), at = null, to = null, k = 0;
     node.innerHTML = '<svg viewBox="0 0 16 19" width="16" height="19"><path d="M1 1l4 17 4-5 6-1z" fill="#ff9f1a" stroke="#000" stroke-width="1.5"/></svg>';
     node.hidden = true; box.appendChild(node);
     function geo() { var r = ed.renderer, b = r.scroller.getBoundingClientRect(); return { x: b.left + r.$padding - r.scrollLeft, y: b.top - r.scrollTop, w: r.characterWidth, h: r.lineHeight }; }
+    function px(e) { // where an event is on the screen
+        if (e.k !== 'm') { var w = bench.wrap.getBoundingClientRect(); return [w.left + e.x / 400 * w.width, w.top + e.y / 400 * w.height]; }
+        var se = ed.session, row = Math.max(0, Math.min(se.getLength() - 1, Math.floor(e.r))), col = Math.max(0, Math.min(se.getLine(row).length, Math.floor(e.c)));
+        var sp = se.documentToScreenPosition(row, col), g = geo();
+        return [g.x + (sp.column + e.c - col) * g.w, g.y + (sp.row + e.r - row) * g.h];
+    }
     return {
-        from: function (ev) { // the event to record
+        from: function (ev) { // the event to record, over the code
             var g = geo(), x = (ev.clientX - g.x) / g.w, y = (ev.clientY - g.y) / g.h, se = ed.session;
             var d = se.screenToDocumentPosition(Math.max(0, Math.floor(y)), Math.max(0, Math.floor(x))), sp = se.documentToScreenPosition(d.row, d.column);
             var two = function (v) { return Math.round(v * 100) / 100; };
             return { k: 'm', r: two(d.row + y - sp.row), c: two(d.column + x - sp.column) };
         },
-        show: function (e) { at = e; this.paint(); },
+        // next and part: the following place and how far on the way to it (so it glides, not jumps)
+        show: function (e, next, part) { at = e; to = next || null; k = part || 0; this.paint(); },
         hide: function () { at = null; node.hidden = true; },
         paint: function () {
             if (!at || !ed) return;
-            var se = ed.session, row = Math.max(0, Math.min(se.getLength() - 1, Math.floor(at.r))), col = Math.max(0, Math.min(se.getLine(row).length, Math.floor(at.c)));
-            var sp = se.documentToScreenPosition(row, col), g = geo(), b = box.getBoundingClientRect();
-            node.style.left = (g.x + (sp.column + at.c - col) * g.w - b.left) + 'px';
-            node.style.top = (g.y + (sp.row + at.r - row) * g.h - b.top) + 'px';
+            var p = px(at), b = box.getBoundingClientRect();
+            if (to) { var q = px(to); p = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }
+            node.style.left = (p[0] - b.left) + 'px'; node.style.top = (p[1] - b.top) + 'px';
             node.hidden = false;
         }
     };
@@ -509,14 +515,22 @@ function okLesson(L) {
 function fmt(t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
 // plays a lesson into the editor
 function player(bench, ui) {
-    var L, all = [], audios = [], dur = 1, tNow = 0, idx = 0, playing = false, raf = 0, last = 0, speed = 1, ink = inkPainter(bench.ink), mouse = editorMouse(bench.box), changed = false, cap = '';
-    function apply(e) {
+    var L, all = [], audios = [], dur = 1, tNow = 0, idx = 0, playing = false, raf = 0, last = 0, speed = 1, ink = inkPainter(bench.ink), mouse = pointer(bench), seen = null, changed = false, cap = '';
+    function apply(e, at) {
         if (e.k === 'e') { applying = true; ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); applying = false; }
         else if (e.k === 's') ed.selection.setRange({ start: { row: e.r[0], column: e.r[1] }, end: { row: e.r[2], column: e.r[3] } }, false);
-        else if (e.k === 'cap') cap = e.text; else if (e.k === 'm') { mouse.show(e); ink.apply({ k: 'p', x: -99, y: -99 }); } else { if (e.k === 'p' || e.k === 'd') mouse.hide(); ink.apply(e); }
+        else if (e.k === 'cap') cap = e.text; else { if (e.k === 'm' || e.k === 'p' || e.k === 'd') seen = { e: e, at: at }; ink.apply(e); }
     }
-    function upTo(t) { while (idx < all.length && all[idx].at <= t) apply(all[idx++].e); ink.paint(); mouse.paint(); }
-    function stateAt(t) { setDoc(L.start); ed.clearSelection(); ink.clear(); mouse.hide(); cap = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
+    function upTo(t) { while (idx < all.length && all[idx].at <= t) { apply(all[idx].e, all[idx].at); idx++; } ink.paint(); glide(t); }
+    function glide(t) { // toward the next place the mouse was, when that is a moment away
+        if (!seen) return mouse.hide();
+        for (var j = idx; j < all.length && all[j].at - seen.at < 0.25; j++) {
+            var n = all[j].e;
+            if (n.k === 'm' || n.k === 'p' || n.k === 'd') return mouse.show(seen.e, n, Math.max(0, Math.min(1, (t - seen.at) / (all[j].at - seen.at || 1))));
+        }
+        mouse.show(seen.e);
+    }
+    function stateAt(t) { setDoc(L.start); ed.clearSelection(); ink.clear(); seen = null; mouse.hide(); cap = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
     function paint() { ui.scrub.value = String(Math.round(tNow / dur * 1000)); ui.time.textContent = fmt(tNow) + ' / ' + fmt(dur); ui.cap.textContent = cap; ui.play.textContent = playing ? '\u275A\u275A' : '\u25B6'; }
     function sound() { // each recorded piece has its own audio
         audios.forEach(function (a) { if (!a.el) return; var into = tNow - a.at, here = playing && into >= 0 && into < a.dur;
@@ -527,7 +541,7 @@ function player(bench, ui) {
     function tick(now) {
         if (!playing) return;
         tNow = Math.min(dur, tNow + Math.max(0, now - last) / 1000 * speed); last = now;
-        upTo(tNow); ed.renderer.scrollCursorIntoView(null, 0.5); mouse.paint(); sound();
+        upTo(tNow); ed.renderer.scrollCursorIntoView(null, 0.5); glide(tNow); sound();
         if (tNow >= dur) { pause(); if (ui.onEnd) ui.onEnd(); return; }
         paint(); raf = requestAnimationFrame(tick);
     }
@@ -599,7 +613,7 @@ function playLesson(it, lesson) {
 // Press record and talk while you type. Stop whenever you like; record again to add the next piece; take back the last one.
 function recorder(it) {
     app.appendChild(titleRow({ name: 'Record: ' + it.name }));
-    app.appendChild(el('p', { 'class': 'lr-dim', text: 'Press the red button, talk, and type. Your voice, typing, cursor, selections and mouse over the program are recorded. Stop any time and press it again to add the next piece. Nothing is uploaded: you save a file.' }));
+    app.appendChild(el('p', { 'class': 'lr-dim', text: 'Press the red button, talk, and type. Your voice, typing, cursor, selections and mouse (over the code and the program) are recorded. While recording, the orange arrow shows what viewers will see. Stop any time and press it again to add the next piece. Nothing is uploaded: you save a file.' }));
     var bench = workbench(), ink = inkPainter(bench.ink), segs = [], cur = null, t0 = 0, mic = null, ac = null, meterT = 0, pen = false, down = false, lastP = 0, preview = null;
     var start = program('  background(220);');
     setDoc(start);
@@ -612,15 +626,18 @@ function recorder(it) {
     var cover = el('div', { style: 'position:absolute;inset:0;z-index:1' }); bench.wrap.appendChild(cover); // (the program's own frame would swallow the mouse)
     function xy(ev) { var r = bench.wrap.getBoundingClientRect(); return [Math.round((ev.clientX - r.left) / r.width * 400), Math.round((ev.clientY - r.top) / r.height * 400)]; }
     function mouse(ev) {
+        if (cur) live.show({ k: 'p', x: xy(ev)[0], y: xy(ev)[1] });
         var p = xy(ev), e = pen && down ? { k: 'd', x: p[0], y: p[1], n: ev.type === 'pointerdown' ? 1 : 0 } : { k: 'p', x: p[0], y: p[1] };
-        if (e.k === 'p' && performance.now() - lastP < 50) return; lastP = performance.now();
+        if (e.k === 'p' && performance.now() - lastP < 30) return; lastP = performance.now();
         ink.apply(e); ink.paint(); push(e);
     }
-    var overEditor = editorMouse(bench.box), lastM = 0;
+    var live = pointer(bench), lastM = 0;
     function editorMove(ev) {
-        if (!cur || bench.wrap.parentNode.contains(ev.target) || performance.now() - lastM < 40) return;
-        lastM = performance.now(); push(overEditor.from(ev));
+        if (!cur || bench.wrap.parentNode.contains(ev.target)) return;
+        var e = live.from(ev); live.show(e);
+        if (performance.now() - lastM < 30) return; lastM = performance.now(); push(e);
     }
+    bench.box.addEventListener('pointerleave', function () { live.hide(); });
     bench.box.addEventListener('pointermove', editorMove, true);
     cover.style.touchAction = 'none';
     cover.addEventListener('pointerdown', function (e) { down = true; mouse(e); });
@@ -664,7 +681,7 @@ function recorder(it) {
     rec.onclick = function () {
         if (busy || preview) return;
         if (cur) { // stop: keep this piece
-            var g = cur; cur = null; g.dur = Math.round(performance.now() - t0) / 1000; g.after = ed.getValue(); busy = true;
+            var g = cur; cur = null; live.hide(); g.dur = Math.round(performance.now() - t0) / 1000; g.after = ed.getValue(); busy = true;
             var done = function () { busy = false; segs.push(g); draw(); };
             if (!g.mr) return done();
             g.mr.onstop = function () { var fr = new FileReader(); fr.onload = function () { g.audio = String(fr.result).replace(/^data:video\//, 'data:audio/'); done(); }; fr.readAsDataURL(new Blob(g.chunks, { type: g.mr.mimeType || 'audio/webm' })); };
