@@ -137,6 +137,9 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 .lr-stage { position: relative; background: #f2f3f5; overflow: hidden; }
 #pvwrap { position: absolute; left: 7px; top: 7px; width: 400px; height: 400px; background: #fff; transform-origin: 0 0; }
 #pvwrap iframe { width: 400px; height: 400px; border: 0; display: block; }
+.lr-box { position: relative; }
+.lr-mouse { position: absolute; z-index: 60; pointer-events: none; line-height: 0; }
+.lr-mouse[hidden] { display: none; }
 #ink { position: absolute; left: 0; top: 0; width: 400px; height: 400px; pointer-events: none; z-index: 2; }
 #ink.draw { pointer-events: auto; cursor: crosshair; touch-action: none; }
 @media (max-width: 860px) { .lr-box { grid-template-columns: minmax(0, 1fr); height: auto; } #editor { height: 320px; border-right: 0; } .lr-stage { height: 416px; } }
@@ -404,6 +407,16 @@ var ed = null, applying = false, frame = null, nonce = '', sent = false, runT = 
 function dark() { return document.documentElement.getAttribute('data-theme') !== 'light'; }
 function setDoc(t) { applying = true; ed.session.setValue(t); applying = false; }
 function say(text, cls) { if (!cons || lines > 100) return; lines++; cons.appendChild(el('div', { 'class': cls || '', text: text })); cons.scrollTop = cons.scrollHeight; }
+var guyTools = null, guy = null, checks = 0;
+// checked first: while Error Guy has something to say, the program keeps the last version that was fine
+function update() {
+    var n = ++checks; if (!ed) return;
+    guyTools.check(ed.getValue()).then(function (list) {
+        if (n !== checks || !ed) return;
+        ed.session.setAnnotations(list.filter(function (x) { return x.line; }).map(function (x) { return { row: x.line - 1, column: 0, text: x.text, type: 'error' }; }));
+        if (list.length) guy.show(list); else { guy.hide(); runPreview(); }
+    });
+}
 function runPreview() {
     var host = $('#pvframe'); if (!host || !ed) return;
     var f = el('iframe', { sandbox: 'allow-scripts', title: 'Your program' });
@@ -416,6 +429,7 @@ window.addEventListener('message', function (e) {
     var d = e.data; if (!d || typeof d !== 'object') return;
     if (d.type === 'ready' && !sent) { sent = true; frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: 'p5', files: { js: frame._code } }, '*'); return; }
     if (d.nonce !== nonce) return;
+    if (d.type === 'names') return guyTools.names(d.list || d.names);
     if (d.type === 'log') say(String(d.text || ''), d.level === 'error' ? 'err' : '');
     else if (d.type === 'error') { say((d.line ? 'Line ' + d.line + ': ' : '') + String(d.message || 'Error'), 'err'); if (onOops) onOops(oops(d.message, d.line)); }
 });
@@ -426,14 +440,16 @@ function workbench() { // [editor | program] and the messages under it
     var box = el('div', { 'class': 'lr-box' }, [host, stage]);
     cons = el('div', { id: 'console', 'aria-live': 'polite' });
     app.appendChild(box); app.appendChild(cons);
+    guyTools = guyTools || window.DKLearnGuy(el);
+    guy = guyTools.make(app, cons, function (pr) { ed.gotoLine(pr.line, 0, true); ed.focus(); });
     ed = ace.edit(host, { theme: dark() ? 'ace/theme/tomorrow_night' : 'ace/theme/chrome', mode: 'ace/mode/javascript', fontSize: 14, tabSize: 2, useSoftTabs: true, showPrintMargin: false, wrap: true });
     ed.session.setUseWorker(false);
     onEdit = [];
-    ed.session.on('change', function (d) { if (!applying) { clearTimeout(runT); runT = setTimeout(runPreview, 450); onEdit.forEach(function (f) { f(d); }); } else { clearTimeout(runT); runT = setTimeout(runPreview, 120); } });
+    ed.session.on('change', function (d) { if (!applying) { clearTimeout(runT); runT = setTimeout(update, 450); onEdit.forEach(function (f) { f(d); }); } else { clearTimeout(runT); runT = setTimeout(update, 250); } });
     // the sliders and the color picker (click a number, or a color's call); the program follows while you drag
     box.style.position = 'relative';
     window.DKLearnHelpers(el, ace, ed, box);
-    ed.dkDrag = function () { clearTimeout(runT); runT = setTimeout(runPreview, 60); };
+    ed.dkDrag = function () { clearTimeout(runT); runT = setTimeout(update, 60); };
     function fit() { if (!stage.clientWidth) return; var k = Math.min(1, (stage.clientWidth - 14) / 400); wrap.style.transform = 'scale(' + k + ')'; }
     fit(); cleanups.push(on(window, 'resize', fit));
     if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe(stage); cleanups.push(function () { ro.disconnect(); }); } // (opened straight on a lesson, the page is still hidden here)
@@ -454,6 +470,33 @@ function inkPainter(cv) {
     };
 }
 
+// ---- [2026-12-31] the teacher's mouse over the editor. Kept as a place in the code (line and column,
+// with fractions), so it lands on the same spot on any screen ----
+function editorMouse(box) {
+    var node = el('div', { 'class': 'lr-mouse', 'aria-hidden': 'true' }), at = null;
+    node.innerHTML = '<svg viewBox="0 0 16 19" width="16" height="19"><path d="M1 1l4 17 4-5 6-1z" fill="#ff9f1a" stroke="#000" stroke-width="1.5"/></svg>';
+    node.hidden = true; box.appendChild(node);
+    function geo() { var r = ed.renderer, b = r.scroller.getBoundingClientRect(); return { x: b.left + r.$padding - r.scrollLeft, y: b.top - r.scrollTop, w: r.characterWidth, h: r.lineHeight }; }
+    return {
+        from: function (ev) { // the event to record
+            var g = geo(), x = (ev.clientX - g.x) / g.w, y = (ev.clientY - g.y) / g.h, se = ed.session;
+            var d = se.screenToDocumentPosition(Math.max(0, Math.floor(y)), Math.max(0, Math.floor(x))), sp = se.documentToScreenPosition(d.row, d.column);
+            var two = function (v) { return Math.round(v * 100) / 100; };
+            return { k: 'm', r: two(d.row + y - sp.row), c: two(d.column + x - sp.column) };
+        },
+        show: function (e) { at = e; this.paint(); },
+        hide: function () { at = null; node.hidden = true; },
+        paint: function () {
+            if (!at || !ed) return;
+            var se = ed.session, row = Math.max(0, Math.min(se.getLength() - 1, Math.floor(at.r))), col = Math.max(0, Math.min(se.getLine(row).length, Math.floor(at.c)));
+            var sp = se.documentToScreenPosition(row, col), g = geo(), b = box.getBoundingClientRect();
+            node.style.left = (g.x + (sp.column + at.c - col) * g.w - b.left) + 'px';
+            node.style.top = (g.y + (sp.row + at.r - row) * g.h - b.top) + 'px';
+            node.hidden = false;
+        }
+    };
+}
+
 // ================= talk-throughs =================
 // { v: 2, title, start, segments: [{ dur, audio?, events: [{ t, k: 'e'|'s'|'p'|'d'|'c'|'cap', ... }] }] }
 // A recorded file in lessons/ID.json is the video.
@@ -466,14 +509,14 @@ function okLesson(L) {
 function fmt(t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
 // plays a lesson into the editor
 function player(bench, ui) {
-    var L, all = [], audios = [], dur = 1, tNow = 0, idx = 0, playing = false, raf = 0, last = 0, speed = 1, ink = inkPainter(bench.ink), changed = false, cap = '';
+    var L, all = [], audios = [], dur = 1, tNow = 0, idx = 0, playing = false, raf = 0, last = 0, speed = 1, ink = inkPainter(bench.ink), mouse = editorMouse(bench.box), changed = false, cap = '';
     function apply(e) {
         if (e.k === 'e') { applying = true; ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); applying = false; }
         else if (e.k === 's') ed.selection.setRange({ start: { row: e.r[0], column: e.r[1] }, end: { row: e.r[2], column: e.r[3] } }, false);
-        else if (e.k === 'cap') cap = e.text; else ink.apply(e);
+        else if (e.k === 'cap') cap = e.text; else if (e.k === 'm') { mouse.show(e); ink.apply({ k: 'p', x: -99, y: -99 }); } else { if (e.k === 'p' || e.k === 'd') mouse.hide(); ink.apply(e); }
     }
-    function upTo(t) { while (idx < all.length && all[idx].at <= t) apply(all[idx++].e); ink.paint(); }
-    function stateAt(t) { setDoc(L.start); ed.clearSelection(); ink.clear(); cap = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
+    function upTo(t) { while (idx < all.length && all[idx].at <= t) apply(all[idx++].e); ink.paint(); mouse.paint(); }
+    function stateAt(t) { setDoc(L.start); ed.clearSelection(); ink.clear(); mouse.hide(); cap = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
     function paint() { ui.scrub.value = String(Math.round(tNow / dur * 1000)); ui.time.textContent = fmt(tNow) + ' / ' + fmt(dur); ui.cap.textContent = cap; ui.play.textContent = playing ? '\u275A\u275A' : '\u25B6'; }
     function sound() { // each recorded piece has its own audio
         audios.forEach(function (a) { if (!a.el) return; var into = tNow - a.at, here = playing && into >= 0 && into < a.dur;
@@ -484,7 +527,7 @@ function player(bench, ui) {
     function tick(now) {
         if (!playing) return;
         tNow = Math.min(dur, tNow + Math.max(0, now - last) / 1000 * speed); last = now;
-        upTo(tNow); ed.renderer.scrollCursorIntoView(null, 0.5); sound();
+        upTo(tNow); ed.renderer.scrollCursorIntoView(null, 0.5); mouse.paint(); sound();
         if (tNow >= dur) { pause(); if (ui.onEnd) ui.onEnd(); return; }
         paint(); raf = requestAnimationFrame(tick);
     }
@@ -505,7 +548,7 @@ function player(bench, ui) {
         seek: function (t) { var was = playing; P.stop(); tNow = Math.max(0, Math.min(dur, t)); changed = false; stateAt(tNow); if (was) P.play(); else paint(); },
         dur: function () { return dur; }, speed: function (v) { speed = v; },
         events: function () { return all; },
-        took: function () { if (!playing && changed) return; if (playing) pause(); changed = true; bench.box.classList.remove('lr-showcursor'); ui.took.textContent = 'The code is yours. Press play and the video puts its code back.'; }
+        took: function () { if (!playing && changed) return; if (playing) pause(); changed = true; mouse.hide(); bench.box.classList.remove('lr-showcursor'); ui.took.textContent = 'The code is yours. Press play and the video puts its code back.'; }
     };
     function pause() { P.stop(); paint(); }
     P.pause = pause;
@@ -573,6 +616,12 @@ function recorder(it) {
         if (e.k === 'p' && performance.now() - lastP < 50) return; lastP = performance.now();
         ink.apply(e); ink.paint(); push(e);
     }
+    var overEditor = editorMouse(bench.box), lastM = 0;
+    function editorMove(ev) {
+        if (!cur || bench.wrap.parentNode.contains(ev.target) || performance.now() - lastM < 40) return;
+        lastM = performance.now(); push(overEditor.from(ev));
+    }
+    bench.box.addEventListener('pointermove', editorMove, true);
     cover.style.touchAction = 'none';
     cover.addEventListener('pointerdown', function (e) { down = true; mouse(e); });
     cover.addEventListener('pointermove', mouse);

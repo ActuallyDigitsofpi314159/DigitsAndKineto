@@ -208,6 +208,14 @@ window.DKLearnHelpers = function (el, ace, editor, box) {
                     var ha = hm.index + hm[1].length + hm[2].length, hb = ha + hm[3].length;
                     if (pos.column >= hm.index && pos.column <= hb + 1) return colorPicker(pos.row, ha, hb, 'hex');
                 }
+                // (Learn only: fill, stroke or background with one number or none: click the word for the picker)
+                var one = /\b(fill|stroke|background)(\s*\(\s*)(\d{1,3})?(\s*\))/g, om;
+                while ((om = one.exec(line))) {
+                    var oa = om.index + om[1].length + om[2].length, ob = oa + (om[3] || '').length;
+                    if (pos.column < om.index || pos.column > om.index + om[0].length || (om[3] && pos.column >= oa)) continue;
+                    var gray = om[3] || null, t3 = gray === null ? '255, 0, 0' : gray + ', ' + gray + ', ' + gray;
+                    return colorPicker(pos.row, oa, replace(pos.row, oa, ob, t3), 'call');
+                }
                 if (!tok) return;
                 var start = tok.start, text = tok.value;
                 if (line.charAt(start - 1) === '-' && !/[\w)\]]\s*$/.test(line.slice(0, start - 1))) { start--; text = '-' + text; }
@@ -301,4 +309,166 @@ window.DKLearnHelpers = function (el, ace, editor, box) {
         document.addEventListener('mousedown', function (e) { if (pop && !pop.contains(e.target) && !editor.container.contains(e.target)) close(); });
     }
     helpers(ace, editor, box, 'p5', function () { return 'js'; });
+};
+
+// Error Guy for Learn's videos and recorder: a copy of the checks and of errorGuy() in ../codelab.js
+window.DKLearnGuy = function (el) {
+    'use strict';
+    function btn(text, cls, fn) { return el('button', { type: 'button', 'class': 'cl-btn ' + cls, text: text, onclick: fn }); }
+    var HINT = 'https://cdnjs.cloudflare.com/ajax/libs/jshint/2.13.6/jshint.min.js';
+    var hintReady = null;
+    function loadHint() {
+        if (hintReady) return hintReady;
+        hintReady = new Promise(function (ok, no) {
+            var s = document.createElement('script');
+            s.src = HINT;
+            s.onload = function () { ok(window.JSHINT); };
+            s.onerror = function () { hintReady = null; no(); };
+            document.head.appendChild(s);
+        });
+        return hintReady;
+    }
+    function flagsOf(src) {
+        var out = {}, block = false, lines = String(src || '').split('\n');
+        for (var i = 0; i < lines.length; i++) {
+            var l = lines[i].trim();
+            if (block) { var e = l.indexOf('*/'); if (e < 0) continue; block = false; l = l.slice(e + 2).trim(); }
+            if (!l) continue;
+            if (l.slice(0, 2) === '/*') { var e2 = l.indexOf('*/', 2); if (e2 < 0) { block = true; continue; } l = l.slice(e2 + 2).trim(); if (!l) continue; }
+            var m = /^\/\/\s*(ignore errors|forever loops)\s*$/i.exec(l);
+            if (m) { out[/ignore/i.test(m[1]) ? 'ignore' : 'forever'] = true; continue; }
+            if (l.slice(0, 2) === '//') continue;
+            break;
+        }
+        return out;
+    }
+    // the names each runtime has (the runner says, once it has loaded one; kept for next time)
+    var NAMES = {};
+    function namesOf(fmt) {
+        if (!NAMES[fmt]) { try { NAMES[fmt] = JSON.parse(localStorage.getItem('dk-codelab-names-' + fmt)); } catch (e) {} }
+        return Array.isArray(NAMES[fmt]) ? NAMES[fmt] : null;
+    }
+    function setNames(fmt, list) {
+        if (!Array.isArray(list)) return;
+        list = list.filter(function (n) { return typeof n === 'string' && /^[A-Za-z_$][\w$]*$/.test(n); }).slice(0, 3000); // (_ too: _clearLogs)
+        NAMES[fmt] = list;
+        try { localStorage.setItem('dk-codelab-names-' + fmt, JSON.stringify(list)); } catch (e) {}
+    }
+    var EVENT_NAMES = {
+        pjs: ['draw', 'mouseClicked', 'mousePressed', 'mouseReleased', 'mouseMoved', 'mouseDragged', 'mouseOver', 'mouseOut', 'mouseScrolled', 'keyPressed', 'keyReleased', 'keyTyped'],
+        p5: ['preload', 'setup', 'draw', 'mousePressed', 'mouseReleased', 'mouseClicked', 'mouseMoved', 'mouseDragged', 'mouseWheel', 'doubleClicked', 'keyPressed', 'keyReleased', 'keyTyped', 'touchStarted', 'touchMoved', 'touchEnded', 'windowResized'],
+        html: []
+    };
+    // (for "Did you mean ...?": names JSHint knows by itself)
+    var STANDARD = ['Math', 'Number', 'String', 'Array', 'Object', 'JSON', 'Date', 'parseInt', 'parseFloat', 'isNaN', 'Infinity', 'NaN', 'undefined', 'console', 'Boolean', 'RegExp', 'Error', 'Map', 'Set', 'Promise'];
+    var BROWSER = ['document', 'window', 'alert', 'prompt', 'confirm', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'Program', 'navigator', 'location', 'Image', 'Audio', 'performance', 'addEventListener', 'getComputedStyle', 'innerWidth', 'innerHeight'];
+    // (browser names a web page has that JSHint doesn't know: sound, mostly)
+    var PAGE_NAMES = ['AudioContext', 'webkitAudioContext', 'OfflineAudioContext', 'SpeechSynthesisUtterance', 'speechSynthesis'];
+    // (JSHint's warnings that aren't mistakes in a program like these)
+    var QUIET = ['W069', 'W083', 'W040', 'W089', 'W061', 'W079', 'W014', 'W082', 'W093', 'W086', 'W018', 'W004']; // ([2026-12-18] W004: a var again: harmless, and Khan Academy says nothing)
+    function dist(a, b) {
+        var m = a.length, n = b.length, d = [], i, j;
+        for (i = 0; i <= m; i++) d[i] = [i];
+        for (j = 0; j <= n; j++) d[0][j] = j;
+        for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        return d[m][n];
+    }
+    function suggest(name, names) {
+        var low = name.toLowerCase(), best = null, bd = name.length > 4 ? 3 : 2;
+        for (var i = 0; i < names.length; i++) {
+            if (names[i] === name) continue;
+            if (names[i].toLowerCase() === low) return names[i];
+            var dd = dist(name, names[i]);
+            if (dd < bd) { bd = dd; best = names[i]; }
+        }
+        return best;
+    }
+    function friendly(e, names) {
+        switch (e.code) {
+            case 'W033': return 'I think you forgot a semicolon (;) at the end of this line.';
+            case 'W117':
+                var s = suggest(String(e.a), names);
+                return '\u201C' + e.a + '\u201D isn\u2019t defined. ' + (s ? 'Did you mean \u201C' + s + '\u201D?' : 'Is it spelled right? If it\u2019s your own variable, make it with var first.');
+            case 'E011': return '\u201C' + e.a + '\u201D is made twice with let or const. Use var, or leave the second let out.';
+            case 'W004': return '\u201C' + e.a + '\u201D is already defined above. Leave out the var the second time.';
+            case 'W030': return 'This line doesn\u2019t do anything. Did you forget ( ) to call a function, or = to set a variable?';
+            case 'W032': return 'There\u2019s an extra semicolon here.';
+            case 'E019': return 'This ' + e.a + ' never gets closed.';
+            case 'E020': return 'I expected a ' + e.a + ' to close the ' + e.b + ' from line ' + e.c + ', but found ' + e.d + '.';
+            case 'W116': return 'I expected ' + e.a + ' here, not ' + e.b + '.';
+            case 'E030': return 'I expected something here, like a number or a name, but found ' + e.a + '.';
+            case 'W027': return 'This line never runs: it comes after ' + e.a + '.';
+            default: return String(e.reason || 'Something\u2019s wrong here.');
+        }
+    }
+    // (libs: an HTML program loads scripts from jsDelivr or GitHub, whose names Error Guy can't
+    // know, so he doesn't say a name isn't defined)
+    function lintJs(code, fmt, file, libs) {
+        var names = fmt === 'html' ? [] : namesOf(fmt);
+        var opts = { esversion: 11, undef: !!names && !libs, browser: fmt === 'html', devel: true, laxbreak: true, loopfunc: true, sub: true, evil: true, maxerr: 200 };
+        QUIET.forEach(function (c) { opts['-' + c] = true; });
+        var predef = {};
+        // ([2026-12-17] localStorage and sessionStorage: every program has its own, see program-store.js)
+        (names || []).concat(EVENT_NAMES[fmt] || [], fmt === 'html' ? [] : ['drawingContext'], ['localStorage', 'sessionStorage', 'Program'], fmt === 'html' ? PAGE_NAMES : []).forEach(function (n) { predef[n] = true; });
+        try { window.JSHINT(code, opts, predef); } catch (e) { return []; }
+        var data = window.JSHINT.data() || {};
+        var mine = (data.globals || []).concat((data.functions || []).map(function (f) { return f.name; }));
+        var all = Object.keys(predef).concat(mine, fmt === 'html' ? BROWSER : [], STANDARD);
+        // ([2026-12-17] a loop's var again, as in two for (var i = 0; ...) loops: fine, it's the
+        // same variable (and Khan Academy allows it), so not said)
+        var src = code.split('\n');
+        var loopVar = function (e) {
+            if (e.code !== 'W004') return false;
+            var ln = src[e.line - 1] || '';
+            return new RegExp('\\bfor\\s*\\(\\s*var\\s+' + String(e.a).replace(/[$]/g, '\\$&') + '\\b').test(ln);
+        };
+        // ([2026-12-19] a var written twice is never said: not by its code, and not by its words either)
+        return (window.JSHINT.errors || []).filter(function (e) { return e && !loopVar(e) && e.code !== 'W004' && !/is already defined/.test(String(e.reason || '')); }).map(function (e) { return { file: file, line: e.line, col: e.character, text: friendly(e, all), code: e.code }; });
+    }
+    // Error Guy himself, at the bottom of the editor
+    var GUY_SVG = '<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">' +
+        '<path d="M27 14 L31 2 L34 10 L40 1 L39 15 Z" fill="#ffd166"/>' +
+        '<circle cx="32" cy="38" r="24" fill="#fd3a40"/>' +
+        '<ellipse cx="32" cy="46" rx="20" ry="13" fill="#e0262c" opacity=".45"/>' +
+        '<ellipse cx="23" cy="34" rx="7.5" ry="8.5" fill="#fff"/><ellipse cx="41" cy="34" rx="7.5" ry="8.5" fill="#fff"/>' +
+        '<circle cx="25" cy="36" r="3.6" fill="#1b1b2f"/><circle cx="43" cy="36" r="3.6" fill="#1b1b2f"/>' +
+        '<path d="M15 25 L27 21 M49 25 L37 21" stroke="#1b1b2f" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<ellipse cx="32" cy="51" rx="5" ry="4.2" fill="#1b1b2f"/></svg>';
+    var FILE_LABEL = { js: 'script.js', css: 'style.css', html: 'index.html' };
+    // [2026-12-19] Error Guy lives in the column beside the program now (above the messages), not on top of the code: host is that
+    // column and before the box he goes in front of; fix(kind, problem, list) does a fix when he offers one (the missing ;)
+    function errorGuy(host, fmt, jump, room, before, fix) {
+        var face = el('div', { 'class': 'cl-guy-face' });
+        face.innerHTML = GUY_SVG;
+        var say = el('div', { 'class': 'cl-guy-say' });
+        var box = el('div', { 'class': 'cl-guy', role: 'alert' }, [face, say]);
+        box.hidden = true;
+        host.insertBefore(box, before || null);
+        return {
+            show: function (list) {
+                var pr = list[0];
+                say.innerHTML = '';
+                say.appendChild(el('b', { text: 'Error Guy' }));
+                say.appendChild(el('p', { text: (pr.line ? (fmt === 'html' ? FILE_LABEL[pr.file] + ', line ' : 'Line ') + pr.line + ': ' : '') + pr.text }));
+                var row = el('div', { 'class': 'cl-row' });
+                if (pr.line) row.appendChild(btn('Show me', 'small', function () { jump(pr); }));
+                if (fix && pr.code === 'W033' && pr.line) {
+                    var semis = list.filter(function (x) { return x.code === 'W033' && x.line; });
+                    row.appendChild(btn(semis.length > 1 ? 'Add the ; (' + semis.length + ')' : 'Add the ;', 'small', function () { fix('semi', pr, semis); }));
+                }
+                if (list.length > 1) row.appendChild(el('span', { 'class': 'cl-note', text: (list.length - 1) + ' more after this one' }));
+                say.appendChild(row);
+                box.hidden = false;
+                if (room) room(box.offsetHeight, pr);
+            },
+            hide: function () { box.hidden = true; if (room) room(0); },
+            shown: function () { return !box.hidden; }
+        };
+    }
+
+    return {
+        names: function (list) { setNames('p5', list); },
+        check: function (code) { return loadHint().then(function () { return flagsOf(code).ignore ? [] : lintJs(code, 'p5', 'js'); }, function () { return []; }); },
+        make: function (host, before, jump) { return errorGuy(host, 'p5', jump, null, before); }
+    };
 };
