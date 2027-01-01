@@ -15,6 +15,9 @@ var CSS = '.st-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:
     '.st-cap{flex:1;min-width:160px}.st-lines{max-height:320px;overflow:auto;margin:0 0 16px;border:1px solid var(--border);border-radius:10px;padding:6px}' +
     '.st-line{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:5px 8px;color:inherit;font:inherit;cursor:pointer}' +
     '.st-line b{flex:none;width:3.2em;color:var(--text-2)}.st-line.on{background:var(--border)}.st-note{width:100%;color:var(--text-2);font-size:13px}.st-said{min-height:1.4em;width:100%;font-weight:700}' +
+    '.st-tl{position:relative;width:100%;height:46px;border-radius:8px;background:var(--border);cursor:pointer;touch-action:none;user-select:none}' +
+    '.st-piece{position:absolute;top:0;bottom:0;box-sizing:border-box;border-right:3px solid #ff9f1a;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700}' +
+    '.st-piece:nth-of-type(even){background:rgba(127,127,255,.25)}.st-head{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#e5383b;pointer-events:none}' +
     '.st-mouse{position:absolute;z-index:60;pointer-events:none;line-height:0}.st-mouse[hidden]{display:none}' +
     '.st-ink{position:absolute;left:0;top:0;z-index:5;pointer-events:none}.st-cover{position:absolute;inset:0;z-index:6;touch-action:none}';
 
@@ -182,7 +185,7 @@ window.DKStudio = function (K, item, head, below, L) {
             pause: pause,
             toggle: function () { playing ? pause() : P.play(); },
             seek: function (t) { var was = playing; pause(); tNow = Math.max(0, Math.min(dur, t)); changed = false; stateAt(tNow); if (was) P.play(); else paint(); },
-            dur: function () { return dur; }, speed: function (v) { speed = v; },
+            dur: function () { return dur; }, playing: function () { return playing; }, speed: function (v) { speed = v; },
             captions: function () { return all.filter(function (x) { return x.e.k === 'cap'; }); },
             took: function () { // the viewer typed or dragged: the code is theirs until they press play
                 if (changed && !playing) return;
@@ -218,39 +221,116 @@ window.DKStudio = function (K, item, head, below, L) {
 
     // ---- recording: press record and talk while you type. Stop whenever you like; record again for the next piece ----
     function recorder() {
-        var segs = [], cur = null, t0 = 0, mic = null, ac = null, meterT = 0, pen = false, down = false, last = 0, preview = null, busy = false, saved = true;
+        var segs = [], firstCode = startCode, cur = null, t0 = 0, mic = null, ac = null, meterT = 0, pen = false, down = false, last = 0, preview = null, busy = false, saved = true;
         var rec = el('button', { type: 'button', 'class': 'st-rec', 'aria-label': 'Record' }), time = el('b', { text: '0:00' }), meter = el('i'), note = el('div', { 'class': 'st-note' });
         var said = el('div', { 'class': 'st-said' }), cap = el('input', { type: 'text', 'class': 'st-cap', placeholder: 'Caption for this moment, then Enter' });
-        var undo = btn('Delete last piece', '', function () { if (cur || preview || !segs.length) return; setDoc(segs.pop().before); strokes = []; segs.forEach(function (s) { s.events.forEach(mark); }); paintInk(); draw(); });
-        var watchB = btn('Watch it', '', function () { preview ? stopWatching() : startWatching(); });
+        var undo = btn('Delete last piece', '', function () { if (cur || !segs.length) return; stopWatching(); segs.pop(); saved = false; endState(); draw(); });
+        var playB = btn('\u25B6 Play', 'go', function () { if (cur || !segs.length) return; startWatching(); preview.toggle(); });
+        var lastB = btn('Hear last piece', '', function () { if (cur || !segs.length) return; startWatching(); preview.pause(); preview.seek(total() - segs[segs.length - 1].dur); preview.play(); });
+        var backB = btn('\u22125s', '', function () { skip(-5); }), onB = btn('+5s', '', function () { skip(5); });
+        var cutB = btn('Cut from here', '', function () { cut(); });
+        var doneB = btn('Back to recording', '', function () { stopWatching(); });
         var save = btn('Save file', 'go', function () {
-            if (cur || preview || !segs.length) return;
+            if (cur || !segs.length) return;
             var a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(made())], { type: 'application/json' })), download: item.id + '.json' }); document.body.appendChild(a); a.click(); a.remove();
-            saved = true; note.textContent = 'Saved ' + item.id + '.json. Put it in test/codelab/learn/lessons/ and it becomes this video.';
+            saved = true; note.textContent = 'Saved ' + item.id + '.json. Send that file in to make it this video.';
         });
+        var file = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
+        var openB = btn('Open a saved file', '', function () { if (!cur) file.click(); });
+        file.onchange = function () {
+            var f = file.files[0]; file.value = '';
+            if (!f || cur || (!saved && segs.length && !confirm('Replace what you recorded and have not saved?'))) return;
+            var fr = new FileReader();
+            fr.onload = function () { open(fr.result); };
+            fr.readAsText(f);
+        };
         var penB = btn('Pen', '', function () { pen = !pen; penB.classList.toggle('go', pen); });
         var clearB = btn('Erase pen', '', function () { mark({ k: 'c' }); paintInk(); push({ k: 'c' }); });
-        [rec, time, el('div', { 'class': 'st-meter', title: 'Microphone level' }, [meter]), undo, watchB, save, penB, clearB, cap, said, note, guyHost].forEach(function (n) { bar.appendChild(n); });
-        note.textContent = 'Press the red button, talk, and type. The orange arrow is what viewers will see. Nothing is uploaded: you save a file.';
+        // the timeline: one block for each piece, an orange line at each cut, drag to move along it
+        var line = el('div', { 'class': 'st-tl', tabindex: '0', role: 'slider', 'aria-label': 'Place in your recording' }), headLine = el('div', { 'class': 'st-head' }), pos = 0, dragging = false;
+        [rec, time, el('div', { 'class': 'st-meter', title: 'Microphone level' }, [meter]), penB, clearB, cap, line, playB, backB, onB, lastB, cutB, undo, doneB, save, openB, file, said, note, guyHost].forEach(function (n) { bar.appendChild(n); });
+        note.textContent = 'Press the red button, talk, and type. Stop to make a cut. The orange arrow is what viewers will see. Nothing is uploaded: you save a file.';
+        function place(t) {
+            pos = Math.max(0, Math.min(total(), t));
+            headLine.style.left = (total() ? pos / total() * 100 : 0) + '%';
+            if (preview) time.textContent = fmt(pos) + ' / ' + fmt(total());
+            line.setAttribute('aria-valuetext', fmt(pos));
+        }
+        function go(t) { if (cur || !segs.length) return; startWatching(); preview.seek(t); place(t); }
+        function skip(by) { go(pos + by); }
+        function atPointer(ev) { var b = line.getBoundingClientRect(); go((ev.clientX - b.left) / b.width * total()); }
+        line.addEventListener('pointerdown', function (ev) { if (cur || !segs.length) return; dragging = true; try { line.setPointerCapture(ev.pointerId); } catch (e) {} atPointer(ev); });
+        line.addEventListener('pointermove', function (ev) { if (dragging) atPointer(ev); });
+        ['pointerup', 'pointercancel'].forEach(function (n) { line.addEventListener(n, function () { dragging = false; }); });
+        line.addEventListener('keydown', function (ev) { if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return; ev.preventDefault(); skip(ev.key === 'ArrowLeft' ? -1 : 1); });
+        function drawLine() {
+            line.innerHTML = ''; var at = 0, all = total();
+            segs.forEach(function (g, i) {
+                line.appendChild(el('div', { 'class': 'st-piece', style: 'left:' + (at / all * 100) + '%;width:' + (g.dur / all * 100) + '%', title: 'Piece ' + (i + 1) + ': ' + fmt(at) + ' to ' + fmt(at + g.dur), text: String(i + 1) }));
+                at += g.dur;
+            });
+            line.appendChild(headLine);
+        }
+        // the code and the pen as they are after the last piece
+        function endState() {
+            strokes = []; segs.forEach(function (s) { s.events.forEach(mark); }); paintInk();
+            setDoc(segs.length ? segs[segs.length - 1].after : firstCode);
+        }
+        // runs each piece's edits to find the code before and after it
+        function replay(list) {
+            setDoc(firstCode);
+            list.forEach(function (g) {
+                g.before = ed.getValue();
+                applying = true; g.events.forEach(function (e) { if (e.k === 'e') ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); }); applying = false;
+                g.after = ed.getValue();
+            });
+        }
+        // throws away everything after the red line
+        function cut() {
+            if (cur || !preview) return;
+            var at = 0, i = 0, t = pos;
+            while (i < segs.length - 1 && at + segs[i].dur < t) at += segs[i++].dur;
+            if (t >= total() - 0.1) return;
+            if (!confirm('Throw away everything after ' + fmt(t) + '? This cannot be undone, so save a file first if you are not sure.')) return;
+            stopWatching();
+            var g = segs[i], keep = Math.round((t - at) * 1000) / 1000;
+            segs = segs.slice(0, i);
+            if (keep > 0.2) { g.dur = keep; g.events = g.events.filter(function (e) { return e.t <= keep + 0.02; }); segs.push(g); }
+            replay(segs); saved = false; endState(); draw();
+        }
+        function open(text) {
+            var L2 = null;
+            try { L2 = JSON.parse(text); } catch (e) {}
+            if (!L2 || L2.v !== 2 || typeof L2.start !== 'string' || !Array.isArray(L2.segments) || !L2.segments.every(function (g) { return g && g.dur >= 0 && Array.isArray(g.events) && (!g.audio || /^data:audio\//.test(g.audio)); })) return void (note.textContent = 'That is not a saved recording.');
+            stopWatching();
+            var was = firstCode;
+            try { firstCode = L2.start; replay(L2.segments); } catch (e) { applying = false; firstCode = was; endState(); return void (note.textContent = 'That recording is damaged.'); }
+            segs = L2.segments; saved = true; endState(); draw();
+            note.textContent = 'Opened. Drag along the timeline to listen, or press record to add on the end.';
+        }
         function push(e) { if (!cur) return; e.t = Math.round(performance.now() - t0) / 1000; cur.events.push(e); }
         function total() { return segs.reduce(function (n, g) { return n + g.dur; }, 0); }
         function made() { return { v: 2, title: item.name, start: segs[0].before, segments: segs.map(function (g) { return { dur: g.dur, audio: g.audio, events: g.events }; }) }; }
         function draw() {
-            undo.disabled = save.disabled = !!cur || !!preview || !segs.length; watchB.disabled = !!cur || !segs.length;
-            watchB.textContent = preview ? 'Stop watching' : 'Watch it';
+            var none = !!cur || !segs.length;
+            [playB, lastB, backB, onB, undo, save].forEach(function (b) { b.disabled = none; });
+            openB.disabled = !!cur;
+            cutB.hidden = doneB.hidden = !preview; line.hidden = !segs.length;
             rec.classList.toggle('on', !!cur); rec.setAttribute('aria-label', cur ? 'Stop' : 'Record');
             time.textContent = fmt(total());
+            drawLine(); place(preview ? pos : total());
         }
-        var watchUI = null;
         function startWatching() {
-            if (cur || !segs.length) return;
-            var ui = playerUI(); ui.time = time; ui.note = note; ui.said = said; ui.onEnd = stopWatching; watchUI = ui;
-            preview = player(made(), ui); cover.style.display = 'none'; draw(); preview.play();
+            if (preview || cur || !segs.length) return;
+            var ui = playerUI(); ui.scrub = {}; ui.time = {}; ui.note = note; ui.said = said;
+            ui.tick = function (t) { place(t); playB.textContent = preview && preview.playing() ? '\u275A\u275A Pause' : '\u25B6 Play'; };
+            var from = pos >= total() - 0.1 ? 0 : pos;
+            cover.style.display = 'none'; preview = player(made(), ui); draw(); preview.seek(from); place(from);
         }
         function stopWatching() {
             if (!preview) return;
-            preview.close(); preview = null; cover.style.display = ''; said.textContent = '';
-            setDoc(segs[segs.length - 1].after); strokes = []; segs.forEach(function (s) { s.events.forEach(mark); }); paintInk(); draw();
+            preview.close(); preview = null; cover.style.display = ''; said.textContent = ''; note.textContent = '';
+            playB.textContent = '\u25B6 Play'; endState(); draw();
         }
         var cover, live;
         function listen() { // the microphone, with a level so you can see it hears you
@@ -266,10 +346,11 @@ window.DKStudio = function (K, item, head, below, L) {
             }, function () { return null; });
         }
         rec.onclick = function () {
-            if (busy || preview) return;
+            if (busy) return;
+            stopWatching();
             if (cur) { // stop: keep this piece
                 var g = cur; cur = null; g.dur = Math.round(performance.now() - t0) / 1000; g.after = ed.getValue(); busy = true; live.hide();
-                var done = function () { busy = false; saved = false; segs.push(g); note.textContent = ''; draw(); };
+                var done = function () { busy = false; saved = false; segs.push(g); pos = total(); note.textContent = ''; draw(); };
                 if (!g.mr) return done();
                 g.mr.onstop = function () { var fr = new FileReader(); fr.onload = function () { g.audio = String(fr.result).replace(/^data:video\//, 'data:audio/'); done(); }; fr.readAsDataURL(new Blob(g.chunks, { type: g.mr.mimeType || 'audio/webm' })); };
                 g.mr.stop(); return;

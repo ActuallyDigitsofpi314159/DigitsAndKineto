@@ -44,7 +44,8 @@ def lines(model, lesson):
                 found, _ = model.transcribe(path, language='en', vad_filter=True, initial_prompt=HINT,
                                             condition_on_previous_text=False, word_timestamps=True)
                 for a, b, text in short([w for s in found for w in s.words]):
-                    out.append([round(at + a, 2), round(at + min(b, seg['dur']), 2), text])
+                    if a < seg['dur']:  # (a piece may have been cut short)
+                        out.append([round(at + a, 2), round(at + min(b, seg['dur']), 2), text])
             finally:
                 os.remove(path)
         at += seg['dur']

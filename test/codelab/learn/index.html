@@ -285,7 +285,7 @@ function langPage(L) {
             if (next) nextFound = true;
             var dot = el('span', { 'class': 'lr-dot' }); dot.innerHTML = nodeSvg(kind);
             path.appendChild(el('a', { 'class': 'lr-node ' + kind + (i % 2 ? ' r' : '') + (done ? ' done' : '') + (next ? ' next' : ''), href: '../?learn=' + it.id }, [
-                dot, el('span', { 'class': 'lr-lbl' }, [el('small', { text: KIND[kind] + (it.id === 'shapes' ? ' \u00b7 coming soon' : '') }), el('b', { text: it.name }),
+                dot, el('span', { 'class': 'lr-lbl' }, [el('small', { text: KIND[kind] }), el('b', { text: it.name }),
                     done ? el('span', { 'class': 'lr-sr', text: ' (done)' }) : next ? el('span', { 'class': 'lr-sr', text: ' (up next)' }) : null])]));
         });
         var sec = el('section', { 'class': 'lr-unit', 'aria-label': u.name }, [el('div', { 'class': 'lr-sec' }, [h2, wv, nm[1] ? el('p', { text: nm[1] }) : null]), path]);
