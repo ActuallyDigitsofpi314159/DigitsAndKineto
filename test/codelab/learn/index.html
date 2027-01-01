@@ -192,6 +192,7 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/ace.js"></script>
 <script src="backdrop.js"></script>
 <script src="course.js"></script>
+<script src="helpers.js"></script>
 <script>
 (function () {
 'use strict';
@@ -429,6 +430,10 @@ function workbench() { // [editor | program] and the messages under it
     ed.session.setUseWorker(false);
     onEdit = [];
     ed.session.on('change', function (d) { if (!applying) { clearTimeout(runT); runT = setTimeout(runPreview, 450); onEdit.forEach(function (f) { f(d); }); } else { clearTimeout(runT); runT = setTimeout(runPreview, 120); } });
+    // the sliders and the color picker (click a number, or a color's call); the program follows while you drag
+    box.style.position = 'relative';
+    window.DKLearnHelpers(el, ace, ed, box);
+    ed.dkDrag = function () { clearTimeout(runT); runT = setTimeout(runPreview, 60); };
     function fit() { var k = Math.min(1, (stage.clientWidth - 14) / 400); wrap.style.transform = 'scale(' + k + ')'; }
     fit(); cleanups.push(on(window, 'resize', fit));
     return { box: box, wrap: wrap, ink: ink };
