@@ -493,6 +493,7 @@ function pointer(bench) {
         // next and part: the following place and how far on the way to it (so it glides, not jumps)
         show: function (e, next, part) { at = e; to = next || null; k = part || 0; this.paint(); },
         hide: function () { at = null; node.hidden = true; },
+        remove: function () { node.remove(); },
         paint: function () {
             if (!at || !ed) return;
             var p = px(at), b = box.getBoundingClientRect();
@@ -564,6 +565,7 @@ function player(bench, ui) {
         events: function () { return all; },
         took: function () { if (!playing && changed) return; if (playing) pause(); changed = true; mouse.hide(); bench.box.classList.remove('lr-showcursor'); ui.took.textContent = 'The code is yours. Press play and the video puts its code back.'; }
     };
+    P.close = function () { P.stop(); mouse.remove(); }; // (the recorder's Stop watching: its arrow goes too)
     function pause() { P.stop(); paint(); }
     P.pause = pause;
     return P;
@@ -650,7 +652,7 @@ function recorder(it) {
     var undoB = el('button', { type: 'button', 'class': 'lr-b', text: 'Delete last piece', onclick: function () { if (cur || !segs.length) return; var g = segs.pop(); setDoc(g.before); runPreview(); ink.clear(); segs.forEach(function (s) { s.events.forEach(ink.apply); }); ink.paint(); draw(); } });
     var playB = el('button', { type: 'button', 'class': 'lr-b', text: 'Watch it', onclick: function () {
         if (cur || !segs.length) return;
-        if (preview) { preview.stop(); preview = null; playB.textContent = 'Watch it'; setDoc(segs[segs.length - 1].after); ed.setReadOnly(false); cover.style.display = ''; return; }
+        if (preview) { preview.close(); preview = null; playB.textContent = 'Watch it'; setDoc(segs[segs.length - 1].after); ed.setReadOnly(false); cover.style.display = ''; return; }
         var ui = { play: el('button'), scrub: el('input'), time: time, cap: note, took: el('div'), onEnd: function () { playB.click(); } };
         preview = player(bench, ui); playB.textContent = 'Stop watching'; ed.setReadOnly(true); cover.style.display = 'none'; preview.load(lesson()); preview.play();
     } });
