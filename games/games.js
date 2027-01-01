@@ -18,7 +18,7 @@
    UPCOMING GAMES (a full page with a countdown, unlocks on release day):
    make a normal game folder and add to its game.js
      status: 'upcoming', release: '2026-12-20', play: '...' (optional)
-   then list the folder name here. See "Upcoming games" in README.md.
+   then list the folder name here. See "Upcoming games" in _docs/SITE.md.
 
    ADDING A GAME
    1. Copy games/dash-parkour/ to games/<new-folder-name>/
