@@ -434,8 +434,9 @@ function workbench() { // [editor | program] and the messages under it
     box.style.position = 'relative';
     window.DKLearnHelpers(el, ace, ed, box);
     ed.dkDrag = function () { clearTimeout(runT); runT = setTimeout(runPreview, 60); };
-    function fit() { var k = Math.min(1, (stage.clientWidth - 14) / 400); wrap.style.transform = 'scale(' + k + ')'; }
+    function fit() { if (!stage.clientWidth) return; var k = Math.min(1, (stage.clientWidth - 14) / 400); wrap.style.transform = 'scale(' + k + ')'; }
     fit(); cleanups.push(on(window, 'resize', fit));
+    if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe(stage); cleanups.push(function () { ro.disconnect(); }); } // (opened straight on a lesson, the page is still hidden here)
     return { box: box, wrap: wrap, ink: ink };
 }
 
