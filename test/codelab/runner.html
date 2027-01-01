@@ -85,15 +85,18 @@ body.full.html { display: block; background: #fff; }
     function report(err, line) {
         var msg = err && err.message ? (err.name && err.name !== 'Error' ? err.name + ': ' : '') + err.message : String(err);
         line = line || lineOf(err);
+        // (p5's own words for an empty fill() or background() make no sense)
+        if (/is not a valid color representation/.test(msg)) msg = 'A color is missing: put numbers inside the parentheses, like fill(255, 0, 0).';
         var k = msg + '|' + line;
         if (seen[k] || nSeen > 30) return; // (an error in draw would come 60 times a second)
         seen[k] = 1; nSeen++;
         post('error', { message: msg.slice(0, 500), line: line, runtime: true });
     }
-    var checking = false;
+    var checking = false, broke = false;
     window.addEventListener('error', function (ev) {
         ev.preventDefault();
         if (checking) return;
+        broke = true; // [2027-01-01] p5 stops drawing for good after a mistake: the next edit starts it again
         // (a runtime's own error with no details: the program's error came through it)
         if (!ev.error && /^Script error\.?$/.test(ev.message)) return report('Error (no details from the browser).');
         report(ev.error || ev.message, ev.error ? 0 : ev.lineno);
@@ -377,6 +380,7 @@ body.full.html { display: block; background: #fff; }
     }
     // an edit: what changed goes into the running program, or 'rerun' (from the start)
     function update(src) {
+        if (broke && format === 'p5') return 'rerun';
         var f = flagsOf(src);
         if (!!f.forever !== !!flags.forever || !!f.ignore !== !!flags.ignore) return 'rerun';
         var ast;
@@ -421,7 +425,7 @@ body.full.html { display: block; background: #fff; }
                 shown.canvas.remove();
             } else shown.sketch.remove();
         } catch (e) {}
-        shown = null; LIVE = null; seen = {}; nSeen = 0;
+        shown = null; LIVE = null; seen = {}; nSeen = 0; broke = false;
         flags = flagsOf(code);
         post('clearlogs');
         if (format === 'pjs') runPjs(code); else runP5(code);
