@@ -16,10 +16,41 @@ var CSS = '.st-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:
     '.st-mouse{position:absolute;z-index:60;pointer-events:none;line-height:0}.st-mouse[hidden]{display:none}' +
     '.st-ink{position:absolute;left:0;top:0;z-index:5;pointer-events:none}.st-cover{position:absolute;inset:0;z-index:6;touch-action:none}';
 
+// the CC line and the transcript, from [start, end, words]; returns what to call as the time moves on
+// o: { lines, said (the CC's place), cc, script (their buttons), below (the transcript's place), seek }
+function words(K, o) {
+    var el = K.el, lines = o.lines, cc = o.cc, script = o.script, below = o.below;
+    function fmt(t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
+    if (!lines.length) return;
+    var on = true, now = -1, t = 0;
+    try { on = localStorage.getItem('dk-learn-cc') !== 'off'; } catch (e) {}
+    var rows = lines.map(function (c) { return el('button', { type: 'button', 'class': 'st-line', onclick: function () { o.seek(c[0]); } }, [el('b', { text: fmt(c[0]) }), el('span', { text: c[2] })]); });
+    var list = el('div', { 'class': 'st-lines' }, rows);
+    list.hidden = true; below.insertBefore(list, below.firstChild);
+    function show() {
+        var i = -1;
+        while (i + 1 < lines.length && lines[i + 1][0] <= t + 0.05) i++;
+        cc.classList.toggle('go', on); cc.setAttribute('aria-pressed', String(on));
+        o.said.hidden = !on; o.said.textContent = i >= 0 && t < lines[i][1] + 1.5 ? lines[i][2] : '';
+        if (i === now) return;
+        if (rows[now]) rows[now].classList.remove('on');
+        now = i;
+        if (!rows[i]) return;
+        rows[i].classList.add('on');
+        if (!list.hidden) list.scrollTop = rows[i].offsetTop - rows[0].offsetTop - list.clientHeight / 3;
+    }
+    cc.onclick = function () { on = !on; try { localStorage.setItem('dk-learn-cc', on ? 'on' : 'off'); } catch (e) {} show(); };
+    script.onclick = function () { list.hidden = !list.hidden; script.classList.toggle('go', !list.hidden); script.setAttribute('aria-expanded', String(!list.hidden)); now = -1; show(); if (!list.hidden) list.scrollIntoView({ block: 'nearest' }); };
+    cc.hidden = script.hidden = false;
+    show();
+    return function (v) { t = v; show(); };
+}
+function style(K) { if (!document.getElementById('st-css')) document.head.appendChild(K.el('style', { id: 'st-css', text: CSS })); }
+
 window.DKStudio = function (K, item, head, below, L) {
     var el = K.el, btn = K.btn, recording = !L, startCode = L ? L.start : START;
     var ed = null, parts = null, applying = false, changedCb = function () {};
-    if (!document.getElementById('st-css')) document.head.appendChild(el('style', { id: 'st-css', text: CSS }));
+    style(K);
 
     var bar = el('div', { 'class': 'st-bar' }), guyHost = el('div', { style: 'width:100%' });
     function setDoc(t) { applying = true; ed.session.setValue(t); applying = false; }
@@ -176,35 +207,11 @@ window.DKStudio = function (K, item, head, below, L) {
         speed.onchange = function () { if (P) P.speed(Number(speed.value)); };
         return function () {
             P = player(L, ui); changedCb = P.took; cleanups.push(P.close);
-            fetch(K.base + 'learn/lessons/' + item.id + '.cc.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(words);
+            fetch(K.base + 'learn/lessons/' + item.id + '.cc.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (lines) {
+                if (!lines.length) lines = P.captions().map(function (x, i, all) { return [x.at, i + 1 < all.length ? all[i + 1].at : P.dur(), x.e.text]; });
+                ui.tick = words(K, { lines: lines, said: ui.said, cc: cc, script: script, below: below, seek: P.seek });
+            });
         };
-        // the CC under the program and the transcript below: the captions file, or else the typed captions
-        function words(lines) {
-            if (!lines.length) lines = P.captions().map(function (x, i, all) { return [x.at, i + 1 < all.length ? all[i + 1].at : P.dur(), x.e.text]; });
-            if (!lines.length) return;
-            var on = true, now = -1, t = 0;
-            try { on = localStorage.getItem('dk-learn-cc') !== 'off'; } catch (e) {}
-            var rows = lines.map(function (c) { return el('button', { type: 'button', 'class': 'st-line', onclick: function () { P.seek(c[0]); } }, [el('b', { text: fmt(c[0]) }), el('span', { text: c[2] })]); });
-            var list = el('div', { 'class': 'st-lines' }, rows);
-            list.hidden = true; below.insertBefore(list, below.firstChild);
-            function show() {
-                var i = -1;
-                while (i + 1 < lines.length && lines[i + 1][0] <= t + 0.05) i++;
-                cc.classList.toggle('go', on); cc.setAttribute('aria-pressed', String(on));
-                ui.said.hidden = !on; ui.said.textContent = i >= 0 && t < lines[i][1] + 1.5 ? lines[i][2] : '';
-                if (i === now) return;
-                if (rows[now]) rows[now].classList.remove('on');
-                now = i;
-                if (!rows[i]) return;
-                rows[i].classList.add('on');
-                if (!list.hidden) list.scrollTop = rows[i].offsetTop - rows[0].offsetTop - list.clientHeight / 3;
-            }
-            cc.onclick = function () { on = !on; try { localStorage.setItem('dk-learn-cc', on ? 'on' : 'off'); } catch (e) {} show(); };
-            script.onclick = function () { list.hidden = !list.hidden; script.classList.toggle('go', !list.hidden); script.setAttribute('aria-expanded', String(!list.hidden)); now = -1; show(); if (!list.hidden) list.scrollIntoView({ block: 'nearest' }); };
-            cc.hidden = script.hidden = false;
-            ui.tick = function (v) { t = v; show(); };
-            show();
-        }
     }
 
     // ---- recording: press record and talk while you type. Stop whenever you like; record again for the next piece ----
@@ -331,6 +338,20 @@ window.DKStudio = function (K, item, head, below, L) {
             actions: function (tools, B) { tools.appendChild(btn('Restart', 'restart', B.run, 'restart')); tools.appendChild(bar); },
             below: function (box) { box.appendChild(below); }
         }
+    });
+};
+
+// a video that is a file (slides and a voice), not typed in the editor
+window.DKStudio.file = function (K, item, head, below, src) {
+    var el = K.el; style(K);
+    var v = el('video', { src: K.base + 'learn/lessons/' + src, controls: '', playsinline: '', preload: 'metadata', style: 'display:block;width:100%;border-radius:12px;background:#000' });
+    var cc = K.btn('CC', '', function () {}), script = K.btn('Transcript', '', function () {}), said = el('div', { 'class': 'st-said' });
+    cc.hidden = script.hidden = true;
+    K.root.innerHTML = '';
+    [head, v, el('div', { 'class': 'st-bar', style: 'margin:10px 0' }, [cc, script, said]), below].forEach(function (n) { K.root.appendChild(n); });
+    fetch(K.base + 'learn/lessons/' + item.id + '.cc.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (lines) {
+        var tick = words(K, { lines: lines, said: said, cc: cc, script: script, below: below, seek: function (t) { v.currentTime = t; v.play().catch(function () {}); } });
+        if (tick) v.ontimeupdate = v.onseeked = function () { tick(v.currentTime); };
     });
 };
 })();

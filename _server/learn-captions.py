@@ -31,6 +31,10 @@ def short(words):
 
 def lines(model, lesson):
     out, at = [], 0.0
+    if lesson.get('src'):  # a video that is a file
+        found, _ = model.transcribe(os.path.join(LESSONS, lesson['src']), language='en', vad_filter=True,
+                                    initial_prompt=HINT, condition_on_previous_text=False, word_timestamps=True)
+        return [[round(a, 2), round(b, 2), text] for a, b, text in short([w for s in found for w in s.words])]
     for seg in lesson['segments']:
         if seg.get('audio'):
             fd, path = tempfile.mkstemp(suffix='.webm')

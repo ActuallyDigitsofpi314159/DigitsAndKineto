@@ -100,14 +100,15 @@ window.DKLesson = function (id, K) {
         var still = function () { return new URLSearchParams(location.search).get('learn') === id; };
         var blankV = function () {
             K.root.innerHTML = ''; K.root.appendChild(headV);
-            K.root.appendChild(el('div', { 'class': 'cl-learnblank' }, [el('b', { text: item.id === 'intro' || item.id === 'shapes' ? 'Coming soon!' : 'No video yet.' }), el('a', { 'class': 'cl-link', href: K.base + '?learn=' + item.id + '&record=1', text: 'Record this video (for makers)' })]));
+            K.root.appendChild(el('div', { 'class': 'cl-learnblank' }, [el('b', { text: item.id === 'shapes' ? 'Coming soon!' : 'No video yet.' }), el('a', { 'class': 'cl-link', href: K.base + '?learn=' + item.id + '&record=1', text: 'Record this video (for makers)' })]));
             K.root.appendChild(underV);
         };
         fetch(K.base + 'learn/lessons/' + item.id + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (L) {
             if (!still()) return;
-            if (!L || L.v !== 2 || typeof L.start !== 'string' || !Array.isArray(L.segments) || !L.segments.every(function (g) { return g && g.dur >= 0 && Array.isArray(g.events) && (!g.audio || /^data:audio\//.test(g.audio)); })) return blankV();
             var maker = { circles: 'Digitsofpi' }[item.id]; // (who made the video)
             if (maker) headV.appendChild(el('div', { 'class': 'cl-by' }, [el('span', { text: 'Created by' }), el('a', { 'class': 'cl-name', href: K.base.replace(/codelab\/$/, '') + 'profile/' + maker, 'data-who': maker, text: maker })]));
+            if (L && L.v === 'file' && /^[\w-]+\.mp4$/.test(L.src)) { mark(item.id, { done: true }); return window.DKStudio.file(K, item, headV, underV, L.src); }
+            if (!L || L.v !== 2 || typeof L.start !== 'string' || !Array.isArray(L.segments) || !L.segments.every(function (g) { return g && g.dur >= 0 && Array.isArray(g.events) && (!g.audio || /^data:audio\//.test(g.audio)); })) return blankV();
             headV.appendChild(el('a', { 'class': 'cl-link', href: K.base + '?learn=' + item.id + '&record=1', text: 'Record this video again (for makers)' }));
             mark(item.id, { done: true });
             window.DKStudio(K, item, headV, underV, L);
