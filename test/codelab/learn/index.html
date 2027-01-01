@@ -132,33 +132,6 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 }
 @media (prefers-reduced-motion: reduce) { .lr-side, .lr-scrim, .lr-arrow, .lr-pull svg, .lr-lang, .lr-dot { transition: none; } }
 /* editor and program, side by side */
-.lr-box { display: grid; grid-template-columns: minmax(0, 1fr) 416px; border: 1px solid var(--border-strong); height: 416px; background: var(--editor); }
-#editor { min-height: 0; border-right: 1px solid var(--border-strong); }
-.lr-stage { position: relative; background: #f2f3f5; overflow: hidden; }
-#pvwrap { position: absolute; left: 7px; top: 7px; width: 400px; height: 400px; background: #fff; transform-origin: 0 0; }
-#pvwrap iframe { width: 400px; height: 400px; border: 0; display: block; }
-.lr-box { position: relative; }
-.lr-mouse { position: absolute; z-index: 60; pointer-events: none; line-height: 0; }
-.lr-mouse[hidden] { display: none; }
-#ink { position: absolute; left: 0; top: 0; width: 400px; height: 400px; pointer-events: none; z-index: 2; }
-#ink.draw { pointer-events: auto; cursor: crosshair; touch-action: none; }
-@media (max-width: 860px) { .lr-box { grid-template-columns: minmax(0, 1fr); height: auto; } #editor { height: 320px; border-right: 0; } .lr-stage { height: 416px; } }
-.lr-showcursor .ace_cursor-layer { opacity: 1 !important; } .lr-showcursor .ace_cursor { opacity: 1 !important; display: block !important; border-color: #ff9f1a !important; }
-.lr-big { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.12); z-index: 5; cursor: pointer; }
-.lr-big span { width: 92px; height: 92px; border-radius: 16px; background: rgba(60,64,75,.75); display: grid; place-items: center; color: #fff; font-size: 44px; padding-left: 8px; }
-#console { max-height: 54px; min-height: 20px; overflow: auto; background: var(--code-bg); border: 1px solid var(--border-strong); border-top: 0; font: 12px/1.4 ui-monospace, Consolas, monospace; padding: 5px 10px; color: var(--text-2); }
-#console .err { color: var(--danger); }
-.lr-controls { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--border-strong); border-top: 0; background: var(--surface); flex-wrap: wrap; }
-.lr-controls input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent-fill); }
-.lr-play { width: 36px; height: 36px; background: none; border: 0; color: var(--accent-fill); font-size: 22px; cursor: pointer; }
-.lr-cap { font-size: 18px; line-height: 1.5; min-height: 3em; margin: 12px auto; max-width: 760px; text-align: center; }
-.lr-took { color: var(--warn); font-weight: 700; text-align: center; min-height: 1.4em; }
-.lr-tabs { display: flex; justify-content: center; gap: 28px; border-bottom: 2px solid var(--border); margin: 22px auto 0; max-width: 760px; }
-.lr-tabs button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 10px 4px; font: 700 15px var(--font-body); color: var(--text); cursor: pointer; }
-.lr-tabs button.on { color: var(--accent); border-color: var(--accent-fill); }
-.lr-pane { max-width: 760px; margin: 16px auto; line-height: 1.6; }
-.lr-pane .tr { display: flex; gap: 12px; padding: 4px 0; cursor: pointer; } .lr-pane .tr b { color: var(--accent); min-width: 42px; }
-.lr-screen { display: block; width: 100%; max-width: 760px; margin: 0 auto; aspect-ratio: 16 / 9; background: #10141f; border: 1px solid var(--border-strong); }
 .lr-narrow { max-width: 760px; margin: 0 auto; }
 /* an application's steps, a challenge's list */
 .lr-top { display: grid; grid-template-columns: 1fr 210px; gap: 24px; margin: 0 0 16px; }
@@ -172,11 +145,6 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 .lr-say { font-size: 14px; flex: 1; min-width: 180px; }
 .lr-segs { display: flex; gap: 4px; } .lr-segs i { width: 28px; height: 7px; border-radius: 4px; background: var(--border-strong); } .lr-segs i.done { background: #1f9d55; } .lr-segs i.now { background: var(--accent-fill); }
 /* the recorder */
-.lr-rec { width: 58px; height: 58px; border-radius: 50%; border: 4px solid var(--border-strong); background: #e0352b; cursor: pointer; flex: none; }
-.lr-rec.on { border-radius: 14px; animation: lrpulse 1.2s infinite; } @keyframes lrpulse { 50% { opacity: .6; } }
-.lr-meter { width: 90px; height: 10px; border-radius: 5px; background: var(--field); overflow: hidden; } .lr-meter i { display: block; height: 100%; width: 0; background: #1f9d55; }
-.lr-chunks { display: flex; gap: 3px; flex: 1; min-width: 200px; height: 26px; }
-.lr-chunks i { background: #2c8aff; border-radius: 4px; color: #fff; font: 700 11px/26px var(--font-body); text-align: center; overflow: hidden; font-style: normal; min-width: 22px; }
 .lr-up { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border-strong); padding: 12px clamp(12px, 3vw, 28px); display: flex; justify-content: flex-end; z-index: 20; }
 .lr-up a { text-decoration: none; padding: 11px 18px; border-radius: 6px; background: var(--accent-fill); color: var(--on-accent); font-weight: 700; }
 </style>
@@ -192,10 +160,8 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 <main class="lr-wrap" id="app"></main>
 <div class="lr-up" id="up" style="display:none"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/ace.js"></script>
 <script src="backdrop.js"></script>
 <script src="course.js"></script>
-<script src="helpers.js?v=2"></script>
 <script>
 (function () {
 'use strict';
@@ -402,320 +368,15 @@ function langPage(L) {
 var cleanups = [];
 function on(t, n, f) { t.addEventListener(n, f); return function () { t.removeEventListener(n, f); }; }
 
-// ================= the editor and the program (Code Lab's runner, sandboxed) =================
-var ed = null, applying = false, frame = null, nonce = '', sent = false, runT = 0, cons = null, lines = 0, onEdit = [];
-function dark() { return document.documentElement.getAttribute('data-theme') !== 'light'; }
-function setDoc(t) { applying = true; ed.session.setValue(t); applying = false; }
-function say(text, cls) { if (!cons || lines > 100) return; lines++; cons.appendChild(el('div', { 'class': cls || '', text: text })); cons.scrollTop = cons.scrollHeight; }
-var guyTools = null, guy = null, checks = 0;
-// checked first: while Error Guy has something to say, the program keeps the last version that was fine
-function update() {
-    var n = ++checks; if (!ed) return;
-    guyTools.check(ed.getValue()).then(function (list) {
-        if (n !== checks || !ed) return;
-        ed.session.setAnnotations(list.filter(function (x) { return x.line; }).map(function (x) { return { row: x.line - 1, column: 0, text: x.text, type: 'error' }; }));
-        if (list.length) guy.show(list); else { guy.hide(); runPreview(); }
-    });
-}
-function runPreview() {
-    var host = $('#pvframe'); if (!host || !ed) return;
-    var f = el('iframe', { sandbox: 'allow-scripts', title: 'Your program' });
-    nonce = Math.random().toString(36).slice(2); sent = false; lines = 0; cons.textContent = '';
-    f._code = ed.getValue(); f.src = '../runner.html';
-    host.textContent = ''; host.appendChild(f); frame = f;
-}
-window.addEventListener('message', function (e) {
-    if (!frame || e.source !== frame.contentWindow) return;
-    var d = e.data; if (!d || typeof d !== 'object') return;
-    if (d.type === 'ready' && !sent) { sent = true; frame.contentWindow.postMessage({ type: 'run', nonce: nonce, format: 'p5', files: { js: frame._code } }, '*'); return; }
-    if (d.nonce !== nonce) return;
-    if (d.type === 'names') return guyTools.names(d.list || d.names);
-    if (d.type === 'log') say(String(d.text || ''), d.level === 'error' ? 'err' : '');
-    else if (d.type === 'error') { say((d.line ? 'Line ' + d.line + ': ' : '') + String(d.message || 'Error'), 'err'); if (onOops) onOops(oops(d.message, d.line)); }
-});
-function workbench() { // [editor | program] and the messages under it
-    var host = el('div', { id: 'editor' }), ink = el('canvas', { id: 'ink', width: '400', height: '400' });
-    var wrap = el('div', { id: 'pvwrap' }, [el('div', { id: 'pvframe' }), ink]);
-    var stage = el('div', { 'class': 'lr-stage' }, [wrap]);
-    var box = el('div', { 'class': 'lr-box' }, [host, stage]);
-    cons = el('div', { id: 'console', 'aria-live': 'polite' });
-    app.appendChild(box); app.appendChild(cons);
-    guyTools = guyTools || window.DKLearnGuy(el);
-    guy = guyTools.make(app, cons, function (pr) { ed.gotoLine(pr.line, 0, true); ed.focus(); });
-    ed = ace.edit(host, { theme: dark() ? 'ace/theme/tomorrow_night' : 'ace/theme/chrome', mode: 'ace/mode/javascript', fontSize: 14, tabSize: 2, useSoftTabs: true, showPrintMargin: false, wrap: true });
-    ed.session.setUseWorker(false);
-    onEdit = [];
-    ed.session.on('change', function (d) { if (!applying) { clearTimeout(runT); runT = setTimeout(update, 450); onEdit.forEach(function (f) { f(d); }); } else { clearTimeout(runT); runT = setTimeout(update, 250); } });
-    // the sliders and the color picker (click a number, or a color's call); the program follows while you drag
-    box.style.position = 'relative';
-    window.DKLearnHelpers(el, ace, ed, box);
-    ed.dkDrag = function () { clearTimeout(runT); runT = setTimeout(update, 60); };
-    function fit() { if (!stage.clientWidth) return; var k = Math.min(1, (stage.clientWidth - 14) / 400); wrap.style.transform = 'scale(' + k + ')'; }
-    fit(); cleanups.push(on(window, 'resize', fit));
-    if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe(stage); cleanups.push(function () { ro.disconnect(); }); } // (opened straight on a lesson, the page is still hidden here)
-    return { box: box, wrap: wrap, ink: ink };
-}
-
-// ---- the teacher's marks over the program: a pointer and pen strokes ----
-function inkPainter(cv) {
-    var g = cv.getContext('2d'), strokes = [];
-    function paint() {
-        g.clearRect(0, 0, 400, 400); g.lineWidth = 3; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#ff2d78';
-        strokes.forEach(function (s) { g.beginPath(); s.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.stroke(); });
-    }
-    return {
-        apply: function (e) { if (e.k === 'd') { if (e.n || !strokes.length) strokes.push([]); strokes[strokes.length - 1].push([e.x, e.y]); } else if (e.k === 'c') strokes = []; },
-        clear: function () { strokes = []; paint(); }, paint: paint
-    };
-}
-
-// ---- [2026-12-31] the teacher's mouse: one arrow over the editor and the program. Over the code it is kept
-// as a place in the code (line and column, with fractions), so it lands on the same spot on any screen;
-// over the program, as a point of the 400 x 400 canvas ----
-function pointer(bench) {
-    var box = bench.box, node = el('div', { 'class': 'lr-mouse', 'aria-hidden': 'true' }), at = null, to = null, k = 0;
-    node.innerHTML = '<svg viewBox="0 0 16 19" width="16" height="19"><path d="M1 1l4 17 4-5 6-1z" fill="#ff9f1a" stroke="#000" stroke-width="1.5"/></svg>';
-    node.hidden = true; box.appendChild(node);
-    function geo() { var r = ed.renderer, b = r.scroller.getBoundingClientRect(); return { x: b.left + r.$padding - r.scrollLeft, y: b.top - r.scrollTop, w: r.characterWidth, h: r.lineHeight }; }
-    function px(e) { // where an event is on the screen
-        if (e.k !== 'm') { var w = bench.wrap.getBoundingClientRect(); return [w.left + e.x / 400 * w.width, w.top + e.y / 400 * w.height]; }
-        var se = ed.session, row = Math.max(0, Math.min(se.getLength() - 1, Math.floor(e.r))), col = Math.max(0, Math.min(se.getLine(row).length, Math.floor(e.c)));
-        var sp = se.documentToScreenPosition(row, col), g = geo();
-        return [g.x + (sp.column + e.c - col) * g.w, g.y + (sp.row + e.r - row) * g.h];
-    }
-    return {
-        from: function (ev) { // the event to record, over the code
-            var g = geo(), x = (ev.clientX - g.x) / g.w, y = (ev.clientY - g.y) / g.h, se = ed.session;
-            var d = se.screenToDocumentPosition(Math.max(0, Math.floor(y)), Math.max(0, Math.floor(x))), sp = se.documentToScreenPosition(d.row, d.column);
-            var two = function (v) { return Math.round(v * 100) / 100; };
-            return { k: 'm', r: two(d.row + y - sp.row), c: two(d.column + x - sp.column) };
-        },
-        // next and part: the following place and how far on the way to it (so it glides, not jumps)
-        show: function (e, next, part) { at = e; to = next || null; k = part || 0; this.paint(); },
-        hide: function () { at = null; node.hidden = true; },
-        remove: function () { node.remove(); },
-        paint: function () {
-            if (!at || !ed) return;
-            var p = px(at), b = box.getBoundingClientRect();
-            if (to) { var q = px(to); p = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }
-            node.style.left = (p[0] - b.left) + 'px'; node.style.top = (p[1] - b.top) + 'px';
-            node.hidden = false;
-        }
-    };
-}
-
-// ================= talk-throughs =================
-// { v: 2, title, start, segments: [{ dur, audio?, events: [{ t, k: 'e'|'s'|'p'|'d'|'c'|'cap', ... }] }] }
-// A recorded file in lessons/ID.json is the video.
-function program(body) { return 'function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n' + body + '\n}\n'; }
-function okLesson(L) {
-    return L && L.v === 2 && typeof L.start === 'string' && Array.isArray(L.segments) && L.segments.every(function (g) {
-        return g && g.dur >= 0 && Array.isArray(g.events) && (!g.audio || /^data:audio\//.test(g.audio));
-    });
-}
-function fmt(t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
-// plays a lesson into the editor
-function player(bench, ui) {
-    var L, all = [], audios = [], dur = 1, tNow = 0, idx = 0, playing = false, raf = 0, last = 0, speed = 1, ink = inkPainter(bench.ink), mouse = pointer(bench), seen = null, changed = false, cap = '';
-    function apply(e, at) {
-        if (e.k === 'e') { applying = true; ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); applying = false; }
-        else if (e.k === 's') ed.selection.setRange({ start: { row: e.r[0], column: e.r[1] }, end: { row: e.r[2], column: e.r[3] } }, false);
-        else if (e.k === 'cap') cap = e.text; else { if (e.k === 'm' || e.k === 'p' || e.k === 'd') seen = { e: e, at: at }; ink.apply(e); }
-    }
-    function upTo(t) { while (idx < all.length && all[idx].at <= t) { apply(all[idx].e, all[idx].at); idx++; } ink.paint(); glide(t); }
-    function glide(t) { // toward the next place the mouse was, when that is a moment away
-        if (!seen) return mouse.hide();
-        for (var j = idx; j < all.length && all[j].at - seen.at < 0.25; j++) {
-            var n = all[j].e;
-            if (n.k === 'm' || n.k === 'p' || n.k === 'd') return mouse.show(seen.e, n, Math.max(0, Math.min(1, (t - seen.at) / (all[j].at - seen.at || 1))));
-        }
-        mouse.show(seen.e);
-    }
-    function stateAt(t) { setDoc(L.start); ed.clearSelection(); ink.clear(); seen = null; mouse.hide(); cap = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
-    function paint() { ui.scrub.value = String(Math.round(tNow / dur * 1000)); ui.time.textContent = fmt(tNow) + ' / ' + fmt(dur); ui.cap.textContent = cap; ui.play.textContent = playing ? '\u275A\u275A' : '\u25B6'; }
-    function sound() { // each recorded piece has its own audio
-        audios.forEach(function (a) { if (!a.el) return; var into = tNow - a.at, here = playing && into >= 0 && into < a.dur;
-            if (!here) { if (!a.el.paused) a.el.pause(); return; }
-            a.el.playbackRate = speed; if (a.el.paused || Math.abs(a.el.currentTime - into) > 0.3) { a.el.currentTime = into; a.el.play().catch(function () {}); }
-        });
-    }
-    function tick(now) {
-        if (!playing) return;
-        tNow = Math.min(dur, tNow + Math.max(0, now - last) / 1000 * speed); last = now;
-        upTo(tNow); ed.renderer.scrollCursorIntoView(null, 0.5); glide(tNow); sound();
-        if (tNow >= dur) { pause(); if (ui.onEnd) ui.onEnd(); return; }
-        paint(); raf = requestAnimationFrame(tick);
-    }
-    var P = {
-        load: function (lesson) {
-            P.stop(); L = lesson; all = []; audios = []; var at = 0;
-            L.segments.forEach(function (g) { g.events.forEach(function (e) { all.push({ at: at + e.t, e: e }); }); audios.push({ at: at, dur: g.dur, el: g.audio ? new Audio(g.audio) : null }); at += g.dur; });
-            dur = Math.max(1, at); tNow = 0; changed = false; stateAt(0); paint();
-        },
-        play: function () {
-            if (tNow >= dur) { tNow = 0; changed = true; }
-            if (changed) { stateAt(tNow); changed = false; } // the viewer's own changes are put back
-            ui.took.textContent = ''; playing = true; last = performance.now(); bench.box.classList.add('lr-showcursor'); paint(); sound();
-            cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); if (ui.onPlay) ui.onPlay();
-        },
-        stop: function () { playing = false; cancelAnimationFrame(raf); sound(); },
-        toggle: function () { playing ? pause() : P.play(); },
-        seek: function (t) { var was = playing; P.stop(); tNow = Math.max(0, Math.min(dur, t)); changed = false; stateAt(tNow); if (was) P.play(); else paint(); },
-        dur: function () { return dur; }, speed: function (v) { speed = v; },
-        events: function () { return all; },
-        took: function () { if (!playing && changed) return; if (playing) pause(); changed = true; mouse.hide(); bench.box.classList.remove('lr-showcursor'); ui.took.textContent = 'The code is yours. Press play and the video puts its code back.'; }
-    };
-    P.close = function () { P.stop(); mouse.remove(); }; // (the recorder's Stop watching: its arrow goes too)
-    function pause() { P.stop(); paint(); }
-    P.pause = pause;
-    return P;
-}
-function tabsFor(panes) {
-    var bar = el('div', { 'class': 'lr-tabs' }), body = el('div', { 'class': 'lr-pane' });
-    function show(i) { [].forEach.call(bar.children, function (b, j) { b.classList.toggle('on', i === j); }); body.textContent = ''; body.appendChild(panes[i][1]); }
-    panes.forEach(function (p, i) { bar.appendChild(el('button', { type: 'button', text: p[0], onclick: function () { show(i); } })); });
-    show(0); app.appendChild(bar); app.appendChild(body);
-}
-function video(it) {
-    var alive = true; cleanups.push(function () { alive = false; });
-    fetch('lessons/' + it.id + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (L) {
-        if (!alive) return;
-        if (!okLesson(L)) return location.replace('../?learn=' + it.id);
-        playLesson(it, L);
-    });
-}
-function playLesson(it, lesson) {
-    app.appendChild(titleRow(it));
-    var bench = workbench(), tr = el('div');
-    var ui = { play: el('button', { type: 'button', 'class': 'lr-play', 'aria-label': 'Play or pause', text: '\u25B6' }), scrub: el('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Where in the video' }), time: el('span', { 'class': 'lr-dim' }), cap: el('p', { 'class': 'lr-cap', 'aria-live': 'polite' }), took: el('div', { 'class': 'lr-took' }) };
-    var P = player(bench, ui);
-    var big = el('div', { 'class': 'lr-big', onclick: function () { P.play(); } }, [el('span', { text: '\u25B6' })]);
-    bench.wrap.parentNode.appendChild(big);
-    ui.play.onclick = function () { P.toggle(); };
-    ui.scrub.oninput = function () { big.style.display = 'none'; P.seek(Number(ui.scrub.value) / 1000 * P.dur()); };
-    ui.onPlay = function () { big.style.display = 'none'; mark(it.id, { started: true }); };
-    ui.onEnd = function () { mark(it.id, { done: true }); };
-    var sp = el('select', { 'class': 'lr-b', 'aria-label': 'Speed', onchange: function () { P.speed(Number(sp.value)); } }, ['0.75', '1', '1.25', '1.5', '2'].map(function (v) { return el('option', { value: v, text: v + '\u00D7' }); })); sp.value = '1';
-    app.appendChild(el('div', { 'class': 'lr-controls' }, [ui.play, ui.scrub, ui.time, sp])); app.appendChild(ui.cap); app.appendChild(ui.took);
-    onEdit.push(P.took);
-    tabsFor([['Transcript', tr]]);
-    app.appendChild(el('p', { 'class': 'lr-dim lr-narrow' }, [el('a', { 'class': 'lr-link', href: '#record/' + it.id, text: 'Record this video (for makers)' })]));
-    setUp(upNext(it.id));
-    function use(L) {
-        P.load(L);
-        tr.textContent = '';
-        P.events().forEach(function (x) { if (x.e.k === 'cap') tr.appendChild(el('div', { 'class': 'tr', onclick: function () { big.style.display = 'none'; P.pause(); P.seek(x.at); } }, [el('b', { text: fmt(x.at) }), el('span', { text: x.e.text })])); });
-        if (!tr.children.length) tr.appendChild(el('p', { 'class': 'lr-dim', text: 'No captions for this one yet.' }));
-    }
-    use(lesson);
-    cleanups.push(function () { P.stop(); });
-}
-
-// ================= the recorder =================
-// Press record and talk while you type. Stop whenever you like; record again to add the next piece; take back the last one.
-function recorder(it) {
-    app.appendChild(titleRow({ name: 'Record: ' + it.name }));
-    app.appendChild(el('p', { 'class': 'lr-dim', text: 'Press the red button, talk, and type. Your voice, typing, cursor, selections and mouse (over the code and the program) are recorded. While recording, the orange arrow shows what viewers will see. Stop any time and press it again to add the next piece. Nothing is uploaded: you save a file.' }));
-    var bench = workbench(), ink = inkPainter(bench.ink), segs = [], cur = null, t0 = 0, mic = null, ac = null, meterT = 0, pen = false, down = false, lastP = 0, preview = null;
-    var start = program('  background(220);');
-    setDoc(start);
-    var rec = el('button', { type: 'button', 'class': 'lr-rec', 'aria-label': 'Record' }), time = el('b', { text: '0:00' }), meter = el('i'), chunks = el('div', { 'class': 'lr-chunks' }), note = el('div', { 'class': 'lr-dim' });
-    function now() { return Math.round(performance.now() - t0) / 1000; }
-    function push(e) { if (!cur) return; e.t = now(); cur.events.push(e); }
-    function sel() { if (!cur || applying) return; var r = ed.getSelectionRange(); push({ k: 's', r: [r.start.row, r.start.column, r.end.row, r.end.column] }); }
-    onEdit.push(function (d) { push({ k: 'e', d: d }); });
-    ed.selection.on('changeCursor', sel); ed.selection.on('changeSelection', sel);
-    var cover = el('div', { style: 'position:absolute;inset:0;z-index:1' }); bench.wrap.appendChild(cover); // (the program's own frame would swallow the mouse)
-    function xy(ev) { var r = bench.wrap.getBoundingClientRect(); return [Math.round((ev.clientX - r.left) / r.width * 400), Math.round((ev.clientY - r.top) / r.height * 400)]; }
-    function mouse(ev) {
-        if (cur) live.show({ k: 'p', x: xy(ev)[0], y: xy(ev)[1] });
-        var p = xy(ev), e = pen && down ? { k: 'd', x: p[0], y: p[1], n: ev.type === 'pointerdown' ? 1 : 0 } : { k: 'p', x: p[0], y: p[1] };
-        if (e.k === 'p' && performance.now() - lastP < 30) return; lastP = performance.now();
-        ink.apply(e); ink.paint(); push(e);
-    }
-    var live = pointer(bench), lastM = 0;
-    function editorMove(ev) {
-        if (!cur || bench.wrap.parentNode.contains(ev.target)) return;
-        var e = live.from(ev); live.show(e);
-        if (performance.now() - lastM < 30) return; lastM = performance.now(); push(e);
-    }
-    bench.box.addEventListener('pointerleave', function () { live.hide(); });
-    bench.box.addEventListener('pointermove', editorMove, true);
-    cover.style.touchAction = 'none';
-    cover.addEventListener('pointerdown', function (e) { down = true; mouse(e); });
-    cover.addEventListener('pointermove', mouse);
-    cleanups.push(on(window, 'pointerup', function () { down = false; }));
-    var penB = el('button', { type: 'button', 'class': 'lr-b', text: 'Pen', onclick: function () { pen = !pen; penB.classList.toggle('go', pen); } });
-    var clearB = el('button', { type: 'button', 'class': 'lr-b', text: 'Erase pen', onclick: function () { ink.apply({ k: 'c' }); ink.paint(); push({ k: 'c' }); } });
-    var capIn = el('input', { type: 'text', placeholder: 'Optional caption for this moment, then Enter', 'class': 'lr-b', style: 'flex:1;min-width:220px' });
-    capIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && cur && capIn.value.trim()) { push({ k: 'cap', text: capIn.value.trim() }); capIn.value = ''; } });
-    var undoB = el('button', { type: 'button', 'class': 'lr-b', text: 'Delete last piece', onclick: function () { if (cur || !segs.length) return; var g = segs.pop(); setDoc(g.before); runPreview(); ink.clear(); segs.forEach(function (s) { s.events.forEach(ink.apply); }); ink.paint(); draw(); } });
-    var playB = el('button', { type: 'button', 'class': 'lr-b', text: 'Watch it', onclick: function () {
-        if (cur || !segs.length) return;
-        if (preview) { preview.close(); preview = null; playB.textContent = 'Watch it'; setDoc(segs[segs.length - 1].after); ed.setReadOnly(false); cover.style.display = ''; return; }
-        var ui = { play: el('button'), scrub: el('input'), time: time, cap: note, took: el('div'), onEnd: function () { playB.click(); } };
-        preview = player(bench, ui); playB.textContent = 'Stop watching'; ed.setReadOnly(true); cover.style.display = 'none'; preview.load(lesson()); preview.play();
-    } });
-    var saveB = el('button', { type: 'button', 'class': 'lr-b go', text: 'Save file', onclick: function () {
-        if (cur || !segs.length) return;
-        var a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(lesson())], { type: 'application/json' })), download: it.id + '.json' }); document.body.appendChild(a); a.click(); a.remove();
-        note.textContent = 'Saved ' + it.id + '.json. Put it in test/codelab/learn/lessons/ and it becomes this video.';
-    } });
-    function lesson() { return { v: 2, title: it.name, start: segs.length ? segs[0].before : start, segments: segs.map(function (g) { return { dur: g.dur, audio: g.audio, events: g.events }; }) }; }
-    function draw() {
-        chunks.textContent = '';
-        segs.forEach(function (g) { var b = el('i', { text: fmt(g.dur) }); b.style.flex = String(Math.max(1, g.dur)); chunks.appendChild(b); });
-        [undoB, playB, saveB].forEach(function (b) { b.disabled = !!cur || !segs.length; });
-        rec.classList.toggle('on', !!cur); rec.setAttribute('aria-label', cur ? 'Stop' : 'Record');
-    }
-    var clock = setInterval(function () { if (cur) time.textContent = fmt(now() + segs.reduce(function (n, g) { return n + g.dur; }, 0)); }, 250);
-    function listen() { // the microphone, with a level so you can see it hears you
-        if (mic) return Promise.resolve(mic);
-        if (!navigator.mediaDevices || !window.MediaRecorder) return Promise.resolve(null);
-        return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
-            mic = s; ac = new (window.AudioContext || window.webkitAudioContext)(); var an = ac.createAnalyser(); an.fftSize = 256; ac.createMediaStreamSource(s).connect(an);
-            var buf = new Uint8Array(an.fftSize);
-            meterT = setInterval(function () { an.getByteTimeDomainData(buf); var m = 0; for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128)); meter.style.width = Math.min(100, m * 1.6) + '%'; }, 80);
-            return s;
-        }, function () { return null; });
-    }
-    var busy = false;
-    rec.onclick = function () {
-        if (busy || preview) return;
-        if (cur) { // stop: keep this piece
-            var g = cur; cur = null; live.hide(); g.dur = Math.round(performance.now() - t0) / 1000; g.after = ed.getValue(); busy = true;
-            var done = function () { busy = false; segs.push(g); draw(); };
-            if (!g.mr) return done();
-            g.mr.onstop = function () { var fr = new FileReader(); fr.onload = function () { g.audio = String(fr.result).replace(/^data:video\//, 'data:audio/'); done(); }; fr.readAsDataURL(new Blob(g.chunks, { type: g.mr.mimeType || 'audio/webm' })); };
-            g.mr.stop(); return;
-        }
-        busy = true;
-        listen().then(function (s) {
-            busy = false;
-            var g = { before: ed.getValue(), events: [], chunks: [], audio: null, mr: null };
-            if (s) { g.mr = new MediaRecorder(s); g.mr.ondataavailable = function (e) { if (e.data.size) g.chunks.push(e.data); }; g.mr.start(); note.textContent = 'Recording\u2026'; }
-            else note.textContent = 'No microphone: recording without sound.';
-            t0 = performance.now(); cur = g; sel(); draw(); ed.focus();
-        });
-    };
-    app.appendChild(el('div', { 'class': 'lr-controls' }, [rec, time, el('div', { 'class': 'lr-meter', title: 'Microphone level' }, [meter]), chunks, undoB, playB, saveB]));
-    app.appendChild(el('div', { 'class': 'lr-controls' }, [penB, clearB, capIn]));
-    app.appendChild(note); draw(); runPreview();
-    setUp(el('a', { href: '#' + it.id, text: 'Back to the video' }));
-    cleanups.push(function () { clearInterval(clock); clearInterval(meterT); if (preview) preview.stop(); if (cur && cur.mr) cur.mr.stop(); cur = null; if (mic) mic.getTracks().forEach(function (t) { t.stop(); }); if (ac) ac.close(); });
-}
-
 function route() {
     cleanups.splice(0).forEach(function (f) { f(); });
-    clearTimeout(runT); if (ed) { ed.destroy(); ed = null; } frame = null;
     app.textContent = ''; setUp(null);
     if (/#$/.test(location.href)) history.replaceState(null, '', location.pathname + location.search); // (Learn's link is #: no bare # left behind)
     var h = location.hash.slice(1), r = /^record\/(\w+)$/.exec(h), it = ITEMS[itemIndex(r ? r[1] : h)], lang = langById(h);
     DKLearnBg(!it); // (Learn's outlines, backdrop.js: behind the opening page and a language's page)
     if (lang) langPage(lang);
     else if (!it) opening();
-    else if (r && it.type === 'video') recorder(it);
-    else if (it.type === 'video' && /embed=1/.test(location.search)) { document.getElementById('cl-top').hidden = true; video(it); }
+    else if (r) location.replace('../?learn=' + it.id + '&record=1'); // (videos are recorded and played in the editor: studio.js)
     else location.replace('../?learn=' + it.id);
     window.scrollTo(0, 0);
 }

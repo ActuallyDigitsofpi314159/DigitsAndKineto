@@ -1,0 +1,293 @@
+/* [2026-12-31] Learn's videos, played and recorded in Code Lab's own editor (live dragging, sliders, the color
+   picker and Error Guy are the editor's). lesson.js calls DKStudio(K, item, head, below, lesson or null):
+   with no lesson it is the recorder. A lesson: { v: 2, title, start, segments: [{ dur, audio, events }] },
+   events { t, k }: 'e' an edit, 's' selection, 'm' mouse over the code, 'p' mouse over the program,
+   'd' pen, 'c' erase the pen, 'cap' a caption. */
+(function () {
+'use strict';
+var START = 'function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n}\n';
+var CSS = '.st-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.st-bar input[type=range]{flex:1;min-width:120px}' +
+    '.st-rec{width:44px;height:44px;border-radius:50%;background:#e5383b;border:3px solid #ff8a8c;cursor:pointer}.st-rec.on{border-radius:10px}' +
+    '.st-meter{width:90px;height:8px;border-radius:4px;background:var(--border);overflow:hidden}.st-meter i{display:block;height:100%;width:0;background:#3ecf6e}' +
+    '.st-cap{flex:1;min-width:160px}.st-note{width:100%;color:var(--text-2);font-size:13px}.st-said{min-height:1.4em;width:100%;font-weight:700}' +
+    '.st-mouse{position:absolute;z-index:60;pointer-events:none;line-height:0}.st-mouse[hidden]{display:none}' +
+    '.st-ink{position:absolute;left:0;top:0;z-index:5;pointer-events:none}.st-cover{position:absolute;inset:0;z-index:6;touch-action:none}';
+
+window.DKStudio = function (K, item, head, below, L) {
+    var el = K.el, btn = K.btn, recording = !L, startCode = L ? L.start : START;
+    var ed = null, parts = null, applying = false, changedCb = function () {};
+    if (!document.getElementById('st-css')) document.head.appendChild(el('style', { id: 'st-css', text: CSS }));
+
+    var bar = el('div', { 'class': 'st-bar' }), guyHost = el('div', { style: 'width:100%' });
+    function setDoc(t) { applying = true; ed.session.setValue(t); applying = false; }
+    function fmt(t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
+    // (leaving the page takes the editor with it: stop the sound, the clock and the microphone)
+    var cleanups = [], watch = setInterval(function () {
+        if (!parts || parts.bench.isConnected) return;
+        clearInterval(watch); cleanups.forEach(function (f) { f(); });
+    }, 500);
+
+    // ---- the mouse: one arrow over the code and the program. Over the code it is kept as a line and column
+    // (with fractions), so it lands on the same spot on any screen; over the program as a point of the canvas ----
+    function pointer() {
+        var node = el('div', { 'class': 'st-mouse', 'aria-hidden': 'true' }), at = null, to = null, part = 0;
+        node.innerHTML = '<svg viewBox="0 0 16 19" width="16" height="19"><path d="M1 1l4 17 4-5 6-1z" fill="#ff9f1a" stroke="#000" stroke-width="1.5"/></svg>';
+        node.hidden = true; parts.bench.appendChild(node);
+        function code() { var r = ed.renderer, b = r.scroller.getBoundingClientRect(); return { x: b.left + r.$padding - r.scrollLeft, y: b.top - r.scrollTop, w: r.characterWidth, h: r.lineHeight }; }
+        function px(e) {
+            if (e.k !== 'm') { var s = canvasBox(); return [s.x + e.x * s.k, s.y + e.y * s.k]; }
+            var se = ed.session, row = Math.max(0, Math.min(se.getLength() - 1, Math.floor(e.r))), col = Math.max(0, Math.min(se.getLine(row).length, Math.floor(e.c)));
+            var sp = se.documentToScreenPosition(row, col), g = code();
+            return [g.x + (sp.column + e.c - col) * g.w, g.y + (sp.row + e.r - row) * g.h];
+        }
+        return {
+            from: function (ev) {
+                var g = code(), x = (ev.clientX - g.x) / g.w, y = (ev.clientY - g.y) / g.h, se = ed.session;
+                var d = se.screenToDocumentPosition(Math.max(0, Math.floor(y)), Math.max(0, Math.floor(x))), sp = se.documentToScreenPosition(d.row, d.column);
+                var two = function (v) { return Math.round(v * 100) / 100; };
+                return { k: 'm', r: two(d.row + y - sp.row), c: two(d.column + x - sp.column) };
+            },
+            // next and k: the following place and how far on the way to it, so it glides
+            show: function (e, next, k) {
+                at = e; to = next || null; part = k || 0;
+                var p = px(at), b = parts.bench.getBoundingClientRect();
+                if (to) { var q = px(to); p = [p[0] + (q[0] - p[0]) * part, p[1] + (q[1] - p[1]) * part]; }
+                node.style.left = (p[0] - b.left) + 'px'; node.style.top = (p[1] - b.top) + 'px';
+                node.hidden = false;
+            },
+            hide: function () { at = null; node.hidden = true; },
+            remove: function () { node.remove(); }
+        };
+    }
+    // (the canvas sits at the preview's top left, made smaller when the preview is narrower than it)
+    function canvasBox() {
+        var h = parts.holder, b = h.getBoundingClientRect();
+        return { x: b.left + h.clientLeft, y: b.top + h.clientTop, k: Math.min(1, h.clientWidth / 400) || 1 };
+    }
+    var ink = null, strokes = [];
+    function paintInk() {
+        var k = canvasBox().k, g = ink.getContext('2d');
+        ink.style.width = ink.style.height = (400 * k) + 'px';
+        g.clearRect(0, 0, 400, 400); g.lineWidth = 3; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#ff2d78';
+        strokes.forEach(function (s) { g.beginPath(); s.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.stroke(); });
+    }
+    function mark(e) { // the pen's events
+        if (e.k === 'd') { if (e.n || !strokes.length) strokes.push([]); strokes[strokes.length - 1].push([e.x, e.y]); } else if (e.k === 'c') strokes = [];
+    }
+
+    // ---- playing ----
+    function player(lesson, ui) {
+        var all = [], audios = [], dur = 1, tNow = 0, idx = 0, playing = false, raf = 0, last = 0, speed = 1, mouse = pointer(), seen = null, changed = false, said = '';
+        var at = 0;
+        lesson.segments.forEach(function (g) { g.events.forEach(function (e) { all.push({ at: at + e.t, e: e }); }); audios.push({ at: at, dur: g.dur, el: g.audio ? new Audio(g.audio) : null }); at += g.dur; });
+        dur = Math.max(1, at);
+        function apply(x, done) {
+            var e = x.e;
+            if (e.k === 'e') {
+                applying = true; ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); applying = false;
+                if (/^[-.\d]+$/.test((e.d.lines || []).join('\n'))) done.number = true; // (a slider, a color, or a typed number)
+            } else if (e.k === 's') ed.selection.setRange({ start: { row: e.r[0], column: e.r[1] }, end: { row: e.r[2], column: e.r[3] } }, false);
+            else if (e.k === 'cap') said = e.text;
+            else { if (e.k === 'm' || e.k === 'p' || e.k === 'd') seen = x; mark(e); }
+        }
+        function upTo(t) {
+            var done = {};
+            while (idx < all.length && all[idx].at <= t) apply(all[idx++], done);
+            if (done.number && ed.dkDrag) ed.dkDrag(); // (straight into the running program, as while dragging)
+            paintInk(); glide(t);
+        }
+        function glide(t) {
+            if (!seen) return mouse.hide();
+            for (var j = idx; j < all.length && all[j].at - seen.at < 0.25; j++) {
+                var n = all[j].e;
+                if (n.k === 'm' || n.k === 'p' || n.k === 'd') return mouse.show(seen.e, n, Math.max(0, Math.min(1, (t - seen.at) / (all[j].at - seen.at || 1))));
+            }
+            mouse.show(seen.e);
+        }
+        function stateAt(t) { setDoc(lesson.start); ed.clearSelection(); strokes = []; seen = null; mouse.hide(); said = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
+        function paint() { ui.scrub.value = String(Math.round(tNow / dur * 1000)); ui.time.textContent = fmt(tNow) + ' / ' + fmt(dur); ui.said.textContent = said; ui.play.textContent = playing ? '\u275A\u275A' : '\u25B6'; }
+        function sound() { // each recorded piece has its own audio
+            audios.forEach(function (a) {
+                if (!a.el) return;
+                var into = tNow - a.at, here = playing && into >= 0 && into < a.dur;
+                if (!here) { if (!a.el.paused) a.el.pause(); return; }
+                a.el.playbackRate = speed;
+                if (a.el.paused || Math.abs(a.el.currentTime - into) > 0.3) { a.el.currentTime = into; a.el.play().catch(function () {}); }
+            });
+        }
+        function tick() {
+            if (!playing) return;
+            var now = performance.now();
+            tNow = Math.min(dur, tNow + (now - last) / 1000 * speed); last = now;
+            upTo(tNow); sound();
+            if (tNow >= dur) { pause(); if (ui.onEnd) ui.onEnd(); return; }
+            paint(); raf = requestAnimationFrame(tick);
+        }
+        function pause() { playing = false; cancelAnimationFrame(raf); sound(); paint(); }
+        var P = {
+            play: function () {
+                if (tNow >= dur) { tNow = 0; changed = true; }
+                if (changed) { stateAt(tNow); changed = false; } // (the viewer's own changes are put back)
+                ui.note.textContent = ''; playing = true; last = performance.now(); paint(); sound();
+                cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+            },
+            pause: pause,
+            toggle: function () { playing ? pause() : P.play(); },
+            seek: function (t) { var was = playing; pause(); tNow = Math.max(0, Math.min(dur, t)); changed = false; stateAt(tNow); if (was) P.play(); else paint(); },
+            dur: function () { return dur; }, speed: function (v) { speed = v; },
+            captions: function () { return all.filter(function (x) { return x.e.k === 'cap'; }); },
+            took: function () { // the viewer typed or dragged: the code is theirs until they press play
+                if (changed && !playing) return;
+                if (playing) pause();
+                changed = true; mouse.hide(); ui.note.textContent = 'The code is yours. Press play and the video puts its code back.';
+            },
+            close: function () { pause(); mouse.remove(); strokes = []; paintInk(); }
+        };
+        stateAt(0); paint();
+        return P;
+    }
+    function playerUI() {
+        return { play: btn('\u25B6', 'go', function () {}), scrub: el('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Place in the video' }), time: el('b'), said: el('div', { 'class': 'st-said' }), note: el('div', { 'class': 'st-note' }) };
+    }
+    function watching() {
+        var ui = playerUI(), P = null;
+        var speed = el('select', { 'aria-label': 'Speed' }, ['0.75', '1', '1.25', '1.5', '2'].map(function (v) { return el('option', { value: v, text: v + '\u00D7' }); }));
+        speed.value = '1';
+        [ui.play, ui.scrub, ui.time, speed, ui.said, ui.note, guyHost].forEach(function (n) { bar.appendChild(n); });
+        ui.play.onclick = function () { if (P) P.toggle(); };
+        ui.scrub.oninput = function () { if (P) P.seek(ui.scrub.value / 1000 * P.dur()); };
+        speed.onchange = function () { if (P) P.speed(Number(speed.value)); };
+        return function () {
+            P = player(L, ui); changedCb = P.took; cleanups.push(P.close);
+            var caps = P.captions();
+            if (caps.length) below.insertBefore(el('div', {}, caps.map(function (x) { return el('div', {}, [el('button', { type: 'button', 'class': 'cl-link', text: fmt(x.at) + '  ' + x.e.text, onclick: function () { P.seek(x.at); } })]); })), below.firstChild);
+        };
+    }
+
+    // ---- recording: press record and talk while you type. Stop whenever you like; record again for the next piece ----
+    function recorder() {
+        var segs = [], cur = null, t0 = 0, mic = null, ac = null, meterT = 0, pen = false, down = false, last = 0, preview = null, busy = false, saved = true;
+        var rec = el('button', { type: 'button', 'class': 'st-rec', 'aria-label': 'Record' }), time = el('b', { text: '0:00' }), meter = el('i'), note = el('div', { 'class': 'st-note' });
+        var said = el('div', { 'class': 'st-said' }), cap = el('input', { type: 'text', 'class': 'st-cap', placeholder: 'Caption for this moment, then Enter' });
+        var undo = btn('Delete last piece', '', function () { if (cur || preview || !segs.length) return; setDoc(segs.pop().before); strokes = []; segs.forEach(function (s) { s.events.forEach(mark); }); paintInk(); draw(); });
+        var watchB = btn('Watch it', '', function () { preview ? stopWatching() : startWatching(); });
+        var save = btn('Save file', 'go', function () {
+            if (cur || preview || !segs.length) return;
+            var a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(made())], { type: 'application/json' })), download: item.id + '.json' }); document.body.appendChild(a); a.click(); a.remove();
+            saved = true; note.textContent = 'Saved ' + item.id + '.json. Put it in test/codelab/learn/lessons/ and it becomes this video.';
+        });
+        var penB = btn('Pen', '', function () { pen = !pen; penB.classList.toggle('go', pen); });
+        var clearB = btn('Erase pen', '', function () { mark({ k: 'c' }); paintInk(); push({ k: 'c' }); });
+        [rec, time, el('div', { 'class': 'st-meter', title: 'Microphone level' }, [meter]), undo, watchB, save, penB, clearB, cap, said, note, guyHost].forEach(function (n) { bar.appendChild(n); });
+        note.textContent = 'Press the red button, talk, and type. The orange arrow is what viewers will see. Nothing is uploaded: you save a file.';
+        function push(e) { if (!cur) return; e.t = Math.round(performance.now() - t0) / 1000; cur.events.push(e); }
+        function total() { return segs.reduce(function (n, g) { return n + g.dur; }, 0); }
+        function made() { return { v: 2, title: item.name, start: segs[0].before, segments: segs.map(function (g) { return { dur: g.dur, audio: g.audio, events: g.events }; }) }; }
+        function draw() {
+            undo.disabled = save.disabled = !!cur || !!preview || !segs.length; watchB.disabled = !!cur || !segs.length;
+            watchB.textContent = preview ? 'Stop watching' : 'Watch it';
+            rec.classList.toggle('on', !!cur); rec.setAttribute('aria-label', cur ? 'Stop' : 'Record');
+            time.textContent = fmt(total());
+        }
+        var watchUI = null;
+        function startWatching() {
+            if (cur || !segs.length) return;
+            var ui = playerUI(); ui.time = time; ui.note = note; ui.said = said; ui.onEnd = stopWatching; watchUI = ui;
+            preview = player(made(), ui); cover.style.display = 'none'; draw(); preview.play();
+        }
+        function stopWatching() {
+            if (!preview) return;
+            preview.close(); preview = null; cover.style.display = ''; said.textContent = '';
+            setDoc(segs[segs.length - 1].after); strokes = []; segs.forEach(function (s) { s.events.forEach(mark); }); paintInk(); draw();
+        }
+        var cover, live;
+        function listen() { // the microphone, with a level so you can see it hears you
+            if (mic) return Promise.resolve(mic);
+            if (!navigator.mediaDevices || !window.MediaRecorder) return Promise.resolve(null);
+            return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+                mic = s;
+                try {
+                    ac = new (window.AudioContext || window.webkitAudioContext)(); var an = ac.createAnalyser(), data = new Uint8Array(256); an.fftSize = 256; ac.createMediaStreamSource(s).connect(an);
+                    meterT = setInterval(function () { an.getByteTimeDomainData(data); var peak = 0; for (var i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128)); meter.style.width = Math.min(100, peak * 2) + '%'; }, 80);
+                } catch (e) {}
+                return s;
+            }, function () { return null; });
+        }
+        rec.onclick = function () {
+            if (busy || preview) return;
+            if (cur) { // stop: keep this piece
+                var g = cur; cur = null; g.dur = Math.round(performance.now() - t0) / 1000; g.after = ed.getValue(); busy = true; live.hide();
+                var done = function () { busy = false; saved = false; segs.push(g); note.textContent = ''; draw(); };
+                if (!g.mr) return done();
+                g.mr.onstop = function () { var fr = new FileReader(); fr.onload = function () { g.audio = String(fr.result).replace(/^data:video\//, 'data:audio/'); done(); }; fr.readAsDataURL(new Blob(g.chunks, { type: g.mr.mimeType || 'audio/webm' })); };
+                g.mr.stop(); return;
+            }
+            busy = true;
+            listen().then(function (s) {
+                busy = false;
+                var g = { before: ed.getValue(), events: [], chunks: [], audio: null, mr: null };
+                if (s) { g.mr = new MediaRecorder(s); g.mr.ondataavailable = function (e) { if (e.data.size) g.chunks.push(e.data); }; g.mr.start(); note.textContent = 'Recording\u2026'; }
+                else note.textContent = 'No microphone: recording without sound.';
+                t0 = performance.now(); cur = g; sel(); draw(); ed.focus();
+            });
+        };
+        function sel() { if (!cur || applying) return; var r = ed.getSelectionRange(); push({ k: 's', r: [r.start.row, r.start.column, r.end.row, r.end.column] }); }
+        cap.addEventListener('keydown', function (e) { if (e.key === 'Enter' && cur && cap.value.trim()) { push({ k: 'cap', text: cap.value.trim() }); cap.value = ''; } });
+        var clock = setInterval(function () { if (cur) time.textContent = fmt((performance.now() - t0) / 1000 + total()); }, 250);
+        function unload(e) { if (!saved && segs.length) { e.preventDefault(); e.returnValue = ''; } }
+        window.addEventListener('beforeunload', unload);
+        cleanups.push(function () {
+            clearInterval(clock); clearInterval(meterT); window.removeEventListener('beforeunload', unload); if (preview) preview.close();
+            if (cur && cur.mr) cur.mr.stop(); cur = null; if (mic) mic.getTracks().forEach(function (t) { t.stop(); }); if (ac) ac.close();
+        });
+        draw();
+        return function () { // (once the editor is there)
+            live = pointer(); cleanups.push(live.remove);
+            ed.session.on('change', function (d) { if (!applying) push({ k: 'e', d: d }); });
+            ed.selection.on('changeCursor', sel); ed.selection.on('changeSelection', sel);
+            var lastMove = 0;
+            parts.bench.addEventListener('pointermove', function (ev) { // over the code (and its slider and color picker)
+                if (!cur || parts.holder.contains(ev.target) || !ed.container.parentNode.contains(ev.target)) return;
+                var e = live.from(ev); live.show(e);
+                if (performance.now() - lastMove >= 30) { lastMove = performance.now(); push(e); }
+            }, true);
+            // over the program: a clear cover (the program's own frame would swallow the mouse)
+            cover = el('div', { 'class': 'st-cover' }); parts.holder.appendChild(cover);
+            function move(ev) {
+                if (!cur) return;
+                var b = canvasBox(), x = Math.round((ev.clientX - b.x) / b.k), y = Math.round((ev.clientY - b.y) / b.k);
+                live.show({ k: 'p', x: x, y: y });
+                var e = pen && down ? { k: 'd', x: x, y: y, n: ev.type === 'pointerdown' ? 1 : 0 } : { k: 'p', x: x, y: y };
+                if (e.k === 'p' && performance.now() - last < 30) return;
+                last = performance.now(); mark(e); paintInk(); push(e);
+            }
+            cover.addEventListener('pointerdown', function (e) { down = true; move(e); });
+            cover.addEventListener('pointermove', move);
+            var up = function () { down = false; };
+            window.addEventListener('pointerup', up); cleanups.push(function () { window.removeEventListener('pointerup', up); });
+            parts.bench.addEventListener('pointerleave', function () { live.hide(); });
+        };
+    }
+
+    var ready = recording ? recorder() : watching();
+    K.bench(null, 'p5', {
+        files: { js: startCode }, title: item.name, description: 'Made in Code Lab Learn.',
+        lesson: {
+            head: head,
+            guyHost: guyHost,
+            wrap: function (guy) { return guy; },
+            changed: function () { if (!applying) changedCb(); },
+            checked: function () {},
+            editor: function (editor, box, where) {
+                if (!where) return K.toast('Reload the page (Ctrl+F5) to get the new Code Lab.', true);
+                ed = editor; parts = where;
+                parts.bench.style.position = 'relative';
+                ink = el('canvas', { 'class': 'st-ink', width: '400', height: '400' }); parts.holder.appendChild(ink);
+                setTimeout(ready, 0);
+            },
+            actions: function (tools, B) { tools.appendChild(btn('Restart', 'restart', B.run, 'restart')); tools.appendChild(bar); },
+            below: function (box) { box.appendChild(below); }
+        }
+    });
+};
+})();

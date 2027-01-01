@@ -90,32 +90,46 @@ window.DKLesson = function (id, K) {
         draw();
     }
 
-    // ---- videos and articles ----
-    if (item.type === 'video' || item.type === 'article') {
+    // ---- [2026-12-31] a video plays, and is recorded, in the editor itself (studio.js) ----
+    if (item.type === 'video') {
+        var record = new URLSearchParams(location.search).get('record') === '1';
+        var headV = el('div', {}, [crumbs(), el('h1', { 'class': 'cl-title', text: (record ? 'Record: ' : '') + item.name })]);
+        var underV = el('div'), talkBox = el('div'); underV.appendChild(talkBox); talk(talkBox);
+        if (record) return window.DKStudio(K, item, headV, underV, null);
+        K.root.innerHTML = '<p class="cl-wait">Loading the video\u2026</p>';
+        var still = function () { return new URLSearchParams(location.search).get('learn') === id; };
+        var blankV = function () {
+            K.root.innerHTML = ''; K.root.appendChild(headV);
+            K.root.appendChild(el('div', { 'class': 'cl-learnblank' }, [el('b', { text: 'No video yet.' }), el('a', { 'class': 'cl-link', href: K.base + '?learn=' + item.id + '&record=1', text: 'Record this video (for makers)' })]));
+            K.root.appendChild(underV);
+        };
+        fetch(K.base + 'learn/lessons/' + item.id + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (L) {
+            if (!still()) return;
+            if (!L || L.v !== 2 || typeof L.start !== 'string' || !Array.isArray(L.segments) || !L.segments.every(function (g) { return g && g.dur >= 0 && Array.isArray(g.events) && (!g.audio || /^data:audio\//.test(g.audio)); })) return blankV();
+            headV.appendChild(el('a', { 'class': 'cl-link', href: K.base + '?learn=' + item.id + '&record=1', text: 'Record this video again (for makers)' }));
+            mark(item.id, { done: true });
+            window.DKStudio(K, item, headV, underV, L);
+        });
+        return;
+    }
+
+    // ---- articles ----
+    if (item.type === 'article') {
         K.root.innerHTML = '';
         K.root.appendChild(crumbs());
         K.root.appendChild(el('h1', { 'class': 'cl-h1', text: item.name }));
         var body = el('div', { 'class': 'cl-learnbody' }), below = el('div', { 'class': 'cl-below' });
         K.root.appendChild(body); K.root.appendChild(below);
         var blank = function (words) {
-            body.appendChild(el('div', { 'class': 'cl-learnblank' }, [el('b', { text: words }), item.type === 'video' ? el('a', { 'class': 'cl-link', href: K.base + 'learn/#record/' + item.id, text: 'Record this video (for makers)' }) : null]));
+            body.appendChild(el('div', { 'class': 'cl-learnblank' }, [el('b', { text: words })]));
         };
-        if (item.type === 'video') {
-            fetch(K.base + 'learn/lessons/' + item.id + '.json', { method: 'HEAD' }).then(function (r) {
-                if (!body.isConnected) return;
-                if (!r.ok) return blank('No video yet.');
-                body.appendChild(el('iframe', { 'class': 'cl-learnvideo', title: item.name, src: K.base + 'learn/?embed=1#' + item.id }));
-                mark(item.id, { done: true });
-            }, function () { if (body.isConnected) blank('No video yet.'); });
-        } else {
-            fetch(K.base + 'learn/articles/' + item.id + '.txt').then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }).then(function (t) {
-                if (!body.isConnected) return;
-                if (!t.trim()) return blank('Not written yet.');
-                // (a blank line between paragraphs, four spaces before code)
-                t.replace(/\r/g, '').split(/\n{2,}/).forEach(function (part) { body.appendChild(/^    /.test(part) ? el('pre', { text: part.replace(/^    /gm, '') }) : el('p', { text: part })); });
-                mark(item.id, { done: true });
-            });
-        }
+        fetch(K.base + 'learn/articles/' + item.id + '.txt').then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }).then(function (t) {
+            if (!body.isConnected) return;
+            if (!t.trim()) return blank('Not written yet.');
+            // (a blank line between paragraphs, four spaces before code)
+            t.replace(/\r/g, '').split(/\n{2,}/).forEach(function (part) { body.appendChild(/^    /.test(part) ? el('pre', { text: part.replace(/^    /gm, '') }) : el('p', { text: part })); });
+            mark(item.id, { done: true });
+        });
         talk(below);
         return;
     }

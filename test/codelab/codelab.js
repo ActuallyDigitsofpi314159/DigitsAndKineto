@@ -2608,7 +2608,7 @@
             semiOnEnter(editor, format);
             editor.dkDrag = dragApply;
             AceRange = ace.require('ace/range').Range;
-            if (lesson) lesson.editor(editor, edBox);
+            if (lesson) lesson.editor(editor, edBox, { bench: benchEl, holder: holder });
             startLive();
             var findKey = function (e) {
                 if (!edBox.isConnected) { document.removeEventListener('keydown', findKey, true); return; }
@@ -4555,7 +4555,8 @@
     function lessonPage(id) {
         page.classList.remove('is-wide');
         root.innerHTML = '<p class="cl-wait">Loading the lesson\u2026</p>';
-        lessonFiles = lessonFiles || ['backdrop.js', 'course.js', 'coach.js', 'lesson.js'].reduce(function (before, f) {
+        lessonFiles = lessonFiles || ['backdrop.js', 'course.js', 'coach.js', 'studio.js?v=1', 'lesson.js?v=2'] // (raise a number when that file changes)
+           .reduce(function (before, f) {
             return before.then(function () {
                 return new Promise(function (ok, no) {
                     var s = document.createElement('script');
