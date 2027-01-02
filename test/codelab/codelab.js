@@ -324,7 +324,7 @@
                 labLink('', ['Browse'], { 'class': navOn === 'browse' ? 'on' : null, 'aria-current': navOn === 'browse' ? 'page' : null }),
                 labLink('?contests=1', ['Contests'], { 'class': navOn === 'contests' ? 'on' : null, 'aria-current': navOn === 'contests' ? 'page' : null }),
                 // [2027-01-01] Learn third, after Browse and Contests (a page of its own, learn/; its lessons are Code Lab's ?learn=ID)
-                el('a', { href: CL + 'learn/', 'class': navOn === 'learn' ? 'on' : null, 'aria-current': navOn === 'learn' ? 'page' : null }, ['Learn']),
+                el('a', { href: CL + 'learn/', 'class': navOn === 'learn' ? 'on' : null, 'aria-current': navOn === 'learn' ? 'page' : null }, ['Learn', el('sup', { 'class': 'cl-new', text: 'NEW' })]),
                 labLink('?docs=1', ['Docs'], { 'class': navOn === 'docs' ? 'on' : null, 'aria-current': navOn === 'docs' ? 'page' : null }), labLink('?contributors=1', ['Contributors'], { 'class': navOn === 'contributors' ? 'on' : null, 'aria-current': navOn === 'contributors' ? 'page' : null }),
                 labLink('?faq=1', ['FAQ'], { 'class': navOn === 'faq' ? 'on' : null, 'aria-current': navOn === 'faq' ? 'page' : null })
             ]),
