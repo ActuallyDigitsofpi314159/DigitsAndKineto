@@ -64,7 +64,7 @@ window.DKLesson = function (id, K) {
     var at = -1; ITEMS.forEach(function (x, i) { if (x.id === id) at = i; });
     if (at < 0) return location.replace(K.base + 'learn/');
     if (window.DKLearnBg) window.DKLearnBg(true); // [2026-12-31] Learn's floating outlines behind the lesson (backdrop.js; Code Lab hides them on its other pages)
-    var item = ITEMS[at], next = ITEMS[at + 1] && !ITEMS[at + 1].soon ? ITEMS[at + 1] : null;
+    var item = ITEMS[at], next = ITEMS[at + 1];
     document.title = item.name + ' · Learn';
     function crumbs() {
         return el('div', { 'class': 'cl-learnbar' }, [

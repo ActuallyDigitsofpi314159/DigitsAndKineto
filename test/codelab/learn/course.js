@@ -51,9 +51,6 @@ var units = [
     u('Final challenge', [[C, 'final', 'Your own game']])
 ];
 
-// [2027-01-02] Unit 2 up to the final challenge: not open yet
-units.forEach(function (x, i) { if (i >= 2) { x.soon = true; x.items.forEach(function (it) { it.soon = true; }); } });
-
 function sketch(top, setup, draw, more) {
     return (top ? top + '\n\n' : '') + 'function setup() {\n  createCanvas(400, 400);\n' + (setup ? setup + '\n' : '') + '}\n\nfunction draw() {\n' + draw + '\n}\n' + (more ? '\n' + more + '\n' : '');
 }
