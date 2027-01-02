@@ -9,6 +9,7 @@
 <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('dk-codelab-theme') === 'light' ? 'light' : 'dark'); } catch (e) {}</script>
 <link rel="icon" type="image/svg+xml" href="../icon.svg">
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/dk-names.css">
 <link rel="stylesheet" href="../codelab.css">
 <!-- [2026-12-25] Learn (beta): a path of videos, applications and challenges. The videos play into a real editor
      (pause and change the code); "Record this video" records voice, typing, cursor and mouse into a file that goes in
@@ -150,17 +151,22 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 </style>
 </head>
 <body>
+<!-- [2027-01-01] Code Lab's whole header (New program, the theme, notifications, your name) is drawn here by ../codelab.js; this is only what shows until it does -->
 <header id="cl-top" class="cl-top"><div class="cl-top-in">
   <a class="cl-brand" href="../" aria-label="Code Lab: browse programs"><span class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></span>Code Lab</a>
   <nav class="cl-nav" aria-label="Code Lab">
-    <a href="../">Browse</a><a href="../?contests=1">Contests</a><a href="../?docs=1">Docs</a><a href="./" class="on" aria-current="page">Learn</a>
+    <a href="../">Browse</a><a href="../?contests=1">Contests</a><a href="./" class="on" aria-current="page">Learn</a><a href="../?docs=1">Docs</a><a href="../contributors">Contributors</a><a href="../faq">FAQ</a>
   </nav>
   <div class="cl-top-r"><a class="cl-home" href="../../" title="Digits &amp; Kineto" aria-label="Digits &amp; Kineto home page"><img src="../../logo.svg" alt="" width="24" height="24"></a></div>
 </div></header>
 <main class="lr-wrap" id="app"></main>
 <div class="lr-up" id="up" style="display:none"></div>
 
-<script src="backdrop.js"></script>
+<script src="../../assets/dk-scores.js"></script>
+<script src="../../assets/dk-names.js"></script>
+<script src="../program-store.js"></script>
+<script src="../codelab.js?v=20270101k"></script>
+<script src="backdrop.js?v=2"></script>
 <script src="course.js"></script>
 <script>
 (function () {
@@ -296,11 +302,15 @@ function langPage(L) {
     app.appendChild(el('div', { 'class': 'lr-body' }, [side, el('div', { 'class': 'lr-main' }, [map])]));
     app.appendChild(scrim);
     // on phones the tab is pulled out with the arrow at the start of the header
-    var bar = document.querySelector('#cl-top .cl-top-in'), pull = el('button', { type: 'button', 'class': 'lr-pull', 'aria-controls': 'lr-side', 'aria-expanded': 'false', 'aria-label': 'Show the sections' });
+    var head = document.getElementById('cl-top'), pull = el('button', { type: 'button', 'class': 'lr-pull', 'aria-controls': 'lr-side', 'aria-expanded': 'false', 'aria-label': 'Show the sections' });
     pull.innerHTML = '<svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true" focusable="false"><path d="M3 1.6L10.4 6 3 10.4Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
     pull.onclick = function () { setOpen(!open); };
-    bar.insertBefore(pull, bar.firstChild);
-    cleanups.push(function () { pull.remove(); });
+    function dock() { var bar = head.querySelector('.cl-top-in'); if (bar && pull.parentNode !== bar) bar.insertBefore(pull, bar.firstChild); }
+    dock();
+    // [2027-01-01] (Code Lab's header draws itself again when you sign in, switch the theme or get a notification: the arrow goes back in)
+    var redrawn = new MutationObserver(function () { dock(); fit(); });
+    redrawn.observe(head, { childList: true });
+    cleanups.push(function () { redrawn.disconnect(); pull.remove(); });
     function narrow() { return matchMedia('(max-width: 899px)').matches; }
     function setOpen(v) {
         open = !!v && narrow();

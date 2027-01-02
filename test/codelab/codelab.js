@@ -46,6 +46,8 @@
     // loads this script for them, as for /profile/NAME). The old ?p=ID and ?contest=ID still work and turn into these.
     var PATH_RX = /\/codelab\/(program|contest|subpage)\/([^\/?#]+)\/?$/;
     var CONTRIB_RX = /\/codelab\/contributors\/?$/, FAQ_RX = /\/codelab\/faq\/?$/;
+    // [2027-01-01] Learn's own page (learn/index.html: the opening page and a language's map) runs this script too, only for the header
+    var LEARN_RX = /\/codelab\/learn\/(index\.html)?$/;
     function onLab() { var p = location.pathname; return new URL(CL).pathname === p || PATH_RX.test(p) || CONTRIB_RX.test(p) || FAQ_RX.test(p); }
     // the address's questions, with the path's program, contest or subpage as ?p=, ?contest= and ?sub=
     function qs() {
@@ -264,7 +266,7 @@
     // Code Lab, Browse and Contests; New program, the theme, notifications and your name; and
     // one button back to Digits & Kineto, at the far right. And a small foot. ----
     var topBox = document.getElementById('cl-top'), footBox = document.getElementById('cl-foot');
-    var noteCount = 0, navOn = '';
+    var noteCount = 0, navOn = LEARN_RX.test(location.pathname) ? 'learn' : '';
     function labLink(q, kids, attrs) {
         var a = el('a', Object.assign({ href: CL + pretty(q), onclick: function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || !onLab()) return; e.preventDefault(); go(q); } }, attrs || {}), kids);
         return a;
@@ -321,9 +323,10 @@
             el('nav', { 'class': 'cl-nav', 'aria-label': 'Code Lab' }, [
                 labLink('', ['Browse'], { 'class': navOn === 'browse' ? 'on' : null, 'aria-current': navOn === 'browse' ? 'page' : null }),
                 labLink('?contests=1', ['Contests'], { 'class': navOn === 'contests' ? 'on' : null, 'aria-current': navOn === 'contests' ? 'page' : null }),
+                // [2027-01-01] Learn third, after Browse and Contests (a page of its own, learn/; its lessons are Code Lab's ?learn=ID)
+                el('a', { href: CL + 'learn/', 'class': navOn === 'learn' ? 'on' : null, 'aria-current': navOn === 'learn' ? 'page' : null }, ['Learn']),
                 labLink('?docs=1', ['Docs'], { 'class': navOn === 'docs' ? 'on' : null, 'aria-current': navOn === 'docs' ? 'page' : null }), labLink('?contributors=1', ['Contributors'], { 'class': navOn === 'contributors' ? 'on' : null, 'aria-current': navOn === 'contributors' ? 'page' : null }),
-                labLink('?faq=1', ['FAQ'], { 'class': navOn === 'faq' ? 'on' : null, 'aria-current': navOn === 'faq' ? 'page' : null }),
-                el('a', { href: CL + 'learn/' }, ['Learn']) // [2026-12-19] (beta: test only)
+                labLink('?faq=1', ['FAQ'], { 'class': navOn === 'faq' ? 'on' : null, 'aria-current': navOn === 'faq' ? 'page' : null })
             ]),
             right
         ]));
@@ -4575,7 +4578,7 @@
     function lessonPage(id) {
         page.classList.remove('is-wide');
         root.innerHTML = '<p class="cl-wait">Loading the lesson\u2026</p>';
-        lessonFiles = lessonFiles || ['backdrop.js', 'course.js', 'coach.js', 'studio.js?v=9', 'lesson.js?v=8'] // (raise a number when that file changes)
+        lessonFiles = lessonFiles || ['backdrop.js?v=2', 'course.js', 'coach.js', 'studio.js?v=9', 'lesson.js?v=8'] // (raise a number when that file changes)
            .reduce(function (before, f) {
             return before.then(function () {
                 return new Promise(function (ok, no) {
@@ -4596,10 +4599,11 @@
         onWho = null;
         if (menuOpen) menuOpen.close();
         hideHover();
+        if (LEARN_RX.test(location.pathname)) return markNav('learn'); // [2027-01-01] (Learn's own page: only the header is ours)
         if (window.DKLearnBg) window.DKLearnBg(false); // [2026-12-31] Learn's floating outlines are only behind a lesson (it shows them again)
         var prof = profileName();
         var q0 = qs();
-        markNav(prof !== null ? '' : q0.get('contests') || q0.get('contest') ? 'contests' : q0.get('contributors') ? 'contributors' : q0.get('faq') ? 'faq' : (q0.get('docs') || q0.get('doc')) && !q0.get('new') ? 'docs' : q0.get('p') || q0.get('new') || q0.get('notes') ? '' : 'browse');
+        markNav(prof !== null ? '' : q0.get('learn') ? 'learn' : q0.get('contests') || q0.get('contest') ? 'contests' : q0.get('contributors') ? 'contributors' : q0.get('faq') ? 'faq' : (q0.get('docs') || q0.get('doc')) && !q0.get('new') ? 'docs' : q0.get('p') || q0.get('new') || q0.get('notes') ? '' : 'browse');
         if (prof !== null) return profilePage(prof);
         if (!onLab()) return; // (the site's 404 page, not a profile: nothing for Code Lab to do)
         var q = qs();
@@ -4663,7 +4667,7 @@
             if (!started) { started = true; route(); }
         });
     }
-    if (!S) { root.textContent = 'Code Lab couldn’t load. Check your connection, then reload the page.'; return; }
+    if (!S) { if (root) root.textContent = 'Code Lab couldn’t load. Check your connection, then reload the page.'; return; }
     drawTop();
     drawFoot();
     begin();
