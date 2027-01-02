@@ -27059,7 +27059,9 @@ function program() {
     }
   };
   var parkourMasterCheck = function parkourMasterCheck() {
-    if (allRunsComplete || parkourMasterLeft().count > 0) {
+    // [2027-01-01] (and only on a save that has beaten the game: a top 10 time belongs
+    // to the account, so it could give this to a save file that had not)
+    if (allRunsComplete || !(lvlUnlock > 16) || parkourMasterLeft().count > 0) {
       return;
     }
     // every level beaten: the secret Parkour Master costume (and its badge)
@@ -28120,6 +28122,7 @@ function program() {
     if (allRunsComplete) {
       skins[21].owned = true;
     }
+    parkourMasterCheck(); // (the times may have all been beaten before the game was)
     giveAchievementSkins();
   };
   function syncAchievementStates() {
@@ -30368,9 +30371,11 @@ function program() {
             if (h.type === 'lava') {
               p.lastHurtBy = "burned in lava"; // [v5] for the multiplayer death message
               p.health -= 1.5 * DT;
+              unlockAchievement("Hot Stuff");
             } else {
               p.lastHurtBy = "was dissolved by poison"; // [v5] for the multiplayer death message
               p.health = 0;
+              unlockAchievement("Poisonous"); // [2027-01-01] (falling poison never gave it)
             }
             p.hurtFrames = 1;
             p.grounded = false;

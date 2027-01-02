@@ -184,6 +184,8 @@
 /* a game colour too dark for the page: a thin white outline round the letters */
 .dk-dark { text-shadow: -.5px -.5px 0 #fff, .5px -.5px 0 #fff, -.5px .5px 0 #fff, .5px .5px 0 #fff, 0 -.5px 0 #fff, 0 .5px 0 #fff, -.5px 0 0 #fff, .5px 0 0 #fff; }
 .ac-game:not(:hover):not(.hover) .gn.dk-dark { text-shadow: none; }
+/* [2027-01-01] hovered, a dark color is lightened instead of outlined in white (the outline looked fuzzy) */
+.ac-game:hover .gn.dk-dark, .ac-game.hover .gn.dk-dark { text-shadow: none; color: color-mix(in srgb, var(--g) 55%, #fff); }
 
 /* stats: leaderboards */
 .ac-lb { width: 100%; border-collapse: collapse; font-size: .95rem; }
@@ -252,7 +254,8 @@ body.ac-noscroll { overflow: hidden; }
 .ac-btn.quiet { color: var(--text-2); }
 .ac-btn:disabled { opacity: .55; cursor: default; }
 .ac-btn[hidden] { display: none; }
-.ac-x { display: inline-grid; place-items: center; }
+/* (padding: 0, or the page's button padding pushes the x off-center) */
+.ac-x { display: inline-grid; place-items: center; padding: 0; }
 .ac-x:hover { border-color: rgba(255,255,255,.5); }
 .ac-state { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px; font: 700 .9rem var(--font-head); border: 1.5px solid var(--border-strong); color: var(--text-2); }
 .ac-state svg { width: 16px; height: 16px; }

@@ -1996,21 +1996,24 @@
             colorPicker(pos.row, a, b, 'call');
         });
         // [2026-12-28] ProcessingJS: typing getImage( writes "characters/dash" into it, selected, and opens the pictures
+        // [2027-01-01] getSound( the same, with "retro/coin" and the sounds
         editor.commands.on('afterExec', function (e) {
             if (format !== 'pjs' || e.command.name !== 'insertstring' || e.args !== '(' || fileNow() !== 'js' || !editor.selection.isEmpty()) return;
             var pos = editor.getCursorPosition(), line = editor.getSession().getLine(pos.row);
             var head = line.slice(0, pos.column), rest = line.slice(pos.column);
-            if (!/(^|[^\w$.])getImage\($/.test(head) || rest.charAt(0) !== ')' || /function\s+getImage\($/.test(head)) return;
+            var call = /(^|[^\w$.])(getImage|getSound)\($/.exec(head);
+            if (!call || rest.charAt(0) !== ')' || /function\s+\w+\($/.test(head)) return;
+            var sound = call[2] === 'getSound';
             var tok = editor.getSession().getTokenAt(pos.row, pos.column);
             if (tok && /comment|string|regex/.test(tok.type)) return;
-            var name = 'characters/dash', b = replace(pos.row, pos.column, pos.column, '"' + name + '"');
+            var name = sound ? 'retro/coin' : 'characters/dash', b = replace(pos.row, pos.column, pos.column, '"' + name + '"');
             // (the ";" too, when the call is the whole line or what a variable is set to)
-            if (rest === ')' && /^\s*((var\s+)?[\w$.]+\s*=\s*)?$/.test(head.slice(0, -'getImage('.length))) replace(pos.row, b + 1, b + 1, ';');
+            if (rest === ')' && /^\s*((var\s+)?[\w$.]+\s*=\s*)?$/.test(head.slice(0, -(call[2].length + 1)))) replace(pos.row, b + 1, b + 1, ';');
             editor.selection.setRange(new Range(pos.row, pos.column + 1, pos.row, b - 1));
             auto = { row: pos.row, a: pos.column + 1, b: b - 1, past: 2 };
             closing = pos.row;
             close();
-            picker('img', pos.row, auto.a, auto.b, name, true);
+            picker(sound ? 'snd' : 'img', pos.row, auto.a, auto.b, name, true);
         });
         // [2026-12-25] ProcessingJS: typing "draw=" on its own line finishes it, like Khan Academy
         editor.commands.on('afterExec', function (e) {

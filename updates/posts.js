@@ -31,7 +31,7 @@
 window.DK_UPDATES = [
     {
         title: 'New: DK Code Lab!',
-        date: '2026-12-28',
+        date: '2026-12-16',
         description: "Ever wanted to make games like we do? Now you can. DK Code Lab is our new place to write code, watch it run right away, and share what you make.\n\nUse ProcessingJS (like on Khan Academy), p5.js, HTML and more. Play other people's programs, vote and comment, make spin-offs, and enter contests.\n\nIt all runs in your browser, so there's nothing to download. Sign in with your D&K account, hit the + button, and make something!",
         links: [{ label: 'Try DK Code Lab', url: 'https://digitsandkineto.com/codelab/' }]
     },
