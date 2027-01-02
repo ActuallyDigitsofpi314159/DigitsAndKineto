@@ -85,6 +85,10 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 .lr-sec h2 { margin: 0; font: 800 27px/1.2 var(--font-head); letter-spacing: -.01em; }
 .lr-wavebox { display: block; height: 10px; margin-top: 5px; line-height: 0; color: var(--lr-purple); opacity: .85; }
 .lr-wavebox svg { overflow: visible; }
+/* [2027-01-02] a part that isn't open yet: tagged, greyed and not a link */
+.lr-soon { margin-top: 8px; padding: 3px 11px; border-radius: 999px; background: #cbb8ff; color: #23164a; font: 800 12px var(--font-body); text-transform: uppercase; letter-spacing: .06em; }
+.lr-node.soon .lr-dot { filter: grayscale(1); opacity: .45; transform: none; }
+.lr-node.soon .lr-lbl { opacity: .55; }
 .lr-sec p { margin: 6px 0 0; font: 600 14px var(--font-body); color: var(--text-2); }
 .lr-path { position: relative; }
 .lr-path > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -165,9 +169,9 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 <script src="../../assets/dk-scores.js"></script>
 <script src="../../assets/dk-names.js"></script>
 <script src="../program-store.js"></script>
-<script src="../codelab.js?v=20270101m"></script>
+<script src="../codelab.js?v=20270102a"></script>
 <script src="backdrop.js?v=2"></script>
-<script src="course.js"></script>
+<script src="course.js?v=2"></script>
 <script>
 (function () {
 'use strict';
@@ -287,14 +291,14 @@ function langPage(L) {
         path.appendChild(svg);
         u.items.forEach(function (it, i) {
             // (the glowing one is the next thing to make: videos and articles can be blank)
-            var kind = kindOf(it, u), done = isDone(p, it), next = !done && !nextFound && kind !== 'video' && kind !== 'article';
+            var kind = kindOf(it, u), done = isDone(p, it), next = !u.soon && !done && !nextFound && kind !== 'video' && kind !== 'article';
             if (next) nextFound = true;
             var dot = el('span', { 'class': 'lr-dot' }); dot.innerHTML = nodeSvg(kind);
-            path.appendChild(el('a', { 'class': 'lr-node ' + kind + (i % 2 ? ' r' : '') + (done ? ' done' : '') + (next ? ' next' : ''), href: '../?learn=' + it.id }, [
+            path.appendChild(el(u.soon ? 'div' : 'a', { 'class': 'lr-node ' + kind + (i % 2 ? ' r' : '') + (done ? ' done' : '') + (next ? ' next' : '') + (u.soon ? ' soon' : ''), href: u.soon ? null : '../?learn=' + it.id }, [
                 dot, el('span', { 'class': 'lr-lbl' }, [el('small', { text: KIND[kind] }), el('b', { text: it.name }),
                     done ? el('span', { 'class': 'lr-sr', text: ' (done)' }) : next ? el('span', { 'class': 'lr-sr', text: ' (up next)' }) : null])]));
         });
-        var sec = el('section', { 'class': 'lr-unit', 'aria-label': u.name }, [el('div', { 'class': 'lr-sec' }, [h2, wv, nm[1] ? el('p', { text: nm[1] }) : null]), path]);
+        var sec = el('section', { 'class': 'lr-unit', 'aria-label': u.name }, [el('div', { 'class': 'lr-sec' }, [h2, wv, nm[1] ? el('p', { text: nm[1] }) : null, u.soon ? el('span', { 'class': 'lr-soon', text: 'Coming soon' }) : null]), path]);
         map.appendChild(sec); secs.push(sec); waves.push([h2, wv]);
         paths.push({ path: path, svg: svg, items: u.items });
     });
