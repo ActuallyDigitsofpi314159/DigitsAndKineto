@@ -750,6 +750,10 @@ button.cl-votes.cl-voteup { min-width: 9.6em; justify-content: center; }
 .cl-coachguy .cl-guy-say { font-size: 15px; line-height: 1.5; }
 .cl-coachguy .task { font-weight: 800; font-size: 17px; }
 .cl-coachguy.good .cl-guy-say { border-color: #1f9d55; background: #effcf3; }
+/* [2027-01-02] a picture in an article: [picture: NAME.png | caption] */
+.cl-articlepic { margin: 18px 0; text-align: center; }
+.cl-articlepic img { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border-strong); }
+.cl-articlepic figcaption { margin-top: 6px; font-size: 14px; color: var(--text-2); }
 .cl-learnpic { width: 180px; height: 180px; background: #fff; border: 1px solid var(--border-strong); border-radius: 8px; }
 .cl-checks { list-style: none; padding: 0; margin: 8px 0; }
 .cl-checks label { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; cursor: pointer; font-weight: 700; }

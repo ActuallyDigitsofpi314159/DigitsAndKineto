@@ -134,8 +134,16 @@ window.DKLesson = function (id, K) {
         fetch(K.base + 'learn/articles/' + item.id + '.txt').then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }).then(function (t) {
             if (!body.isConnected) return;
             if (!t.trim()) return blank('Not written yet.');
-            // (a blank line between paragraphs, four spaces before code)
-            t.replace(/\r/g, '').split(/\n{2,}/).forEach(function (part) { body.appendChild(/^    /.test(part) ? el('pre', { text: part.replace(/^    /gm, '') }) : el('p', { text: part })); });
+            // (a blank line between paragraphs, four spaces before code; [2027-01-02] a line [picture: NAME.png | what it shows]
+            // is a picture from the articles folder: only a file name, so nothing loads from other sites)
+            t.replace(/\r/g, '').split(/\n{2,}/).forEach(function (part) {
+                var pic = /^\[picture:\s*([\w.-]+\.(?:png|jpe?g|gif|webp|svg))\s*(?:\|\s*([^\]]*?))?\s*\]$/i.exec(part.trim());
+                if (pic) {
+                    var img = el('img', { src: K.base + 'learn/articles/' + pic[1], alt: pic[2] || '', loading: 'lazy' });
+                    img.onerror = function () { img.replaceWith(el('p', { 'class': 'cl-note', text: 'Picture not found: articles/' + pic[1] })); };
+                    body.appendChild(el('figure', { 'class': 'cl-articlepic' }, [img, pic[2] ? el('figcaption', { text: pic[2] }) : null]));
+                } else body.appendChild(/^    /.test(part) ? el('pre', { text: part.replace(/^    /gm, '') }) : el('p', { text: part }));
+            });
             mark(item.id, { done: true });
         });
         talk(below);
