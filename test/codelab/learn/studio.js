@@ -120,6 +120,34 @@ window.DKStudio = function (K, item, head, below, L) {
         var at = 0;
         lesson.segments.forEach(function (g) { g.events.forEach(function (e) { all.push({ at: at + e.t, e: e }); }); audios.push({ at: at, dur: g.dur, el: g.audio ? new Audio(g.audio) : null }); at += g.dur; });
         dur = Math.max(1, at);
+        // [2027-01-01] the two arrows and the color picker, worked out from the edits they made (so older
+        // recordings show them too): a number swapped in one go, more than once in the same place, or for a list
+        var tools = [], tool = null, toolKey = '';
+        all.forEach(function (x, i) {
+            if (x.e.k !== 'e') return;
+            for (var j = i + 1; j < all.length && all[j].at - x.at < 0.02; j++) {
+                if (all[j].e.k !== 'e') continue;
+                if (!swap(x, all[j])) return;
+                var d = x.e.d, was = d.lines.join(''), is = all[j].e.d.lines.join(''), g = tools[tools.length - 1];
+                if (!g || g.row !== d.start.row || g.col !== d.start.column || x.at - g.to > 3) tools.push(g = { row: d.start.row, col: d.start.column, from: x.at, color: false, list: [{ at: -1, n: was.length }] });
+                g.to = x.at; g.list.push({ at: all[j].at, n: is.length });
+                if (is.indexOf(',') >= 0) g.color = true;
+                return;
+            }
+        });
+        tools = tools.filter(function (g) { return g.color || g.list.length > 2; });
+        function hideTool() { if (tool && ed.dkHide) ed.dkHide(); tool = null; toolKey = ''; }
+        function showTool(t) {
+            if (!ed.dkShow) return;
+            var g = null;
+            tools.forEach(function (x) { if (t >= x.from - 1.2 && t <= x.to + 1) g = x; });
+            if (!g) return hideTool();
+            var n = 0;
+            g.list.forEach(function (v) { if (v.at <= t) n = v.n; });
+            var key = [g.row, g.col, n, g.color, ed.session.getScrollTop()].join();
+            if (key === toolKey && tool && tool.isConnected) return;
+            tool = ed.dkShow(g.color, g.row, g.col, g.col + n); toolKey = key;
+        }
         function apply(x) {
             var e = x.e;
             if (e.k === 'e') { applying = true; ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); applying = false; }
@@ -145,7 +173,7 @@ window.DKStudio = function (K, item, head, below, L) {
                 }
             }
             if (number && ed.dkDrag) ed.dkDrag(); // (straight into the running program, as while dragging)
-            paintInk(); glide(t);
+            paintInk(); showTool(t); glide(t);
         }
         function glide(t) {
             if (!seen) return mouse.hide();
@@ -155,7 +183,7 @@ window.DKStudio = function (K, item, head, below, L) {
             }
             mouse.show(seen.e);
         }
-        function stateAt(t) { setDoc(lesson.start); ed.clearSelection(); strokes = []; seen = null; mouse.hide(); said = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
+        function stateAt(t) { hideTool(); setDoc(lesson.start); ed.clearSelection(); strokes = []; seen = null; mouse.hide(); said = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
         function paint() { ui.scrub.value = String(Math.round(tNow / dur * 1000)); ui.time.textContent = fmt(tNow) + ' / ' + fmt(dur); ui.said.textContent = said; ui.play.textContent = playing ? '\u275A\u275A' : '\u25B6'; if (ui.tick) ui.tick(tNow); }
         function sound() { // each recorded piece has its own audio
             audios.forEach(function (a) {
@@ -190,9 +218,9 @@ window.DKStudio = function (K, item, head, below, L) {
             took: function () { // the viewer typed or dragged: the code is theirs until they press play
                 if (changed && !playing) return;
                 if (playing) pause();
-                changed = true; mouse.hide(); ui.note.textContent = 'The code is yours. Press play and the video puts its code back.';
+                changed = true; hideTool(); mouse.hide(); ui.note.textContent = 'The code is yours. Press play and the video puts its code back.';
             },
-            close: function () { pause(); mouse.remove(); strokes = []; paintInk(); }
+            close: function () { pause(); hideTool(); mouse.remove(); strokes = []; paintInk(); }
         };
         stateAt(0); paint();
         return P;

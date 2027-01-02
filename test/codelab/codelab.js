@@ -1783,6 +1783,16 @@
             node.addEventListener('pointerup', stop);
             node.addEventListener('pointercancel', stop);
         }
+        // [2027-01-01] Learn's videos show the two arrows or the color picker as the teacher had them
+        // (only to look at: they can't be used)
+        editor.dkShow = function (color, row, a, b) {
+            close();
+            var text = editor.getSession().getLine(row).slice(a, b);
+            if (color) colorPicker(row, a, b, text.indexOf(',') < 0 ? 'gray' : 'call'); else if (/^-?[\d.]+$/.test(text)) slider(row, a, text);
+            if (pop) pop.style.pointerEvents = 'none';
+            return pop;
+        };
+        editor.dkHide = close;
         // [2026-12-19] a color picker for fill(r, g, b), stroke, background, color and tint: click
         // anywhere in the call (hue strip, then the square for how strong and how light); the numbers
         // in the code change as you drag, and so does the program. A 4th number (see-through) gets a slider.
@@ -4565,7 +4575,7 @@
     function lessonPage(id) {
         page.classList.remove('is-wide');
         root.innerHTML = '<p class="cl-wait">Loading the lesson\u2026</p>';
-        lessonFiles = lessonFiles || ['backdrop.js', 'course.js', 'coach.js', 'studio.js?v=8', 'lesson.js?v=8'] // (raise a number when that file changes)
+        lessonFiles = lessonFiles || ['backdrop.js', 'course.js', 'coach.js', 'studio.js?v=9', 'lesson.js?v=8'] // (raise a number when that file changes)
            .reduce(function (before, f) {
             return before.then(function () {
                 return new Promise(function (ok, no) {
