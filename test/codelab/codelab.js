@@ -4578,7 +4578,7 @@
     function lessonPage(id) {
         page.classList.remove('is-wide');
         root.innerHTML = '<p class="cl-wait">Loading the lesson\u2026</p>';
-        lessonFiles = lessonFiles || ['backdrop.js?v=2', 'course.js?v=2', 'coach.js', 'studio.js?v=10', 'lesson.js?v=9'] // (raise a number when that file changes)
+        lessonFiles = lessonFiles || ['backdrop.js?v=2', 'course.js?v=2', 'coach.js', 'studio.js?v=11', 'lesson.js?v=9'] // (raise a number when that file changes)
            .reduce(function (before, f) {
             return before.then(function () {
                 return new Promise(function (ok, no) {

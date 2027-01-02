@@ -2,7 +2,7 @@
    picker and Error Guy are the editor's). lesson.js calls DKStudio(K, item, head, below, lesson or null):
    with no lesson it is the recorder. A lesson: { v: 2, title, start, segments: [{ dur, audio, events }] },
    events { t, k }: 'e' an edit, 's' selection, 'm' mouse over the code, 'p' mouse over the program,
-   'd' pen, 'c' erase the pen, 'cap' a caption. The words of the video (CC and the transcript) are in
+   'd' pen, 'c' erase the pen, 'cap' a caption, 'g' the docs page shown (q '' none), 'o' mouse over it. The words of the video (CC and the transcript) are in
    lessons/ID.cc.json, [start, end, words], made by _server/learn-captions.py; without it, the 'cap's. */
 (function () {
 'use strict';
@@ -19,7 +19,9 @@ var CSS = '.st-bar [hidden]{display:none!important}.st-bar{display:flex;flex-wra
     '.st-piece{position:absolute;top:0;bottom:0;box-sizing:border-box;border-right:3px solid #ff9f1a;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700}' +
     '.st-piece:nth-of-type(even){background:rgba(127,127,255,.25)}.st-head{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#e5383b;pointer-events:none}' +
     '.st-mouse{position:absolute;z-index:60;pointer-events:none;line-height:0}.st-mouse[hidden]{display:none}' +
-    '.st-ink{position:absolute;left:0;top:0;z-index:5;pointer-events:none}.st-cover{position:absolute;inset:0;z-index:6;touch-action:none}';
+    '.st-ink{position:absolute;left:0;top:0;z-index:5;pointer-events:none}.st-cover{position:absolute;inset:0;z-index:6;touch-action:none}' +
+    '.st-docs{position:absolute;inset:0;z-index:50;overflow:hidden;background:var(--bg)}.st-docs[hidden]{display:none}.st-docs.play{pointer-events:none}' +
+    '.st-docs iframe{position:absolute;left:0;top:0;width:900px;height:600px;border:1px solid var(--border);border-radius:10px;transform-origin:0 0;background:var(--bg)}';
 
 // the CC line and the transcript, from [start, end, words]; returns what to call as the time moves on
 // o: { lines, said (the CC's place), cc, script (their buttons), below (the transcript's place), seek }
@@ -54,7 +56,7 @@ function style(K) { if (!document.getElementById('st-css')) document.head.append
 
 window.DKStudio = function (K, item, head, below, L) {
     var el = K.el, btn = K.btn, recording = !L, startCode = L ? L.start : STARTS[item.id] || START;
-    var ed = null, parts = null, applying = false, changedCb = function () {};
+    var ed = null, parts = null, docs = null, applying = false, changedCb = function () {};
     style(K);
 
     var bar = el('div', { 'class': 'st-bar' }), guyHost = el('div', { style: 'width:100%' });
@@ -74,6 +76,7 @@ window.DKStudio = function (K, item, head, below, L) {
         node.hidden = true; parts.bench.appendChild(node);
         function code() { var r = ed.renderer, b = r.scroller.getBoundingClientRect(); return { x: b.left + r.$padding - r.scrollLeft, y: b.top - r.scrollTop, w: r.characterWidth, h: r.lineHeight }; }
         function px(e) {
+            if (e.k === 'o') { var f = docs.box(), fk = f.width / DOCW; return [f.left + e.x * fk, f.top + e.y * fk]; }
             if (e.k !== 'm') { var s = canvasBox(); return [s.x + e.x * s.k, s.y + e.y * s.k]; }
             var se = ed.session, row = Math.max(0, Math.min(se.getLength() - 1, Math.floor(e.r))), col = Math.max(0, Math.min(se.getLine(row).length, Math.floor(e.c)));
             var sp = se.documentToScreenPosition(row, col), g = code();
@@ -114,9 +117,68 @@ window.DKStudio = function (K, item, head, below, L) {
         if (e.k === 'd') { if (e.n || !strokes.length) strokes.push([]); strokes[strokes.length - 1].push([e.x, e.y]); } else if (e.k === 'c') strokes = [];
     }
 
+    // ---- [2027-01-02] the Docs pages, over the editor: the real ones in a frame of one fixed size, scaled to fit,
+    // so the mouse and the scrolling land in the same places on any screen. Only Code Lab's docs and programs ----
+    var DOCW = 900, DOCH = 600, DOCOK = /^\?(docs=1(&lib=\w+)?|doc=[\w%.\/-]+|p=[\w-]+)(#[\w-]*)?$/;
+    function docsView(onMouse) {
+        var frame = el('iframe', { title: 'Documentation' }), node = el('div', { 'class': 'st-docs' }, [frame]);
+        var base = new URL(K.base, location.href), want = null, asked = '', timer = 0, every = function () {};
+        node.hidden = true; parts.bench.appendChild(node);
+        function norm(q) { return q.replace(/^program\/([\w-]+)/, '?p=$1'); }
+        function here() {
+            try { var l = frame.contentWindow.location, q = norm((l.pathname + l.search).slice(base.pathname.length) + l.hash); return DOCOK.test(q) ? q : ''; } catch (e) { return ''; }
+        }
+        function code() { try { var n = frame.contentDocument.querySelector('.ace_editor'); return n && n.env ? n.env.editor.session : null; } catch (e) { return null; } }
+        function fit() { var b = parts.bench.getBoundingClientRect(), k = Math.min(b.width / DOCW, b.height / DOCH) || 1; frame.style.transform = 'translate(' + Math.max(0, (b.width - DOCW * k) / 2) + 'px,0) scale(' + k + ')'; }
+        function dress() { // each new page in the frame: no header or foot, links stay in the frame, the mouse is followed
+            var d = null;
+            try { d = frame.contentDocument; } catch (e) {}
+            if (!d || !d.head || d.getElementById('st-dress')) return;
+            d.head.appendChild(el('style', { id: 'st-dress', text: '#cl-top,#cl-foot{display:none!important}' }));
+            d.addEventListener('click', function (e) {
+                var a = e.target && e.target.closest && e.target.closest('a[href]');
+                if (!a) return;
+                if (a.origin !== location.origin) e.preventDefault(); else a.removeAttribute('target');
+            }, true);
+            d.addEventListener('pointermove', function (e) { if (onMouse) onMouse({ k: 'o', x: Math.round(e.clientX), y: Math.round(e.clientY) }); }, true);
+        }
+        function tick() {
+            fit(); dress();
+            if (want) { // playing: kept where the recording was (the page may still be loading)
+                var w = frame.contentWindow, s = code();
+                try { if (w && Math.abs(w.scrollY - want.y) > 1) w.scrollTo(0, want.y); if (s && Math.abs(s.getScrollTop() - want.a) > 1) s.setScrollTop(want.a); } catch (e) {}
+            }
+            every();
+        }
+        function show(on) {
+            node.hidden = !on; clearInterval(timer);
+            if (on) { tick(); timer = setInterval(tick, 100); }
+        }
+        function load(q) { asked = q; if (here() !== q) frame.contentWindow.location.replace(base.href + q); }
+        return {
+            open: function () { return !node.hidden; },
+            state: function () { var w = frame.contentWindow, s = code(); return node.hidden ? { k: 'g', q: '' } : { k: 'g', q: here(), y: Math.round(w.scrollY) || 0, a: s ? Math.round(s.getScrollTop()) : 0 }; },
+            // the viewer's side: show what the recording showed
+            play: function (v) {
+                if (!v || !DOCOK.test(String(v.q))) { want = null; return show(false); }
+                node.classList.add('play'); want = { y: Number(v.y) || 0, a: Number(v.a) || 0 };
+                if (node.hidden) show(true);
+                if (asked !== v.q) load(v.q); else tick();
+            },
+            // the maker's side: theirs to click through
+            use: function (on, changed) {
+                node.classList.remove('play'); want = null; every = changed || function () {};
+                show(on);
+                if (on && !here()) load('?docs=1&lib=p5');
+            },
+            box: function () { return frame.getBoundingClientRect(); },
+            remove: function () { clearInterval(timer); node.remove(); }
+        };
+    }
+
     // ---- playing ----
     function player(lesson, ui) {
-        var all = [], audios = [], dur = 1, tNow = 0, idx = 0, playing = false, raf = 0, last = 0, speed = 1, mouse = pointer(), seen = null, changed = false, said = '';
+        var all = [], audios = [], dur = 1, tNow = 0, idx = 0, playing = false, raf = 0, last = 0, speed = 1, mouse = pointer(), seen = null, view = null, changed = false, said = '';
         var at = 0;
         lesson.segments.forEach(function (g) { g.events.forEach(function (e) { all.push({ at: at + e.t, e: e }); }); audios.push({ at: at, dur: g.dur, el: g.audio ? new Audio(g.audio) : null }); at += g.dur; });
         dur = Math.max(1, at);
@@ -153,7 +215,8 @@ window.DKStudio = function (K, item, head, below, L) {
             if (e.k === 'e') { applying = true; ed.session.doc.applyDelta(JSON.parse(JSON.stringify(e.d))); applying = false; }
             else if (e.k === 's') ed.selection.setRange({ start: { row: e.r[0], column: e.r[1] }, end: { row: e.r[2], column: e.r[3] } }, false);
             else if (e.k === 'cap') said = e.text;
-            else { if (e.k === 'm' || e.k === 'p' || e.k === 'd') seen = x; mark(e); }
+            else if (e.k === 'g') view = e;
+            else { if (e.k === 'm' || e.k === 'p' || e.k === 'd' || e.k === 'o') seen = x; mark(e); }
         }
         // a slider or the color picker changes a number as two edits at once: the old one out, the new one in
         function swap(a, b) {
@@ -173,17 +236,17 @@ window.DKStudio = function (K, item, head, below, L) {
                 }
             }
             if (number && ed.dkDrag) ed.dkDrag(); // (straight into the running program, as while dragging)
-            paintInk(); showTool(t); glide(t);
+            paintInk(); docs.play(view); showTool(t); glide(t);
         }
         function glide(t) {
             if (!seen) return mouse.hide();
             for (var j = idx; j < all.length && all[j].at - seen.at < 0.25; j++) {
                 var n = all[j].e;
-                if (n.k === 'm' || n.k === 'p' || n.k === 'd') return mouse.show(seen.e, n, Math.max(0, Math.min(1, (t - seen.at) / (all[j].at - seen.at || 1))));
+                if (n.k === 'm' || n.k === 'p' || n.k === 'd' || n.k === 'o') return mouse.show(seen.e, n, Math.max(0, Math.min(1, (t - seen.at) / (all[j].at - seen.at || 1))));
             }
             mouse.show(seen.e);
         }
-        function stateAt(t) { hideTool(); setDoc(lesson.start); ed.clearSelection(); strokes = []; seen = null; mouse.hide(); said = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
+        function stateAt(t) { hideTool(); setDoc(lesson.start); ed.clearSelection(); strokes = []; seen = null; view = null; mouse.hide(); said = ''; idx = 0; upTo(t); ed.renderer.scrollCursorIntoView(null, 0.5); }
         function paint() { ui.scrub.value = String(Math.round(tNow / dur * 1000)); ui.time.textContent = fmt(tNow) + ' / ' + fmt(dur); ui.said.textContent = said; ui.play.textContent = playing ? '\u275A\u275A' : '\u25B6'; if (ui.tick) ui.tick(tNow); }
         function sound() { // each recorded piece has its own audio
             audios.forEach(function (a) {
@@ -218,9 +281,9 @@ window.DKStudio = function (K, item, head, below, L) {
             took: function () { // the viewer typed or dragged: the code is theirs until they press play
                 if (changed && !playing) return;
                 if (playing) pause();
-                changed = true; hideTool(); mouse.hide(); ui.note.textContent = 'The code is yours. Press play and the video puts its code back.';
+                changed = true; hideTool(); mouse.hide(); docs.play(null); ui.note.textContent = 'The code is yours. Press play and the video puts its code back.';
             },
-            close: function () { pause(); hideTool(); mouse.remove(); strokes = []; paintInk(); }
+            close: function () { pause(); hideTool(); docs.play(null); mouse.remove(); strokes = []; paintInk(); }
         };
         stateAt(0); paint();
         return P;
@@ -274,9 +337,21 @@ window.DKStudio = function (K, item, head, below, L) {
         };
         var penB = btn('Pen', '', function () { pen = !pen; penB.classList.toggle('go', pen); });
         var clearB = btn('Erase pen', '', function () { mark({ k: 'c' }); paintInk(); push({ k: 'c' }); });
+        var shown = '', docsB = btn('Show docs', '', function () { setDocs(!docs.open()); });
+        function noteDocs() { // (while recording: the page and how far down it is, when either changes)
+            var v = docs.state(), key = JSON.stringify(v);
+            if (!cur || key === shown || (docs.open() && !v.q)) return;
+            shown = key; push(v);
+        }
+        function setDocs(on) {
+            if (!docs) return;
+            stopWatching(); docs.use(on, noteDocs); live.hide();
+            docsB.textContent = on ? 'Hide docs' : 'Show docs'; docsB.classList.toggle('go', on);
+            noteDocs();
+        }
         // the timeline: one block for each piece, an orange line at each cut, drag to move along it
         var line = el('div', { 'class': 'st-tl', tabindex: '0', role: 'slider', 'aria-label': 'Place in your recording' }), headLine = el('div', { 'class': 'st-head' }), pos = 0, dragging = false;
-        [rec, time, el('div', { 'class': 'st-meter', title: 'Microphone level' }, [meter]), penB, clearB, cap, line, playB, backB, onB, lastB, cutB, undo, doneB, save, openB, file, said, note, guyHost].forEach(function (n) { bar.appendChild(n); });
+        [rec, time, el('div', { 'class': 'st-meter', title: 'Microphone level' }, [meter]), penB, clearB, docsB, cap, line, playB, backB, onB, lastB, cutB, undo, doneB, save, openB, file, said, note, guyHost].forEach(function (n) { bar.appendChild(n); });
         note.textContent = 'Press the red button, talk, and type. Stop to make a cut. The orange arrow is what viewers will see. Nothing is uploaded: you save a file.';
         function place(t) {
             pos = Math.max(0, Math.min(total(), t));
@@ -353,7 +428,7 @@ window.DKStudio = function (K, item, head, below, L) {
             var ui = playerUI(); ui.scrub = {}; ui.time = {}; ui.note = note; ui.said = said;
             ui.tick = function (t) { place(t); playB.textContent = preview && preview.playing() ? '\u275A\u275A Pause' : '\u25B6 Play'; };
             var from = pos >= total() - 0.1 ? 0 : pos;
-            cover.style.display = 'none'; preview = player(made(), ui); draw(); preview.seek(from); place(from);
+            if (docs.open()) setDocs(false); cover.style.display = 'none'; preview = player(made(), ui); draw(); preview.seek(from); place(from);
         }
         function stopWatching() {
             if (!preview) return;
@@ -389,7 +464,7 @@ window.DKStudio = function (K, item, head, below, L) {
                 var g = { before: ed.getValue(), events: [], chunks: [], audio: null, mr: null };
                 if (s) { g.mr = new MediaRecorder(s); g.mr.ondataavailable = function (e) { if (e.data.size) g.chunks.push(e.data); }; g.mr.start(); note.textContent = 'Recording\u2026'; }
                 else note.textContent = 'No microphone: recording without sound.';
-                t0 = performance.now(); cur = g; sel(); draw(); ed.focus();
+                t0 = performance.now(); cur = g; shown = ''; noteDocs(); sel(); draw(); ed.focus();
             });
         };
         function sel() { if (!cur || applying) return; var r = ed.getSelectionRange(); push({ k: 's', r: [r.start.row, r.start.column, r.end.row, r.end.column] }); }
@@ -404,6 +479,12 @@ window.DKStudio = function (K, item, head, below, L) {
         draw();
         return function () { // (once the editor is there)
             live = pointer(); cleanups.push(live.remove);
+            var moved = 0;
+            docs.onMouse = function (e) {
+                if (!cur) return;
+                live.show(e);
+                if (performance.now() - moved >= 30) { moved = performance.now(); push(e); }
+            };
             ed.session.on('change', function (d) { if (!applying) push({ k: 'e', d: d }); });
             ed.selection.on('changeCursor', sel); ed.selection.on('changeSelection', sel);
             var lastMove = 0;
@@ -443,6 +524,7 @@ window.DKStudio = function (K, item, head, below, L) {
                 if (!where) return K.toast('Reload the page (Ctrl+F5) to get the new Code Lab.', true);
                 ed = editor; parts = where;
                 parts.bench.style.position = 'relative';
+                docs = docsView(function (e) { if (docs.onMouse) docs.onMouse(e); }); cleanups.push(docs.remove);
                 ink = el('canvas', { 'class': 'st-ink', width: '400', height: '400' }); parts.holder.appendChild(ink);
                 setTimeout(ready, 0);
             },
