@@ -5,13 +5,13 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="../../assets/test-gate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Learn · Code Lab (beta)</title>
+<title>Learn · Code Lab</title>
 <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('dk-codelab-theme') === 'light' ? 'light' : 'dark'); } catch (e) {}</script>
 <link rel="icon" type="image/svg+xml" href="../icon.svg">
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/dk-names.css">
-<link rel="stylesheet" href="../codelab.css">
-<!-- [2026-12-25] Learn (beta): a path of videos, applications and challenges. The videos play into a real editor
+<link rel="stylesheet" href="../codelab.css?v=20270101m">
+<!-- [2026-12-25] Learn: a path of videos, applications and challenges. The videos play into a real editor
      (pause and change the code); "Record this video" records voice, typing, cursor and mouse into a file that goes in
      lessons/ID.json. The course itself is course.js; a video or article with no file yet is blank. Progress and code are kept in this browser. -->
 <!-- [2026-12-31] The new look: an opening page (Learn, a button for each language) and a page for each language (#p5js) with
@@ -155,7 +155,7 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 <header id="cl-top" class="cl-top"><div class="cl-top-in">
   <a class="cl-brand" href="../" aria-label="Code Lab: browse programs"><span class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></span>Code Lab</a>
   <nav class="cl-nav" aria-label="Code Lab">
-    <a href="../">Browse</a><a href="../?contests=1">Contests</a><a href="./" class="on" aria-current="page">Learn</a><a href="../?docs=1">Docs</a><a href="../contributors">Contributors</a><a href="../faq">FAQ</a>
+    <a href="../">Browse</a><a href="../?contests=1">Contests</a><a href="./" class="on" aria-current="page">Learn<sup class="cl-newtag">NEW</sup></a><a href="../?docs=1">Docs</a><a href="../contributors">Contributors</a><a href="../faq">FAQ</a>
   </nav>
   <div class="cl-top-r"><a class="cl-home" href="../../" title="Digits &amp; Kineto" aria-label="Digits &amp; Kineto home page"><img src="../../logo.svg" alt="" width="24" height="24"></a></div>
 </div></header>
@@ -165,7 +165,7 @@ html[data-theme="light"] { --lr-purple: #7c5cff; --lr-shade: rgba(124, 92, 255, 
 <script src="../../assets/dk-scores.js"></script>
 <script src="../../assets/dk-names.js"></script>
 <script src="../program-store.js"></script>
-<script src="../codelab.js?v=20270101k"></script>
+<script src="../codelab.js?v=20270101m"></script>
 <script src="backdrop.js?v=2"></script>
 <script src="course.js"></script>
 <script>
@@ -196,7 +196,7 @@ function upNext(id) {
     return n ? el('a', { href: '#' + n.id, text: 'Up next: ' + n.name + ' \u203A' }) : el('a', { href: '#', text: 'Back to the map' });
 }
 function setUp(node) { upBar.textContent = ''; upBar.style.display = node ? 'flex' : 'none'; if (node) upBar.appendChild(node); }
-function titleRow(it) { return el('div', { 'class': 'lr-title' }, [el('a', { href: '#', text: 'Learn' }), ' \u203A ', el('span', { text: it.name }), el('span', { 'class': 'sp' }), el('span', { 'class': 'lr-beta', text: 'BETA' })]); }
+function titleRow(it) { return el('div', { 'class': 'lr-title' }, [el('a', { href: '#', text: 'Learn' }), ' \u203A ', el('span', { text: it.name })]); }
 
 // ================= Learn's pages =================
 // [2026-12-31] The opening page (Learn, and a button for each language) and a language's page: its sections in a
@@ -249,7 +249,7 @@ function wave(w) {
 // ---- the opening page ----
 function opening() {
     var p = prog(), list = el('div', { 'class': 'lr-langs' });
-    document.title = 'Learn · Code Lab (beta)';
+    document.title = 'Learn · Code Lab';
     LANGS.forEach(function (L) {
         var nu = L.units.filter(isUnit), done = nu.filter(function (u) { return unitDone(p, u); }).length;
         list.appendChild(el('a', { 'class': 'lr-lang', href: '#' + L.id }, [el('b', { text: L.name }), el('span', { 'class': 'lr-stats' }, [
@@ -257,7 +257,7 @@ function opening() {
             el('span', {}, [el('strong', { text: String(done) }), ' Completed'])])]));
     });
     app.appendChild(el('div', { 'class': 'lr-open' }, [el('div', { 'class': 'lr-intro' }, [
-        el('h1', {}, [el('span', { text: 'Learn' }), el('span', { 'class': 'lr-beta', text: 'BETA' })]),
+        el('h1', {}, [el('span', { text: 'Learn' })]),
         el('p', { text: 'Become a skilled programmer and grow in many concepts!' })]), list]));
 }
 
