@@ -129,7 +129,7 @@ window.DKStudio = function (K, item, head, below, L) {
             try { var l = frame.contentWindow.location, q = norm((l.pathname + l.search).slice(base.pathname.length) + l.hash); return DOCOK.test(q) ? q : ''; } catch (e) { return ''; }
         }
         function code() { try { var n = frame.contentDocument.querySelector('.ace_editor'); return n && n.env ? n.env.editor.session : null; } catch (e) { return null; } }
-        function fit() { var b = parts.bench.getBoundingClientRect(), k = Math.min(b.width / DOCW, b.height / DOCH) || 1; frame.style.transform = 'translate(' + Math.max(0, (b.width - DOCW * k) / 2) + 'px,0) scale(' + k + ')'; }
+        function fit() { var b = parts.bench.getBoundingClientRect(), k = Math.min(b.width / DOCW, b.height / DOCH, Math.max(300, innerHeight - 90) / DOCH) || 1; frame.style.transform = 'translate(' + Math.max(0, (b.width - DOCW * k) / 2) + 'px,0) scale(' + k + ')'; }
         function dress() { // each new page in the frame: no header or foot, links stay in the frame, the mouse is followed
             var d = null;
             try { d = frame.contentDocument; } catch (e) {}
