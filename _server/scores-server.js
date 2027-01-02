@@ -490,6 +490,40 @@ function sawDevice(p, device) {
   const ids = Object.keys(s);
   if (ids.length > SEEN_MAX) { ids.sort((x, y) => s[x].last - s[y].last); for (const id of ids.slice(0, ids.length - SEEN_MAX)) delete s[id]; }
 }
+// [2027-01-02] a phone notice each time Digits', Kineto's or a helper's account signs in on a device (a password
+// sign-in or a finished reset): who, the device and browser, roughly where (the GeoIP database on the Pi), and
+// whether that browser and that network signed in to the account before. Call it before sawDevice and ipSeen.
+// No internet address in it: an ntfy topic can be read by anyone who knows it (the admin page's Players tab has it).
+function uaText(ua) {
+  ua = String(ua || "");
+  if (!ua) return "unknown (the browser didn't say)";
+  if (!/Mozilla\//.test(ua)) return "not a browser: " + ua.slice(0, 80);
+  const os = /iPad/.test(ua) ? "iPad" : /iPhone|iPod/.test(ua) ? "iPhone" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android phone" : "Android tablet")
+    : /CrOS/.test(ua) ? "Chromebook" : /Windows/.test(ua) ? "Windows" : /Macintosh|Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "an unknown system";
+  const B = [[/Edg(?:A|iOS)?\/(\d+)/, "Edge"], [/OPR\/(\d+)/, "Opera"], [/SamsungBrowser\/(\d+)/, "Samsung Internet"], [/(?:Firefox|FxiOS)\/(\d+)/, "Firefox"], [/CriOS\/(\d+)/, "Chrome"], [/Chrome\/(\d+)/, "Chrome"], [/Version\/(\d+)[.\d]* (?:Mobile\/\S+ )?Safari/, "Safari"]];
+  for (const [rx, name] of B) { const m = rx.exec(ua); if (m) return name + " " + m[1] + " on " + os; }
+  return "a browser on " + os;
+}
+function whenText(t) {
+  try { return new Date(t).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " (Central)"; } catch (e) { return new Date(t).toISOString(); }
+}
+function staffSignIn(p, req, ip, device, how) {
+  const role = roleOf(p);
+  if (!role) return;
+  const knownDev = !!(device && p.seen && p.seen[device]);
+  const knownNet = (p.ips || []).some((x) => netKey(x.ip) === netKey(ip));
+  const g = geoOf(ip), where = g ? [g.city, g.region, g.country].filter(Boolean).join(", ") : "";
+  const body = [
+    p.name + " (" + (role === "dev" ? "developer" : "helper") + ") " + how + ".",
+    "Device: " + uaText(req.headers["user-agent"]),
+    "Where: " + (where || "unknown (no GeoIP match)") + (knownNet ? ", a network this account used before" : ", a network this account hasn't used lately"),
+    knownDev ? "This browser signed in to the account before." : "This browser never signed in to the account before.",
+    "When: " + whenText(now()),
+    "Not you? Change the password on the Account page (that signs out every other device)."
+  ].join("\n");
+  log("staff sign-in:", p.name, knownDev ? "known device" : "new device");
+  notifySend((knownDev && knownNet ? "Staff sign-in: " : "New staff sign-in: ") + p.name, body, SITE.replace(/\/$/, "") + "/account/", knownDev && knownNet ? "key" : "warning,key", knownDev && knownNet ? "default" : "high");
+}
 // this browser's device id (made by dk-scores.js, kept only as its hash): playtime before
 // a name is set is kept under it
 function devOf(req) {
@@ -797,14 +831,14 @@ function dashTime(board, p, ms, held, info) {
 // ---- phone notices (ntfy, the party server's settings) ----
 let notifyConf = readJson(NOTIFY_FILE, null);
 fs.watchFile(NOTIFY_FILE, { interval: 10000 }, () => { notifyConf = readJson(NOTIFY_FILE, null); }).unref();
-function notifySend(title, body, click, tags) {
+function notifySend(title, body, click, tags, prio) {
   const c = notifyConf;
   if (!c || !c.topic || !/^[\w-]{8,64}$/.test(c.topic)) return;
   let u;
   try { u = new URL("/" + c.topic, c.server || "https://ntfy.sh"); } catch (e) { return; }
   if (u.protocol !== "https:" && u.protocol !== "http:") return;
   const ascii = (x) => String(x).replace(/[^\x20-\x7e]/g, "?");
-  const headers = { Title: ascii(title), Tags: tags || "stopwatch", Priority: "default", "Content-Type": "text/plain; charset=utf-8", "Content-Length": Buffer.byteLength(body) };
+  const headers = { Title: ascii(title), Tags: tags || "stopwatch", Priority: prio === "high" ? "high" : "default", "Content-Type": "text/plain; charset=utf-8", "Content-Length": Buffer.byteLength(body) };
   if (click) headers.Click = click;
   const req = require(u.protocol === "https:" ? "https" : "http").request(u, { method: "POST", timeout: 8000, headers });
   req.on("response", (res) => { if (res.statusCode >= 300) log("notify: ntfy said", res.statusCode); res.resume(); });
@@ -1578,6 +1612,7 @@ async function handle(req, res) {
         signOutOthers(p, "");
       }
       const key = newKey(p);
+      staffSignIn(p, req, ip, device, "signed in");
       sawDevice(p, device);
       ipSeen(p, ip); // ([2026-12-25] the account signed in, not the one this device had before)
       save("players");
@@ -1708,6 +1743,7 @@ async function handle(req, res) {
     save("resets");
     signOutOthers(p, ""); // ([2026-12-27] a reset signs out whoever was in)
     const key = newKey(p);
+    staffSignIn(p, req, ip, device, "signed in with a password reset");
     sawDevice(p, device);
     save("players");
     playMerge(device, p);

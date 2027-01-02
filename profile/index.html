@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <!-- [2027-01-02] only the site's own scripts run here (a profile shows cards, it never runs a program) -->
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://digitsandkineto.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="A D&K account's profile: their Code Lab programs, bio and subpage.">
     <meta name="theme-color" content="#0d1017">
     <!-- [2026-12-17] the theme (dark or light, from the header's sun / moon) before anything shows -->
-    <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('dk-codelab-theme') === 'light' ? 'light' : 'dark'); } catch (e) {}</script>
+    <script src="/codelab/theme.js"></script>
     <title>Profile</title>
     <!-- [2026-12-17] PROFILES: /profile/NAME. GitHub Pages (and the Cloudflare copy) have no page
          for each name, so /404.html is this same page, and codelab.js reads the name from the

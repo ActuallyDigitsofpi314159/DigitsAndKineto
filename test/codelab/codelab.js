@@ -20,7 +20,7 @@
     var UPLOADS = false; // ([2026-12-21] zips kept on our own server: switched off, games stay on their makers' GitHub Pages. The server has to have it on too: DK_LAB_UPLOADS=1)
     var root = document.getElementById('cl');
     var page = document.querySelector('.cl-page');
-    var ACE = 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.5/';
+    var ACE; // (the editor: Code Lab's own copy, set below once SITE is known)
     var FMT = { pjs: 'ProcessingJS', p5: 'p5.js', html: 'HTML', py: 'Python', lua: 'Lua', cpp: 'C++', cs: 'C#', godot: 'Godot', unity: 'Unity' };
     // [2026-12-24] Godot and Unity: the web export, uploaded as a .zip (no code to edit here)
     var EMBED = { godot: 1, unity: 1 };
@@ -40,6 +40,10 @@
     // script too, from another folder
     var CL = String((document.currentScript && document.currentScript.src) || location.href).replace(/[?#].*$/, '').replace(/[^\/]*$/, '');
     var SITE = CL.replace(/codelab\/$/, '');
+    // [2027-01-02] Ace and JSHint are kept on this site (codelab/lib/, the main site's copy for /test too), so Code Lab's pages
+    // run no scripts from other sites: any script here could read the sign-in key
+    var LIB = SITE.replace(/test\/$/, '') + 'codelab/lib/';
+    ACE = LIB + 'ace/';
     // [2026-12-21] Code Lab's own tab icon on every page that runs this script, unless the page already picked one
     try { if (!document.querySelector('link[rel~="icon"]')) { var iconLink = document.createElement('link'); iconLink.rel = 'icon'; iconLink.type = 'image/svg+xml'; iconLink.href = CL + 'icon.svg'; document.head.appendChild(iconLink); } } catch (e) {}
     // [2026-12-19] addresses without a ?: /codelab/program/ID, /codelab/contest/ID and /codelab/subpage/NAME (the site's 404 page
@@ -783,7 +787,7 @@
     // running the last version without problems. At the top of the code, before any code:
     //   //ignore errors   he keeps quiet, and the code runs anyway
     //   //forever loops   loops aren't stopped after 2.5 seconds (the runner reads this one)
-    var HINT = 'https://cdnjs.cloudflare.com/ajax/libs/jshint/2.13.6/jshint.min.js';
+    var HINT = LIB + 'jshint-2.13.6.js';
     var hintReady = null;
     function loadHint() {
         if (hintReady) return hintReady;

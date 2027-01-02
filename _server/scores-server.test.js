@@ -2671,3 +2671,44 @@ test("sign out everywhere, keys that go unused, short passcodes and guessing", a
     assert.strictEqual((await call("/api/name", { name: "guessed_at", pass: "a-long-password", mode: "login" }, undefined, "10.7.0.1")).code, 200);
   } finally { Date.now = real; }
 });
+
+// [2027-01-02] a staff account signing in sends a phone notice: the device, roughly where, new or known
+test("a staff sign-in sends a phone notice with the device and place; a player's doesn't", async () => {
+  const signIn = async (name, pass, dev, ua, ip) => {
+    const r = await fetch(base + "/api/name", { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://digitsandkineto.com", "User-Agent": ua, "X-DK-Dev": dev, "CF-Connecting-IP": ip }, body: JSON.stringify({ name, pass, mode: "login" }) });
+    return r.status;
+  };
+  const staffNotes = () => NOTES.filter((n) => /staff sign-in/i.test(n.title || ""));
+  const before = staffNotes().length;
+  const IPAD = "Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+  const WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  assert.strictEqual(await signIn("Digitsofpi", DIGITS_KEY, "staffdevice-aaaaaaaaaaaa", IPAD, "10.77.0.1"), 200);
+  await new Promise((r) => setTimeout(r, 300));
+  let n = staffNotes().slice(before);
+  assert.strictEqual(n.length, 1, "one notice");
+  assert.match(n[0].title, /^New staff sign-in: Digitsofpi$/);
+  assert.match(n[0].body, /Device: Safari 17 on iPad/);
+  assert.match(n[0].body, /never signed in to the account before/);
+  assert.match(n[0].body, /When: /);
+  assert.doesNotMatch(n[0].body, /10\.77\.0\.1/, "no internet address in it");
+  // the same browser and network again: a plain notice
+  assert.strictEqual(await signIn("Digitsofpi", DIGITS_KEY, "staffdevice-aaaaaaaaaaaa", IPAD, "10.77.0.1"), 200);
+  await new Promise((r) => setTimeout(r, 300));
+  n = staffNotes().slice(before);
+  assert.strictEqual(n.length, 2);
+  assert.match(n[1].title, /^Staff sign-in: Digitsofpi$/);
+  assert.match(n[1].body, /signed in to the account before/);
+  assert.match(n[1].body, /a network this account used before/);
+  // a new browser: new again
+  assert.strictEqual(await signIn("Digitsofpi", DIGITS_KEY, "staffdevice-bbbbbbbbbbbb", WIN, "10.78.0.1"), 200);
+  await new Promise((r) => setTimeout(r, 300));
+  n = staffNotes().slice(before);
+  assert.match(n[2].title, /^New staff sign-in/);
+  assert.match(n[2].body, /Chrome 131 on Windows/);
+  // a player signing in: nothing
+  const name = "plain" + Math.floor(rnd() * 1e6);
+  assert.strictEqual((await call("/api/name", { name, pass: PW, mode: "create" }, undefined, "10.79.0.1")).code, 200);
+  assert.strictEqual(await signIn(name, PW, "playerdevice-cccccccccccc", WIN, "10.79.0.1"), 200);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.strictEqual(staffNotes().length, before + 3, "no notice for a player");
+});
